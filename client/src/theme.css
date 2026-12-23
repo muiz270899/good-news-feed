@@ -95,7 +95,7 @@
   .hero-meta>div{min-width:0}
   .hero-meta div b{font-size:26px;letter-spacing:-.03em;display:block;min-height:26px;line-height:1}
   .hero-meta>div>span{display:block;margin-top:5px;font-size:12px;line-height:1.25;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;font-weight:600}
-  .hero-meta .hero-live{display:flex;align-items:center;gap:9px;font-size:22px;letter-spacing:.08em}
+  .hero-meta .hero-live{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;column-gap:8px;row-gap:3px;min-height:46px;font-size:19px;line-height:1.08;letter-spacing:.025em}
   .hero-meta .hero-live span{font:inherit;color:inherit;letter-spacing:inherit;text-transform:uppercase}
   .hero-live-dot{width:11px;height:11px;flex:none;border-radius:50%;background:#35b558;box-shadow:0 0 0 0 rgba(53,181,88,.38);animation:hero-live-pulse 2s ease-in-out infinite}
   .hero-meta .hero-live.is-paused{color:var(--muted)}

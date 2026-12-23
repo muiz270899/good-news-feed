@@ -511,18 +511,18 @@ try {
       themeSource.includes(".faq-bounty-link:focus-visible{"),
     "FAQ bounty link has a clear underline and visible keyboard focus",
   );
-  // Muiz chose the second statistics layout on 24 Dec 2026: the live
-  // permanent-feed story count stays at top left, while the former
-  // Indonesia count at top right becomes a green LIVE indicator with
-  // the statistics-active label beneath it in both languages.
+  // Muiz's final statistics note on 24 Dec 2026: STATISTICS LIVE with
+  // the pulsing dot right of LIVE at top left, the live permanent-feed
+  // story count at top right, 100% source-linked at bottom left, and
+  // zero accounts needed at bottom right, in both languages.
   assert(
     appSource.includes(
-      'hm1: "verified stories", hm2: "statistics active", hm2Paused: "statistics paused", hm3: "source-linked", hm4: "accounts needed"',
+      'hm1: "verified stories", hm2: "statistics", hm3: "source-linked", hm4: "accounts needed"',
     ) &&
       appSource.includes(
-        'hm1: "cerita terverifikasi", hm2: "statistik aktif", hm2Paused: "statistik jeda", hm3: "tertaut ke sumber", hm4: "akun dibutuhkan"',
+        'hm1: "cerita terverifikasi", hm2: "statistik", hm3: "tertaut ke sumber", hm4: "akun dibutuhkan"',
       ),
-    "statistics active and paused labels are exact in English and Indonesian",
+    "statistics phrase and story labels are exact in English and Indonesian",
   );
   assert(
     appSource.includes("<b>{stories.length}</b>") &&
@@ -547,14 +547,14 @@ try {
         ) &&
       appSource.includes('? "JEDA"') &&
       appSource.includes(': "PAUSED"') &&
-      appSource.includes(
-        "{statisticsLive ? pageText.hm2 : pageText.hm2Paused}",
-      ) &&
+      appSource.includes("<span>{pageText.hm2}</span>") &&
+      appSource.indexOf("<span>{pageText.hm2}</span>") <
+        appSource.indexOf('? "LIVE"') &&
       appSource.includes('"Statistik aktif"') &&
       appSource.includes('"Live statistics"') &&
       appSource.includes('"Statistik jeda"') &&
       appSource.includes('"Statistics paused"'),
-    "top-right statistics cell shows LIVE with the dot on its right only while active and PAUSED/JEDA otherwise",
+    "top-left cell reads STATISTICS LIVE with the dot right of LIVE only while active and PAUSED/JEDA otherwise",
   );
   const feedQuerySource = appSource.slice(
     appSource.indexOf("const feed = useQuery({"),
@@ -583,19 +583,27 @@ try {
   );
   assert(
     heroMetaSource.length > 0 &&
+      heroMetaSource.indexOf("hero-live") <
+        heroMetaSource.indexOf("<b>{stories.length}</b>") &&
+      heroMetaSource.indexOf("<b>{stories.length}</b>") <
+        heroMetaSource.indexOf("<b>100%</b>") &&
+      heroMetaSource.indexOf("<b>100%</b>") <
+        heroMetaSource.indexOf("<b>0</b>") &&
       !appSource.includes('hm2: "from Indonesia"') &&
       !appSource.includes('hm2: "dari Indonesia"') &&
       !heroMetaSource.includes(
         'stories.filter((s) => s.region === "id").length',
       ) &&
       !heroMetaSource.includes("<b>10</b>"),
-    "the former 10 From Indonesia statistics cell is fully replaced",
+    "statistics order is LIVE top left, story count top right, 100 percent bottom left, zero bottom right, with no 10 From Indonesia cell",
   );
   assert(
     themeSource.includes(
       ".hero-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))",
     ) &&
-      themeSource.includes(".hero-meta .hero-live{display:flex") &&
+      themeSource.includes(
+        ".hero-meta .hero-live{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;column-gap:8px;row-gap:3px;min-height:46px;font-size:19px;line-height:1.08;letter-spacing:.025em}",
+      ) &&
       themeSource.includes(".hero-live-dot{") &&
       themeSource.includes("animation:hero-live-pulse 2s ease-in-out infinite") &&
       themeSource.includes(
