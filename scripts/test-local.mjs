@@ -310,10 +310,10 @@ try {
   assert(
     refCounts.day === 0 &&
       refCounts.week === 2 &&
-      refCounts.month === 18 &&
+      refCounts.month === 2 &&
       refCounts.year === 0 &&
       refCounts.all === 22,
-    `22 curated stories on 24 Dec 2026 count all/day/week/month/last-year 22/0/2/18/0 (got ${refCounts.all}/${refCounts.day}/${refCounts.week}/${refCounts.month}/${refCounts.year})`,
+    `22 curated stories on 24 Dec 2026 count all/day/week/month/last-year 22/0/2/2/0 (got ${refCounts.all}/${refCounts.day}/${refCounts.week}/${refCounts.month}/${refCounts.year})`,
   );
   assert(
     range.jakartaDayNumber(Date.UTC(2026, 11, 23, 18, 30)) ===
@@ -331,20 +331,16 @@ try {
       !range.inNewRange(curatedDaysAgo(2), "day", refNow) &&
       range.inNewRange(curatedDaysAgo(2), "week", refNow) &&
       range.inNewRange(curatedDaysAgo(7), "week", refNow) &&
-      !range.inNewRange(curatedDaysAgo(8), "week", refNow) &&
-      range.inNewRange(curatedDaysAgo(30), "month", refNow) &&
-      !range.inNewRange(curatedDaysAgo(31), "month", refNow),
-    "curated boundaries: 1/7/30 calendar days inclusive, one more day outside",
+      !range.inNewRange(curatedDaysAgo(8), "week", refNow),
+    "curated boundaries: 1/7 calendar days inclusive, one more day outside",
   );
   const postAgoMs = (ms) => ({ kind: "post", sortMs: refNow - ms });
   assert(
     range.inNewRange(postAgoMs(86_400_000), "day", refNow) &&
       !range.inNewRange(postAgoMs(86_400_001), "day", refNow) &&
       range.inNewRange(postAgoMs(7 * 86_400_000), "week", refNow) &&
-      !range.inNewRange(postAgoMs(7 * 86_400_000 + 1), "week", refNow) &&
-      range.inNewRange(postAgoMs(30 * 86_400_000), "month", refNow) &&
-      !range.inNewRange(postAgoMs(30 * 86_400_000 + 1), "month", refNow),
-    "visitor post boundaries: exact rolling 24h/7d/30d windows",
+      !range.inNewRange(postAgoMs(7 * 86_400_000 + 1), "week", refNow),
+    "visitor post boundaries: exact rolling 24h/7d windows",
   );
   const curatedOn = (year, month, day) => ({
     kind: "curated",
@@ -390,21 +386,41 @@ try {
   );
   const nestedSamples = [
     curatedDaysAgo(0), curatedDaysAgo(1), curatedDaysAgo(7),
-    curatedDaysAgo(30),
     postAgoMs(3_600_000), postAgoMs(6 * 86_400_000),
-    postAgoMs(29 * 86_400_000),
   ];
-  const rangeOrder = ["day", "week", "month", "all"];
   assert(
-    nestedSamples.every((story) => {
-      const first = rangeOrder.findIndex((key) =>
-        range.inNewRange(story, key, refNow),
-      );
-      return rangeOrder
-        .slice(first)
-        .every((key) => range.inNewRange(story, key, refNow));
-    }),
-    "24-hour, 7-day, and 30-day ranges nest inside one another",
+    nestedSamples.every(
+      (story) =>
+        !range.inNewRange(story, "day", refNow) ||
+        range.inNewRange(story, "week", refNow),
+    ) &&
+      // Last month is November 2026 only: a 24 Nov story is in it but
+      // not in Last 7 days, and a 20 Dec story is in Last 7 days but
+      // not in Last month. The two counts are never added together.
+      range.inNewRange(curatedOn(2026, 11, 24), "month", refNow) &&
+      !range.inNewRange(curatedOn(2026, 11, 24), "week", refNow) &&
+      range.inNewRange(curatedOn(2026, 12, 20), "week", refNow) &&
+      !range.inNewRange(curatedOn(2026, 12, 20), "month", refNow),
+    "24-hour range nests in 7-day range; Last month is separate November 2026 only",
+  );
+  const jan2027 = Date.UTC(2027, 0, 15, 3, 0, 0); // 15 Jan 2027 Jakarta
+  assert(
+    range.previousJakartaYearMonth(refNow).year === 2026 &&
+      range.previousJakartaYearMonth(refNow).month === 11 &&
+      range.previousJakartaYearMonth(jan2027).year === 2026 &&
+      range.previousJakartaYearMonth(jan2027).month === 12 &&
+      !range.inNewRange(curatedOn(2026, 10, 31), "month", refNow) &&
+      range.inNewRange(curatedOn(2026, 11, 1), "month", refNow) &&
+      range.inNewRange(curatedOn(2026, 11, 30), "month", refNow) &&
+      !range.inNewRange(curatedOn(2026, 12, 1), "month", refNow) &&
+      range.inNewRange(curatedOn(2026, 12, 15), "month", jan2027) &&
+      !range.inNewRange(curatedOn(2026, 11, 30), "month", jan2027) &&
+      !range.inNewRange(curatedOn(2027, 1, 1), "month", jan2027) &&
+      !range.inNewRange(postAtUtc(2026, 9, 31, 16, 59, 59, 999), "month", refNow) &&
+      range.inNewRange(postAtUtc(2026, 9, 31, 17, 0, 0, 0), "month", refNow) &&
+      range.inNewRange(postAtUtc(2026, 10, 30, 16, 59, 59, 999), "month", refNow) &&
+      !range.inNewRange(postAtUtc(2026, 10, 30, 17, 0, 0, 0), "month", refNow),
+    "Last month is previous calendar month Nov 2026 only: 2026-10-31 out, 2026-11-01 and 2026-11-30 in, 2026-12-01 out; Jan 2027 means Dec 2026; visitor posts follow Asia/Jakarta midnight",
   );
   assert(
     range.inNewRange(curatedDaysAgo(0), "day", refNow) &&
@@ -451,9 +467,9 @@ try {
   );
   assert(
     range.NEW_RANGE_OPTIONS.map((o) => range.NEW_RANGE_LABELS.en[o.key]).join("|") ===
-      "All newest|Last 24 hours|Last 7 days|Last 30 days|Last year" &&
+      "All newest|Last 24 hours|Last 7 days|Last month|Last year" &&
       range.NEW_RANGE_OPTIONS.map((o) => range.NEW_RANGE_LABELS.id[o.key]).join("|") ===
-        "Semua cerita terbaru|24 jam terakhir|7 hari terakhir|30 hari terakhir|Tahun kemarin",
+        "Semua cerita terbaru|24 jam terakhir|7 hari terakhir|Bulan kemarin|Tahun kemarin",
     "range labels are exact in English and Indonesian",
   );
   assert(
@@ -461,6 +477,14 @@ try {
       "Belum ada cerita dalam 24 jam terakhir" &&
       range.newRangeEmptyTitle("en", "day", false) ===
         "No stories in the last 24 hours yet" &&
+      range.newRangeEmptyTitle("en", "month", false) ===
+        "No stories from last month yet" &&
+      range.newRangeEmptyTitle("id", "month", false) ===
+        "Belum ada cerita dari bulan kemarin" &&
+      range.newRangeEmptyTitle("en", "month", true) ===
+        "No matching stories from last month" &&
+      range.newRangeEmptyTitle("id", "month", true) ===
+        "Tidak ada cerita yang cocok dari bulan kemarin" &&
       range.newRangeEmptyTitle("en", "year", false) ===
         "No stories from last year yet" &&
       range.newRangeEmptyTitle("id", "year", false) ===

@@ -64,7 +64,9 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   source-country panel, a ticker of full official country names, share to
   Facebook/X/Instagram/Farcaster or copy link, and separate Liked and Saved
   pages. The New tab offers All newest, Last 24 hours, Last 7 days, Last
-  30 days, and Last year; Last year means the previous calendar year in
+  month, and Last year. Last month means the previous calendar month in
+  Asia/Jakarta (during December 2026, stories dated in November 2026),
+  not the last 30 days. Last year means the previous calendar year in
   Asia/Jakarta (during 2026, stories dated in 2025), not the last 365 days.
   Visitor photos are compressed in the browser and stored as D1
   blobs under D1's row-size limit.
@@ -238,7 +240,10 @@ Alamat postingan yang sudah dihapus pembuatnya menjawab 404 tanpa judul,
 isi, atau foto lamanya.
 
 Tab Baru menyediakan pilihan Semua cerita terbaru, 24 jam terakhir,
-7 hari terakhir, 30 hari terakhir, dan Tahun kemarin. Tahun kemarin berarti
+7 hari terakhir, Bulan kemarin, dan Tahun kemarin. Bulan kemarin berarti
+bulan kalender sebelumnya menurut Asia/Jakarta saja; selama Desember 2026,
+pilihan itu menampilkan cerita bertanggal November 2026, bukan 30 hari
+terakhir. Tahun kemarin berarti
 tahun kalender sebelumnya menurut Asia/Jakarta saja; selama tahun 2026,
 pilihan itu menampilkan cerita bertanggal tahun 2025, bukan 365 hari terakhir.
 

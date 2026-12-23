@@ -4,20 +4,28 @@
 //
 // Date rules (agreed with Muiz, 24 Dec 2026):
 // - Curated stories carry only a source calendar day, stored in
-//   sortMs as Date.UTC(year, month - 1, day). For "Last 24 hours",
-//   "Last 7 days", and "Last 30 days" they are compared by whole
-//   calendar days against today in Asia/Jakarta: at most 1, 7, or
-//   30 days respectively.
+//   sortMs as Date.UTC(year, month - 1, day). For "Last 24 hours"
+//   and "Last 7 days" they are compared by whole calendar days
+//   against today in Asia/Jakarta: at most 1 or 7 days respectively.
 // - Visitor posts carry an exact creation time in sortMs and use the
-//   equivalent rolling window for those three ranges
-//   (1/7/30 x 24 hours).
+//   equivalent rolling window for those two ranges (1/7 x 24 hours).
+// - "Last month" / "Bulan kemarin" means the previous calendar month
+//   in Asia/Jakarta only. On 24 Dec 2026 that is 1 Nov 2026 through
+//   30 Nov 2026 inclusive, never the last 30 days and never December
+//   stories. Curated stories use their source calendar month;
+//   visitor posts use the Asia/Jakarta calendar month of their
+//   creation time. In January the previous month is December of the
+//   year before.
 // - "Last year" / "Tahun kemarin" is different: it means the previous
 //   calendar year in Asia/Jakarta only. On 24 Dec 2026 that is
 //   1 Jan 2025 through 31 Dec 2025 inclusive, never the last 365
 //   days. Curated stories use their source calendar year; visitor
 //   posts use the Asia/Jakarta calendar year of their creation time.
-// - The 24-hour, 7-day, and 30-day ranges nest inside one another.
-//   Last year does not contain them and is not contained by them.
+// - The 24-hour range nests inside the 7-day range. Last month and
+//   Last year are separate calendar periods; neither contains the
+//   recent ranges and neither is contained by them. A story can be
+//   in Last 7 days and also, in a different month position, the
+//   counts are never added together.
 // - Future-dated stories never enter a limited range; they still show
 //   under "All newest" in the existing order.
 
@@ -33,7 +41,7 @@ export const NEW_RANGE_OPTIONS: { key: NewRange; days: number | null }[] = [
   { key: "all", days: null },
   { key: "day", days: 1 },
   { key: "week", days: 7 },
-  { key: "month", days: 30 },
+  { key: "month", days: null },
   { key: "year", days: null },
 ];
 
@@ -44,14 +52,14 @@ export const NEW_RANGE_LABELS: Record<NewRangeLang, Record<NewRange, string>> = 
     all: "All newest",
     day: "Last 24 hours",
     week: "Last 7 days",
-    month: "Last 30 days",
+    month: "Last month",
     year: "Last year",
   },
   id: {
     all: "Semua cerita terbaru",
     day: "24 jam terakhir",
     week: "7 hari terakhir",
-    month: "30 hari terakhir",
+    month: "Bulan kemarin",
     year: "Tahun kemarin",
   },
 };
@@ -70,13 +78,13 @@ const EMPTY_RANGE_PHRASE: Record<NewRangeLang, Record<Exclude<NewRange, "all">, 
   en: {
     day: "in the last 24 hours",
     week: "in the last 7 days",
-    month: "in the last 30 days",
+    month: "from last month",
     year: "from last year",
   },
   id: {
     day: "dalam 24 jam terakhir",
     week: "dalam 7 hari terakhir",
-    month: "dalam 30 hari terakhir",
+    month: "dari bulan kemarin",
     year: "dari tahun kemarin",
   },
 };
@@ -106,15 +114,19 @@ export function newRangeEmptyText(
   hasQuery: boolean,
 ): string {
   const phrase = EMPTY_RANGE_PHRASE[lang][range];
-  if (range === "year") {
+  if (range === "year" || range === "month") {
+    const idName = range === "year" ? "tahun kemarin" : "bulan kemarin";
+    const enName = range === "year" ? "last-year" : "last-month";
+    const idOther = range === "year" ? "tahun lain" : "bulan lain";
+    const enOther = range === "year" ? "other years" : "other months";
     if (lang === "id") {
       return hasQuery
-        ? "Kata pencarian dan rentang tahun kemarin sama-sama membatasi hasil. Coba kata lain, atau lihat semua cerita terbaru."
-        : "Cerita dari tahun lain tetap ada. Lihat semua cerita terbaru untuk menampilkannya lagi.";
+        ? `Kata pencarian dan rentang ${idName} sama-sama membatasi hasil. Coba kata lain, atau lihat semua cerita terbaru.`
+        : `Cerita dari ${idOther} tetap ada. Lihat semua cerita terbaru untuk menampilkannya lagi.`;
     }
     return hasQuery
-      ? "Your search word and the last-year range are both narrowing the result. Try another word, or see all newest stories."
-      : "Stories from other years are still here. See all newest stories to show them again.";
+      ? `Your search word and the ${enName} range are both narrowing the result. Try another word, or see all newest stories.`
+      : `Stories from ${enOther} are still here. See all newest stories to show them again.`;
   }
   if (lang === "id") {
     return hasQuery
@@ -150,6 +162,17 @@ export function previousJakartaYear(nowMs: number): number {
   return jakartaDateParts(nowMs).year - 1;
 }
 
+// The calendar month before the current Asia/Jakarta month, with the
+// year rolled back in January. This is the whole meaning of
+// Last month / Bulan kemarin.
+export function previousJakartaYearMonth(nowMs: number): {
+  year: number;
+  month: number;
+} {
+  const { year, month } = jakartaDateParts(nowMs);
+  return month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+}
+
 export function inNewRange(
   story: NewRangeStory,
   range: NewRange,
@@ -166,6 +189,17 @@ export function inNewRange(
         ? new Date(story.sortMs).getUTCFullYear()
         : jakartaDateParts(story.sortMs).year;
     return storyYear === wantedYear;
+  }
+  if (range === "month") {
+    const wanted = previousJakartaYearMonth(nowMs);
+    const storyParts =
+      story.kind === "curated"
+        ? {
+            year: new Date(story.sortMs).getUTCFullYear(),
+            month: new Date(story.sortMs).getUTCMonth() + 1,
+          }
+        : jakartaDateParts(story.sortMs);
+    return storyParts.year === wanted.year && storyParts.month === wanted.month;
   }
   const days = NEW_RANGE_OPTIONS.find((option) => option.key === range)?.days;
   if (days == null) return true;
