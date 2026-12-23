@@ -219,7 +219,7 @@
   .calendar-drag-handle{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;border-radius:999px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:2px 4px}
   .calendar-drag-handle:active{cursor:grabbing}
   .calendar-drag-handle:focus-visible{outline:3px solid #000;outline-offset:2px}
-  .calendar-grip{flex:none;width:54px;height:6px;border-radius:999px;background:rgba(0,0,0,.55)}
+  .calendar-grip{flex:0 1 54px;min-width:16px;height:6px;border-radius:999px;background:rgba(0,0,0,.55)}
   .calendar-year-count{flex:none;background:#000;color:#fff;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700;letter-spacing:.03em;white-space:nowrap}
   .calendar-year-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}
   .calendar-year-nav button{min-height:48px;border:1.5px solid #000;border-radius:999px;background:rgba(255,255,255,.92);color:var(--ink);font-size:14px;font-weight:800;padding:8px 10px}
@@ -718,12 +718,13 @@
     .blackband,.cta{border-radius:22px}
     .calendar-year-card{padding:9px 13px 14px;border-radius:26px}
     .calendar-grip{width:42px}
-    .calendar-year-count{font-size:11.5px;padding:4px 10px}
+    .calendar-year-count{font-size:11px;padding:4px 9px}
+    .calendar-drag-handle{gap:7px}
     .calendar-weeks{min-height:314px}
     .calendar-year-nav button{font-size:13px;padding:8px 6px}
     .calendar-return-peek{left:10px;right:10px;font-size:12px;gap:7px;padding:6px 8px}
     .calendar-return-peek .calendar-grip{width:24px}
-    .calendar-hand{font-size:20px}
+    .calendar-hand{font-size:18px}
     .calendar-months{gap:4px}
     .calendar-month-chip{min-height:47px;border-radius:12px}
     .calendar-month-chip b{font-size:12.5px}
