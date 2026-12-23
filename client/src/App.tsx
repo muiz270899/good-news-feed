@@ -208,7 +208,7 @@ const PAGE = {
     heroH1a: "Only the", heroH1b: "stuff happening in the world.",
     heroP: "A social feed with one rule: every story is a real, verifiable good thing — from Indonesia and across the world — linked straight to its named source. Use the plus button to create a permanent home-feed post. Use Create reel in the Visitor reels panel for a separate reel everyone can see for 24 hours before it is deleted. No account. No outrage. Just proof the world is still working.",
     heroCta1: "Start reading", heroCta2: "How stories are found",
-    hm1: "verified stories", hm2: "statistics active", hm3: "source-linked", hm4: "accounts needed",
+    hm1: "verified stories", hm2: "statistics active", hm2Paused: "statistics paused", hm3: "source-linked", hm4: "accounts needed",
     c1: "Indonesia", c2: "Wildlife", c3: "Health", c4: "People",
     feedHand: "the 22 Dec 2026 harvest", feedH2: "The feed. Nothing but good.",
     feedP: "Two separate paths: the plus button in the bottom navigation creates a permanent post for this home feed, while Create reel in the Visitor reels panel creates a 24-hour reel in its country of origin's circle. A feed post never enters reels, and a reel never becomes a feed card. Tap a country circle to open its live reels full-screen, one after another.",
@@ -249,7 +249,7 @@ const PAGE = {
     heroH1a: "Hanya hal", heroH1b: "yang terjadi di dunia.",
     heroP: "Umpan sosial dengan satu aturan: setiap cerita adalah hal baik yang nyata dan dapat diverifikasi — dari Indonesia dan seluruh dunia — tertaut langsung ke sumbernya yang bernama. Gunakan tombol tambah untuk membuat postingan umpan beranda permanen. Gunakan tombol Buat reels pada panel Reels pengunjung untuk reels terpisah yang terlihat semua orang selama 24 jam sebelum terhapus. Tanpa akun. Tanpa kemarahan. Hanya bukti dunia masih bekerja.",
     heroCta1: "Mulai membaca", heroCta2: "Cara cerita ditemukan",
-    hm1: "cerita terverifikasi", hm2: "statistik aktif", hm3: "tertaut ke sumber", hm4: "akun dibutuhkan",
+    hm1: "cerita terverifikasi", hm2: "statistik aktif", hm2Paused: "statistik jeda", hm3: "tertaut ke sumber", hm4: "akun dibutuhkan",
     c1: "Indonesia", c2: "Satwa liar", c3: "Kesehatan", c4: "Manusia",
     feedHand: "panen 22 Des 2026", feedH2: "Umpannya. Tidak ada selain yang baik.",
     feedP: "Ada dua jalan terpisah: tombol tambah pada navigasi bawah membuat postingan permanen untuk umpan beranda ini, sedangkan tombol Buat reels pada panel Reels pengunjung membuat reels 24 jam pada lingkaran negara asalnya. Postingan umpan tidak pernah masuk reels, dan reels tidak pernah menjadi kartu umpan. Ketuk lingkaran negara untuk membuka reels yang masih hidup layar penuh berurutan.",
@@ -1442,6 +1442,16 @@ export function App() {
     refetchInterval: 30_000,
   });
   const data = feed.data;
+  // The statistics indicator is tied to the feed query itself, not
+  // decoration: LIVE only after a successful load, and PAUSED before
+  // the first success, while a refresh attempt is failing, after the
+  // latest refresh failed, or while fetching is paused offline. The
+  // 30-second refetch above returns it to LIVE on the next success.
+  const statisticsLive =
+    feed.dataUpdatedAt > 0 &&
+    feed.failureCount === 0 &&
+    feed.errorUpdatedAt <= feed.dataUpdatedAt &&
+    feed.fetchStatus !== "paused";
   // Live visitor reels are shared with every visitor, account or not.
   // The periodic refetch also lets the server delete a reel the moment
   // its 24 hours are over, even while this page stays open.
@@ -4042,15 +4052,32 @@ export function App() {
                     </div>
                     <div
                       role="group"
+                      aria-live="polite"
                       aria-label={
-                        lang === "id" ? "Statistik aktif" : "Live statistics"
+                        statisticsLive
+                          ? lang === "id"
+                            ? "Statistik aktif"
+                            : "Live statistics"
+                          : lang === "id"
+                            ? "Statistik jeda"
+                            : "Statistics paused"
                       }
                     >
-                      <b className="hero-live">
+                      <b
+                        className={`hero-live${statisticsLive ? "" : " is-paused"}`}
+                      >
+                        <span>
+                          {statisticsLive
+                            ? "LIVE"
+                            : lang === "id"
+                              ? "JEDA"
+                              : "PAUSED"}
+                        </span>
                         <i className="hero-live-dot" aria-hidden="true" />
-                        <span>LIVE</span>
                       </b>
-                      <span>{pageText.hm2}</span>
+                      <span>
+                        {statisticsLive ? pageText.hm2 : pageText.hm2Paused}
+                      </span>
                     </div>
                     <div>
                       <b>100%</b>

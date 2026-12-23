@@ -517,12 +517,12 @@ try {
   // the statistics-active label beneath it in both languages.
   assert(
     appSource.includes(
-      'hm1: "verified stories", hm2: "statistics active", hm3: "source-linked", hm4: "accounts needed"',
+      'hm1: "verified stories", hm2: "statistics active", hm2Paused: "statistics paused", hm3: "source-linked", hm4: "accounts needed"',
     ) &&
       appSource.includes(
-        'hm1: "cerita terverifikasi", hm2: "statistik aktif", hm3: "tertaut ke sumber", hm4: "akun dibutuhkan"',
+        'hm1: "cerita terverifikasi", hm2: "statistik aktif", hm2Paused: "statistik jeda", hm3: "tertaut ke sumber", hm4: "akun dibutuhkan"',
       ),
-    "statistics labels are exact in English and Indonesian",
+    "statistics active and paused labels are exact in English and Indonesian",
   );
   assert(
     appSource.includes("<b>{stories.length}</b>") &&
@@ -534,14 +534,48 @@ try {
     "live story count, 100 percent source-linked, and zero accounts remain in the statistics grid",
   );
   assert(
-    appSource.includes('className="hero-live"') &&
+    appSource.includes(
+      'className={`hero-live${statisticsLive ? "" : " is-paused"}`}',
+    ) &&
       appSource.includes(
         '<i className="hero-live-dot" aria-hidden="true" />',
       ) &&
-      appSource.includes("<span>LIVE</span>") &&
-      appSource.includes("<span>{pageText.hm2}</span>") &&
-      appSource.includes('lang === "id" ? "Statistik aktif" : "Live statistics"'),
-    "top-right statistics cell is a decorative green dot plus LIVE with a clear accessible name",
+      appSource.includes('? "LIVE"') &&
+      appSource.indexOf('? "LIVE"') <
+        appSource.indexOf(
+          '<i className="hero-live-dot" aria-hidden="true" />',
+        ) &&
+      appSource.includes('? "JEDA"') &&
+      appSource.includes(': "PAUSED"') &&
+      appSource.includes(
+        "{statisticsLive ? pageText.hm2 : pageText.hm2Paused}",
+      ) &&
+      appSource.includes('"Statistik aktif"') &&
+      appSource.includes('"Live statistics"') &&
+      appSource.includes('"Statistik jeda"') &&
+      appSource.includes('"Statistics paused"'),
+    "top-right statistics cell shows LIVE with the dot on its right only while active and PAUSED/JEDA otherwise",
+  );
+  const feedQuerySource = appSource.slice(
+    appSource.indexOf("const feed = useQuery({"),
+    appSource.indexOf("const data = feed.data;"),
+  );
+  assert(
+    feedQuerySource.includes("queryFn: () => api.listFeed({ token })") &&
+      feedQuerySource.includes("refetchInterval: 30_000") &&
+      appSource.includes("const visitor = (data?.posts ?? []).map(visitorStory)") &&
+      appSource.includes("const curated = CURATED.map(curatedStory)") &&
+      appSource.includes("return [...visitor, ...curated].sort(") &&
+      appSource.includes("<b>{stories.length}</b>"),
+    "statistics count is permanent visitor posts plus curated stories from the 30-second feed refresh",
+  );
+  assert(
+    appSource.includes("const statisticsLive =") &&
+      appSource.includes("feed.dataUpdatedAt > 0") &&
+      appSource.includes("feed.failureCount === 0") &&
+      appSource.includes("feed.errorUpdatedAt <= feed.dataUpdatedAt") &&
+      appSource.includes('feed.fetchStatus !== "paused"'),
+    "LIVE requires a successful feed load and turns paused when refresh fails",
   );
   const heroMetaSource = appSource.slice(
     appSource.indexOf('<div className="hero-meta">'),
@@ -563,9 +597,18 @@ try {
     ) &&
       themeSource.includes(".hero-meta .hero-live{display:flex") &&
       themeSource.includes(".hero-live-dot{") &&
-      themeSource.includes("animation:hero-live-pulse 2.4s ease-in-out infinite") &&
-      themeSource.includes("@keyframes hero-live-pulse"),
-    "statistics stay in two columns and the LIVE dot pulses slowly",
+      themeSource.includes("animation:hero-live-pulse 2s ease-in-out infinite") &&
+      themeSource.includes(
+        "@keyframes hero-live-pulse{0%,100%{transform:scale(.92);opacity:.72;",
+      ) &&
+      themeSource.includes(
+        "50%{transform:scale(1.12);opacity:1;box-shadow:0 0 0 6px rgba(53,181,88,0)}",
+      ) &&
+      !themeSource.includes(".hero-live span{animation") &&
+      themeSource.includes(
+        ".hero-live.is-paused .hero-live-dot{background:#9a958c;box-shadow:none;animation:none;opacity:1;transform:none}",
+      ),
+    "only the green dot pulses smoothly for two seconds; LIVE text stays still and paused dot is grey",
   );
   assert(
     themeSource.includes(
