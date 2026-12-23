@@ -1,7 +1,9 @@
 // Builds the static client into dist/client/ for Cloudflare Static
-// Assets: index.html, _headers, assets/main.js, assets/main.css, and
-// the 22 curated story photos (hashed names). Wrangler bundles the
-// Worker itself from worker/src/index.ts at dev/deploy time.
+// Assets: index.html, _headers, assets/main.js, assets/main.css, the
+// 22 curated story photos at stable /assets/story-<id>.jpg paths, and
+// the site identity files from public/ (share image, favicons,
+// manifest). Wrangler bundles the Worker itself from
+// worker/src/index.ts at dev/deploy time.
 // No Muse / Hatch build tooling is involved.
 
 import { build } from "esbuild";
@@ -19,8 +21,9 @@ const assetsOut = join(clientOut, "assets");
 await rm(dist, { recursive: true, force: true });
 await mkdir(assetsOut, { recursive: true });
 
-// Client bundle. Story photos are emitted as hashed files under
-// /assets/ and imported by URL, exactly like the Muse version.
+// Client bundle. Curated story photos are copied below at stable
+// /assets/story-<id>.jpg paths so the feed cards and the server-side
+// share previews name exactly the same photo file.
 await build({
   entryPoints: [
     join(root, "client/src/main.tsx"),
@@ -55,5 +58,27 @@ await writeFile(join(assetsOut, "main.css"), processed.css);
 
 await cp(join(root, "client/index.html"), join(clientOut, "index.html"));
 await cp(join(root, "public/_headers"), join(clientOut, "_headers"));
+
+// Site identity: share image, favicons, and manifest.
+for (const name of [
+  "og-image.png",
+  "favicon.svg",
+  "favicon-32.png",
+  "favicon.ico",
+  "apple-touch-icon.png",
+  "icon-192.png",
+  "icon-512.png",
+  "site.webmanifest",
+]) {
+  await cp(join(root, "public", name), join(clientOut, name));
+}
+
+// Curated story photos at their stable paths.
+for (let id = 1; id <= 22; id += 1) {
+  await cp(
+    join(root, "client/src/assets", `story-${id}.jpg`),
+    join(assetsOut, `story-${id}.jpg`),
+  );
+}
 
 console.log("Built dist/client/ for Cloudflare Static Assets");

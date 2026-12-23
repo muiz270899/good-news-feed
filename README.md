@@ -35,6 +35,17 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   deletes it (with a Cancel/Delete confirmation), it disappears for
   everyone. Only the creator can delete their own post or reel; the server
   rejects deletion by anyone else.
+- **Unique story addresses:** every curated story lives at
+  `/story/curated-<id>` and every permanent visitor post at
+  `/story/post-<id>`. Opening the address directly opens that story's
+  Read story panel, and the server answers with that story's own Open
+  Graph and Twitter Card preview (title, summary, and photo) before any
+  JavaScript runs. Share and copy-link use the story address; the
+  open-source button still goes to the original reporting. A deleted
+  post's address answers an honest 404 with none of its old title, body,
+  or photo. The home page carries its own 1200 × 630 share image naming
+  the bounty, real favicons, `robots.txt`, and a `sitemap.xml` listing
+  the home page, all 22 curated stories, and live visitor posts.
 - **Like counts for everyone:** feed cards show the numeric like count to
   the liker and to other visitors alike; the heart state itself is
   per-visitor.
@@ -59,9 +70,6 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
 - New curated stories are **not** discovered on an automatic schedule yet.
   Fresh content arrives through visitor posts and reels, each checked
   against its source link by the bot described above.
-- Stories do **not** have unique shareable URLs with their own Open Graph
-  previews yet. Share/copy-link currently copies the original news-source
-  address.
 - The checker bot judges only the source page, by design. Visitor-written
   text that does not match its source can therefore pass if the source
   itself is genuinely good news.
@@ -74,8 +82,12 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
 ## How it works
 
 - **Static Assets** serves the built client in `dist/client/` (including the
-  22 story photographs). The Worker runs first only for `/api/*` and
-  `/photos/*` (`run_worker_first` in `wrangler.jsonc`).
+  22 story photographs at stable `/assets/story-<id>.jpg` paths, the share
+  image, and the favicons). The Worker runs first for every path
+  (`run_worker_first` in `wrangler.jsonc`) so it can answer the API,
+  visitor photos, unique story addresses with server-side previews,
+  `robots.txt`, `sitemap.xml`, and honest 404 pages, delegating the home
+  page and built assets to Static Assets unchanged.
 - **One shared D1 database** (`migrations/0001_initial.sql`) stores
   permanent feed posts, reels, likes, comments, and visitor photos.
   Visitor photos are compressed in the browser to roughly 1.4 MB or less
@@ -113,12 +125,14 @@ Workers AI has no local simulation. Under `wrangler dev --local`, reading
 the feed works, but creating a post or reel is refused visibly because the
 bot cannot judge the source. That fail-closed behaviour is intended.
 
-Verified locally: typecheck passes; `scripts/test-local.mjs` passes 44
+Verified locally: typecheck passes; `scripts/test-local.mjs` passes 66
 checks (shared visibility between two visitors, creator-only deletion,
 exact visitor-photo bytes from D1, like/comment visibility, 24-hour reel
-expiry and Cron purge, checker rejections, `no-store` headers); and
-`scripts/test-wrangler.mjs` passes 30 checks with real Wrangler local dev,
-local D1 migrations, Static Assets, and the scheduled handler.
+expiry and Cron purge, checker rejections, `no-store` headers, unique
+story addresses with server-side share previews, robots.txt, sitemap.xml,
+and honest 404 pages); and `scripts/test-wrangler.mjs` passes 44 checks
+with real Wrangler local dev, local D1 migrations, Static Assets, the
+share image and favicons, and the scheduled handler.
 
 ## Deploy your own copy
 
@@ -206,9 +220,16 @@ meminta Workers AI menilai apakah halaman sumber itu sendiri kabar baik;
 kegagalan apa pun menolak postingan secara terlihat dan tidak pernah
 meloloskan postingan tanpa pemeriksaan.
 
-Batas jujurnya: penemuan cerita terkurasi otomatis terjadwal belum berjalan,
-dan setiap cerita belum mempunyai alamat uniknya sendiri untuk dibagikan;
-tombol bagikan saat ini menyalin alamat sumber berita aslinya. Cara
+Setiap cerita terkurasi mempunyai alamat unik `/story/curated-<id>` dan
+setiap postingan pengunjung permanen mempunyai alamat unik
+`/story/post-<id>`, lengkap dengan pratinjau bagikan khusus cerita itu dari
+sisi server. Tombol bagikan dan salin tautan memakai alamat cerita di Good
+News Feed, sedangkan tombol membuka sumber tetap menuju sumber aslinya.
+Alamat postingan yang sudah dihapus pembuatnya menjawab 404 tanpa judul,
+isi, atau foto lamanya.
+
+Batas jujurnya: penemuan cerita terkurasi otomatis terjadwal belum berjalan.
+Cara
 menjalankan di komputer lokal dan menerbitkan salinan sendiri ada pada
 bagian Run and test locally dan Deploy your own copy di atas; seluruhnya
 memakai tingkat gratis Cloudflare tanpa kartu dan tanpa paket berbayar.

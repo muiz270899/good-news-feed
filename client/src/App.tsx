@@ -54,6 +54,10 @@ interface Story {
   contextId: string[];
   sourceName: string;
   sourceUrl: string | null;
+  // Unique Good News Feed address for permanent feed stories
+  // (/story/curated-<id> or /story/post-<id>); null for reels, whose
+  // share sheet keeps using the source link as before.
+  sharePath: string | null;
   photoUrl: string | null;
   photoCredit: string;
   posterBig: string;
@@ -290,7 +294,7 @@ const STR = {
     backHome: "Back to home", pageCount: (n: number) => (n === 1 ? "1 story" : `${n} stories`),
     likedEndTitle: "That's everything you liked.", savedEndTitle: "That's everything you saved.", pageEndText: "Head back to the main feed for more good things.",
     endHand: "that's the feed", endTitle: "22 good things, done.", endText: "Every story above is real and linked to its named source. Come back tomorrow for more of the good stuff.", again: "Back to the top",
-    copied: "Source link copied", copiedBtn: "Copied", copyFailed: "Could not copy the link",
+    copied: "Story link copied", copiedBtn: "Copied", copyFailed: "Could not copy the link",
     likedToast: "Liked", unlikedToast: "Removed from liked", savedToast: "Saved", unsavedToast: "Removed from saved",
     dlgSource: "Open the source", dlgCopy: "Copy link", dlgClose: "Close", shareTitle: "Share this story",
     igCopied: "Link copied — paste it into your Instagram post, story, or message.",
@@ -381,7 +385,7 @@ const STR = {
     backHome: "Kembali ke beranda", pageCount: (n: number) => `${n} cerita`,
     likedEndTitle: "Itu semua yang kamu sukai.", savedEndTitle: "Itu semua yang kamu simpan.", pageEndText: "Kembali ke umpan utama untuk kabar baik berikutnya.",
     endHand: "umpan selesai", endTitle: "22 kabar baik, selesai.", endText: "Setiap cerita di atas nyata dan terhubung ke sumbernya yang bernama. Kembali besok untuk kabar baik berikutnya.", again: "Kembali ke atas",
-    copied: "Tautan sumber disalin", copiedBtn: "Tersalin", copyFailed: "Tautan gagal disalin",
+    copied: "Tautan cerita disalin", copiedBtn: "Tersalin", copyFailed: "Tautan gagal disalin",
     likedToast: "Disukai", unlikedToast: "Dihapus dari disukai", savedToast: "Tersimpan", unsavedToast: "Dihapus dari tersimpan",
     dlgSource: "Buka sumbernya", dlgCopy: "Salin tautan", dlgClose: "Tutup", shareTitle: "Bagikan cerita ini",
     igCopied: "Tautan tersalin, siap ditempel ke unggahan, cerita, atau pesan Instagram kamu.",
@@ -772,6 +776,7 @@ function curatedStory(s: (typeof CURATED)[number]): Story {
     contextId: CURATED_CONTEXT[s.id]?.id ?? [],
     sourceName: s.src,
     sourceUrl: s.url,
+    sharePath: `/story/curated-${s.id}`,
     photoUrl: s.photo,
     photoCredit: PHOTO_CREDIT[s.id] ?? s.src,
     posterBig: s.posterBig,
@@ -821,6 +826,7 @@ function visitorStory(p: VisitorPost): Story {
     contextId: [],
     sourceName: p.authorName ?? "",
     sourceUrl: p.sourceUrl,
+    sharePath: `/story/post-${p.id}`,
     photoUrl: p.photoUrl,
     photoCredit: "",
     posterBig: "",
@@ -1173,8 +1179,14 @@ function createErrorReason(message: string, lang: Lang): string {
 export function App() {
   const queryClient = useQueryClient();
   const [token] = useState(browserToken);
-  // The old version always opens in English; the toggle switches in place.
-  const [lang, setLang] = useState<Lang>("en");
+  // The old version always opens in English; the toggle switches in
+  // place. A shared story address may carry ?lang=id so the recipient
+  // lands in Indonesian; the canonical address itself stays clean.
+  const [lang, setLang] = useState<Lang>(() =>
+    new URLSearchParams(window.location.search).get("lang") === "id"
+      ? "id"
+      : "en",
+  );
   const t = STR[lang];
   const pageText = PAGE[lang];
   const [page, setPage] = useState<Page>("home");
@@ -1215,6 +1227,9 @@ export function App() {
   const [toast, setToast] = useState("");
   const toastTimer = useRef<number | undefined>(undefined);
   const [detail, setDetail] = useState<Story | null>(null);
+  // True while the open story address was pushed by opening a card, so
+  // closing can step back in history instead of stacking a home entry.
+  const detailPushedRef = useRef(false);
   const [shareStoryState, setShareStoryState] = useState<Story | null>(null);
   const [shareNote, setShareNote] = useState("");
   const [shareCopied, setShareCopied] = useState(false);
@@ -1462,6 +1477,59 @@ export function App() {
     );
   }, [data]);
 
+  // Unique story addresses: opening a permanent feed story puts its
+  // /story/... address in the bar, a direct visit to that address
+  // opens the same Read story panel, and the browser back button
+  // closes it again. Reels have no sharePath and never enter here.
+  function openDetail(story: Story) {
+    setDetail(story);
+    if (story.sharePath && window.location.pathname !== story.sharePath) {
+      detailPushedRef.current = true;
+      window.history.pushState({ gnfStory: story.key }, "", story.sharePath);
+    }
+  }
+  function closeDetail() {
+    const wasPushed = detailPushedRef.current;
+    detailPushedRef.current = false;
+    setDetail(null);
+    if (window.location.pathname.startsWith("/story/")) {
+      if (wasPushed) window.history.back();
+      else window.history.replaceState(null, "", "/");
+    }
+  }
+  useEffect(() => {
+    const syncFromAddress = () => {
+      const match = /^\/story\/(curated|post)-([0-9]{1,10})$/.exec(
+        window.location.pathname,
+      );
+      if (match) {
+        const key = `${match[1]}:${match[2]}`;
+        const found = stories.find((story) => story.key === key);
+        if (found) {
+          setDetail((previous) => (previous?.key === key ? previous : found));
+        } else if (data && detail?.key === key) {
+          // The creator deleted this post while it was open here: the
+          // panel closes and the address returns home, with no ghost
+          // story left on screen.
+          detailPushedRef.current = false;
+          setDetail(null);
+          window.history.replaceState(null, "", "/");
+        }
+      } else {
+        detailPushedRef.current = false;
+        setDetail((previous) => (previous?.sharePath ? null : previous));
+      }
+    };
+    syncFromAddress();
+    window.addEventListener("popstate", syncFromAddress);
+    return () => window.removeEventListener("popstate", syncFromAddress);
+  }, [stories]);
+  useEffect(() => {
+    document.title = detail
+      ? `${storyTitle(detail)} — Good News Feed`
+      : "Good News Feed — only the good stuff happening in the world";
+  }, [detail, lang]);
+
   const countries = useMemo(() => {
     const byKey = new Map<
       string,
@@ -1702,6 +1770,10 @@ export function App() {
       // showing the deleted post closes too.
       setReelViewerState(null);
       if (detail?.key === key) setDetail(null);
+      if (window.location.pathname === `/story/post-${id}`) {
+        detailPushedRef.current = false;
+        window.history.replaceState(null, "", "/");
+      }
       if (commentStory?.key === key) setCommentStory(null);
       if (shareStoryState?.key === key) setShareStoryState(null);
       setSaved((previous) => {
@@ -2077,6 +2149,7 @@ export function App() {
       contextId: [],
       sourceName: reel.authorName ?? "",
       sourceUrl: reel.sourceUrl,
+      sharePath: null,
       photoUrl: reel.photoUrl,
       photoCredit: "",
       posterBig: "",
@@ -3528,7 +3601,7 @@ export function App() {
         </div>
         <div className="caption">
           <h3>
-            <button type="button" onClick={() => setDetail(story)}>
+            <button type="button" onClick={() => openDetail(story)}>
               {storyTitle(story)}
             </button>
           </h3>
@@ -3618,7 +3691,7 @@ export function App() {
           </button>
         </div>
         <div className="source-row">
-          <button type="button" className="btn white" onClick={() => setDetail(story)}>
+          <button type="button" className="btn white" onClick={() => openDetail(story)}>
             {t.read}
           </button>
           {story.sourceUrl && (
@@ -4318,7 +4391,7 @@ export function App() {
 
       <SheetDialog
         open={detail !== null}
-        onClose={() => setDetail(null)}
+        onClose={closeDetail}
         label={detail ? storyTitle(detail) : t.read}
       >
         {detail && (
@@ -4357,14 +4430,17 @@ export function App() {
                 className="btn ghost"
                 onClick={() =>
                   copyText(
-                    detail.sourceUrl ?? `${storyTitle(detail)} — ${storySummary(detail)}`,
+                    detail.sharePath
+                      ? new URL(detail.sharePath, window.location.origin).href
+                      : (detail.sourceUrl ??
+                        `${storyTitle(detail)} — ${storySummary(detail)}`),
                     t.copied,
                   )
                 }
               >
                 {t.dlgCopy}
               </button>
-              <button type="button" className="btn ghost" onClick={() => setDetail(null)}>
+              <button type="button" className="btn ghost" onClick={closeDetail}>
                 {t.dlgClose}
               </button>
             </div>
@@ -4381,7 +4457,9 @@ export function App() {
         {shareStoryState &&
           (() => {
             const story = shareStoryState;
-            const url = story.sourceUrl ?? "";
+            const url = story.sharePath
+              ? new URL(story.sharePath, window.location.origin).href
+              : (story.sourceUrl ?? "");
             const text = storyTitle(story);
             const e = encodeURIComponent;
             const options: {

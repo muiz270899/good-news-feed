@@ -210,6 +210,14 @@ try {
       json: await response.json(),
     };
   }
+  async function page(path) {
+    const response = await worker.fetch(new Request(`${base}${path}`), env);
+    return {
+      status: response.status,
+      headers: response.headers,
+      text: await response.text(),
+    };
+  }
   async function runCron() {
     let pending;
     await worker.scheduled({}, env, {
@@ -229,6 +237,71 @@ try {
   assert(
     health.headers.get("cache-control") === "no-store",
     "dynamic answers carry Cache-Control no-store",
+  );
+
+  // Share preview and site identity on the home shell.
+  const homePage = await page("/");
+  assert(homePage.status === 200, "home page answers 200");
+  assert(
+    homePage.text.includes('property="og:title"') &&
+      homePage.text.includes('property="og:image" content="http://localhost/og-image.png"') &&
+      homePage.text.includes('property="og:image:width" content="1200"') &&
+      homePage.text.includes('name="twitter:card" content="summary_large_image"') &&
+      homePage.text.includes('rel="canonical" href="http://localhost/"'),
+    "home head carries Open Graph, Twitter Card, and canonical",
+  );
+  assert(
+    homePage.text.includes('href="/favicon.svg"') &&
+      homePage.text.includes('href="/apple-touch-icon.png"') &&
+      !homePage.text.includes('href="data:,"'),
+    "home head names real favicons, never the empty one",
+  );
+
+  // Unique curated story address with server-side preview head.
+  const curatedPage = await page("/story/curated-1");
+  assert(curatedPage.status === 200, "curated story address answers 200");
+  assert(
+    curatedPage.text.includes("Hundreds release rescued animals back to the mangroves") &&
+      curatedPage.text.includes('property="og:image" content="http://localhost/assets/story-1.jpg"') &&
+      curatedPage.text.includes('rel="canonical" href="http://localhost/story/curated-1"') &&
+      curatedPage.text.includes('property="og:type" content="article"'),
+    "curated story head names its own title, photo, and canonical address",
+  );
+  const curatedPageId = await page("/story/curated-1?lang=id");
+  assert(
+    curatedPageId.text.includes("Ratusan orang melepas hewan hasil penyelamatan ke mangrove") &&
+      curatedPageId.text.includes('property="og:locale" content="id_ID"'),
+    "curated story head follows ?lang=id",
+  );
+  const slashRedirect = await worker.fetch(
+    new Request(`${base}/story/curated-1/`),
+    env,
+  );
+  assert(
+    slashRedirect.status === 301 &&
+      slashRedirect.headers.get("location") === "http://localhost/story/curated-1",
+    "story address with trailing slash redirects to the canonical shape",
+  );
+
+  // Honest 404s: unknown path, unknown curated id, malformed story.
+  for (const path of ["/alamat-tidak-ada", "/story/curated-99", "/story/abc", "/story/post-999999"]) {
+    const missing = await page(path);
+    assert(
+      missing.status === 404 &&
+        missing.text.includes("This story is not here") &&
+        missing.text.includes('href="/"'),
+      `unknown address ${path} answers a real 404 page with a way home`,
+    );
+  }
+
+  const robots = await page("/robots.txt");
+  assert(
+    robots.status === 200 &&
+      robots.text.includes("Allow: /") &&
+      robots.text.includes("Disallow: /api/") &&
+      robots.text.includes("Disallow: /photos/") &&
+      robots.text.includes("Sitemap: http://localhost/sitemap.xml"),
+    "robots.txt allows public pages and keeps API and visitor photos out",
   );
 
   const tokenA = `${randomUUID()}-${randomUUID()}`;
@@ -364,6 +437,68 @@ try {
     contentArgs(tokenA, "Uji postingan permanen", `${sourceBase}/good-news`),
   );
   assert(permanent.status === 200, "permanent feed post created");
+
+  // Unique visitor-post address with its own preview head and photo.
+  const postPage = await page(`/story/post-${permanent.json.id}`);
+  assert(postPage.status === 200, "visitor post address answers 200");
+  assert(
+    postPage.text.includes("Uji postingan permanen") &&
+      postPage.text.includes('property="og:image" content="http://localhost/photos/') &&
+      postPage.text.includes(
+        `rel="canonical" href="http://localhost/story/post-${permanent.json.id}"`,
+      ),
+    "visitor post head names its title, photo, and canonical address",
+  );
+
+  // Visitor text is escaped and truncated in the preview head.
+  const evilTitle = '"><script>alert(1)</script> Kabar baik';
+  const evil = await api("createPost", {
+    ...contentArgs(tokenA, evilTitle, `${sourceBase}/good-news`),
+    body: `Isi & <b>tebal</b> "kutip" ${"panjang ".repeat(35)}`,
+  });
+  assert(evil.status === 200, "post with hostile-looking text is stored as text");
+  const evilPage = await page(`/story/post-${evil.json.id}`);
+  assert(
+    !evilPage.text.includes("<script>alert(1)</script>") &&
+      evilPage.text.includes("&lt;script&gt;alert(1)&lt;/script&gt;") &&
+      !evilPage.text.includes("<b>tebal</b>"),
+    "visitor title and body are HTML-escaped in the preview head",
+  );
+  const evilDescription = evilPage.text.match(
+    /property="og:description" content="([^"]*)"/,
+  )?.[1];
+  assert(
+    Boolean(evilDescription) && evilDescription.length <= 221,
+    "visitor description is truncated for the preview head",
+  );
+
+  // Sitemap lists home, all 22 curated stories, and live visitor posts.
+  const sitemap = await page("/sitemap.xml");
+  assert(sitemap.status === 200, "sitemap.xml answers 200");
+  assert(
+    (sitemap.text.match(/\/story\/curated-/g) ?? []).length === 22 &&
+      sitemap.text.includes(`http://localhost/story/post-${permanent.json.id}`) &&
+      sitemap.text.includes(`http://localhost/story/post-${evil.json.id}`),
+    "sitemap lists home stories and live visitor posts",
+  );
+
+  // Creator deletion removes the story address and its sitemap entry,
+  // with no old title or photo left in the preview.
+  const evilDeleted = await api("deletePost", { token: tokenA, id: evil.json.id });
+  assert(evilDeleted.status === 200, "creator deletes the hostile-text post");
+  const evilGone = await page(`/story/post-${evil.json.id}`);
+  assert(
+    evilGone.status === 404 &&
+      !evilGone.text.includes("alert(1)") &&
+      !evilGone.text.includes("Kabar baik"),
+    "deleted post address answers 404 without its old title",
+  );
+  const sitemapAfter = await page("/sitemap.xml");
+  assert(
+    !sitemapAfter.text.includes(`/story/post-${evil.json.id}`) &&
+      sitemapAfter.text.includes(`/story/post-${permanent.json.id}`),
+    "sitemap drops the deleted post and keeps the live one",
+  );
 
   // 4. Reel: shared, separate from feed, exactly 24 hours.
   const reel = await api(

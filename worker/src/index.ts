@@ -1,11 +1,16 @@
 // Good News Feed on Cloudflare: one Worker, one public address.
 //
 // - Static Assets serves the built client (the latest Good News Feed
-//   look, 22 verified stories with their photos).
-// - This Worker runs first only for /api/* and /photos/*
-//   (run_worker_first in wrangler.jsonc). Dynamic answers and visitor
-//   photos always carry Cache-Control: no-store, so a creation or a
-//   creator's deletion is what every other visitor reads next.
+//   look, 22 verified stories with their photos) plus the site
+//   identity files (share image, favicons, manifest).
+// - This Worker runs first for every path (run_worker_first in
+//   wrangler.jsonc) so it can answer the dynamic API, visitor photos,
+//   unique story addresses with server-side share previews,
+//   robots.txt, sitemap.xml, and honest 404 pages, and delegate
+//   everything else to Static Assets unchanged. Dynamic answers and
+//   visitor photos always carry Cache-Control: no-store, so a
+//   creation or a creator's deletion is what every other visitor
+//   reads next.
 // - Everything visitor-made lives in the one D1 database (DB binding):
 //   permanent feed posts, 24-hour reels, likes, comments, and
 //   compressed visitor photos as BLOB rows. No R2, no second copy.
@@ -16,6 +21,7 @@
 
 import { actions, cleanupExpiredReels, type ActionName } from "./actions";
 import { checkerConfigured, type AiRunner } from "./checker";
+import { CURATED_META } from "./curated-meta";
 import { d1Db, ensureSeeded } from "./db";
 import { loadConfig, type Env } from "./env";
 
@@ -104,6 +110,303 @@ async function servePhoto(env: Env, photoId: string): Promise<Response> {
   });
 }
 
+// --- Share previews, story addresses, robots, sitemap, 404 ----------
+
+const SITE_NAME = "Good News Feed";
+const HOME_TITLE = "Good News Feed — only the good stuff happening in the world";
+const HOME_DESCRIPTION =
+  "A social feed that only shows good things happening in the world, from Indonesia and across the world, every story linked to its named source. Built for poidh bounty 1627.";
+const IDENTITY_FILES = new Set([
+  "/og-image.png",
+  "/favicon.svg",
+  "/favicon-32.png",
+  "/favicon.ico",
+  "/apple-touch-icon.png",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/site.webmanifest",
+]);
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function cleanMetaText(value: string, maxLength: number): string {
+  const text = value.replace(/\s+/g, " ").trim();
+  if (text.length <= maxLength) return text;
+  const cut = text.slice(0, maxLength - 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > maxLength * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+}
+
+// Escaping can expand text (& becomes &amp;), so the final attribute
+// value is capped again after escaping, without cutting an entity in
+// half. This keeps hostile visitor text both safe and short.
+function escapedMetaText(value: string, maxLength: number): string {
+  const escaped = escapeHtml(cleanMetaText(value, maxLength));
+  if (escaped.length <= maxLength) return escaped;
+  const cut = escaped
+    .slice(0, maxLength - 1)
+    .replace(/&[#a-zA-Z0-9]*$/, "")
+    .trimEnd();
+  return `${cut}…`;
+}
+
+interface PageMeta {
+  title: string;
+  description: string;
+  canonicalPath: string;
+  imagePath: string;
+  imageAlt: string;
+  locale: "en_US" | "id_ID";
+  type: "website" | "article";
+}
+
+function metaHead(origin: string, meta: PageMeta): string {
+  const title = escapedMetaText(meta.title, 140);
+  const description = escapedMetaText(meta.description, 220);
+  const canonical = escapeHtml(`${origin}${meta.canonicalPath}`);
+  const image = escapeHtml(`${origin}${meta.imagePath}`);
+  const imageAlt = escapedMetaText(meta.imageAlt, 180);
+  const imageSize =
+    meta.imagePath === "/og-image.png"
+      ? `\n    <meta property="og:image:type" content="image/png" />\n    <meta property="og:image:width" content="1200" />\n    <meta property="og:image:height" content="630" />`
+      : "";
+  return `<title>${title}</title>
+    <meta name="description" content="${description}" />
+    <link rel="canonical" href="${canonical}" />
+    <meta property="og:type" content="${meta.type}" />
+    <meta property="og:site_name" content="${SITE_NAME}" />
+    <meta property="og:title" content="${title}" />
+    <meta property="og:description" content="${description}" />
+    <meta property="og:url" content="${canonical}" />
+    <meta property="og:image" content="${image}" />${imageSize}
+    <meta property="og:image:alt" content="${imageAlt}" />
+    <meta property="og:locale" content="${meta.locale}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${title}" />
+    <meta name="twitter:description" content="${description}" />
+    <meta name="twitter:image" content="${image}" />
+    <meta name="twitter:image:alt" content="${imageAlt}" />`;
+}
+
+// Minimal shell used only when Static Assets is unavailable (local
+// Worker tests). In production the real built index.html is fetched
+// from Static Assets and its head is swapped for the story head, so
+// the app markup, scripts, and styles stay exactly the built ones.
+function fallbackShell(origin: string, meta: PageMeta): string {
+  return `<!doctype html>
+<html lang="${meta.locale === "id_ID" ? "id" : "en"}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#8fc900" />
+    ${metaHead(origin, meta)}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="stylesheet" href="/assets/main.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Good News Feed needs JavaScript to show the feed. / Good News Feed memerlukan JavaScript untuk menampilkan umpannya.</noscript>
+    <script src="/assets/main.js" type="module"></script>
+  </body>
+</html>`;
+}
+
+function withStoryHead(indexHtml: string, origin: string, meta: PageMeta): string {
+  // Replace the whole home head block between the theme-color meta and
+  // the favicon links with this story's head. The built index.html
+  // keeps that exact shape; if it ever changes, fall back to swapping
+  // only the title so the page still loads the app.
+  const headPattern =
+    /<title>[\s\S]*?<meta\s+name="twitter:image:alt"[^>]*\/>/;
+  if (headPattern.test(indexHtml)) {
+    return indexHtml.replace(headPattern, metaHead(origin, meta));
+  }
+  return indexHtml.replace(
+    /<title>[\s\S]*?<\/title>/,
+    `<title>${escapedMetaText(meta.title, 140)}</title>`,
+  );
+}
+
+function htmlResponse(
+  request: Request,
+  status: number,
+  html: string,
+  cacheControl = "no-store",
+): Response {
+  const headers = {
+    ...SECURITY_HEADERS,
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": cacheControl,
+  };
+  if (request.method === "HEAD") return new Response(null, { status, headers });
+  return new Response(html, { status, headers });
+}
+
+function notFoundPage(request: Request): Response {
+  const html = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#8fc900" />
+    <meta name="robots" content="noindex" />
+    <title>Story not found — Good News Feed</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f8f6ef; color: #181816; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; padding: 24px; box-sizing: border-box; }
+      main { max-width: 520px; text-align: center; }
+      .dot { width: 18px; height: 18px; border-radius: 50%; background: #8fc900; margin: 0 auto 18px; }
+      h1 { font-size: clamp(30px, 7vw, 44px); line-height: 1.08; margin: 0 0 12px; letter-spacing: -0.02em; }
+      p { font-size: 17px; line-height: 1.55; color: #4c4a44; margin: 0 0 10px; }
+      a.home { display: inline-block; margin-top: 18px; background: #181816; color: #fff; text-decoration: none; font-weight: 700; padding: 13px 22px; border-radius: 999px; }
+      .cards { display: flex; gap: 10px; justify-content: center; margin: 26px 0 4px; }
+      .cards span { width: 74px; height: 44px; border-radius: 12px; display: block; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="dot" aria-hidden="true"></div>
+      <h1>This story is not here.</h1>
+      <p>The address may be wrong, or the story may have been deleted by its creator. Nothing from the old story is shown here.</p>
+      <p lang="id">Alamatnya mungkin salah, atau ceritanya sudah dihapus oleh pembuatnya. Tidak ada isi cerita lama yang ditampilkan di sini.</p>
+      <div class="cards" aria-hidden="true">
+        <span style="background:#facdbd"></span><span style="background:#bce6fa"></span><span style="background:#fae496"></span><span style="background:#bee8c8"></span>
+      </div>
+      <a class="home" href="/">Back to Good News Feed / Kembali ke beranda</a>
+    </main>
+  </body>
+</html>`;
+  return htmlResponse(request, 404, html);
+}
+
+async function appShell(
+  request: Request,
+  env: Env,
+  origin: string,
+  meta: PageMeta,
+): Promise<Response> {
+  if (env.ASSETS) {
+    const indexResponse = await env.ASSETS.fetch(
+      new Request(new URL("/index.html", origin), { method: "GET" }),
+    );
+    if (indexResponse.ok) {
+      const indexHtml = await indexResponse.text();
+      return htmlResponse(request, 200, withStoryHead(indexHtml, origin, meta));
+    }
+  }
+  return htmlResponse(request, 200, fallbackShell(origin, meta));
+}
+
+const STORY_PATH = /^\/story\/(curated|post)-([0-9]{1,10})$/;
+
+async function storyPage(
+  request: Request,
+  env: Env,
+  url: URL,
+  kind: string,
+  rawId: string,
+): Promise<Response> {
+  const id = Number(rawId);
+  const indonesian = url.searchParams.get("lang") === "id";
+  const canonicalPath = `/story/${kind}-${id}`;
+  if (kind === "curated") {
+    const story = CURATED_META.find((entry) => entry.id === id);
+    if (!story) return notFoundPage(request);
+    const title = indonesian ? story.titleId : story.titleEn;
+    return appShell(request, env, url.origin, {
+      title: `${title} — ${SITE_NAME}`,
+      description: indonesian ? story.summaryId : story.summaryEn,
+      canonicalPath,
+      imagePath: story.photoPath,
+      imageAlt: title,
+      locale: indonesian ? "id_ID" : "en_US",
+      type: "article",
+    });
+  }
+  const db = d1Db(env.DB);
+  const [post] = await db.query<{
+    title: string;
+    body: string;
+    photo_id: string | null;
+  }>("SELECT title, body, photo_id FROM posts WHERE id = ?", [id]);
+  // A deleted or never-existing post answers with the plain 404 page:
+  // no old title, body, or photo survives in the preview.
+  if (!post) return notFoundPage(request);
+  return appShell(request, env, url.origin, {
+    title: `${cleanMetaText(post.title, 110)} — ${SITE_NAME}`,
+    description: post.body,
+    canonicalPath,
+    imagePath: post.photo_id ? `/photos/${post.photo_id}` : "/og-image.png",
+    imageAlt: cleanMetaText(post.title, 180),
+    locale: indonesian ? "id_ID" : "en_US",
+    type: "article",
+  });
+}
+
+function robotsTxt(request: Request, origin: string): Response {
+  const body = [
+    "User-agent: *",
+    "Allow: /",
+    "Disallow: /api/",
+    "Disallow: /photos/",
+    "",
+    `Sitemap: ${origin}/sitemap.xml`,
+    "",
+  ].join("\n");
+  const headers = {
+    ...SECURITY_HEADERS,
+    "content-type": "text/plain; charset=utf-8",
+    "cache-control": "public, max-age=3600",
+  };
+  if (request.method === "HEAD") return new Response(null, { headers });
+  return new Response(body, { headers });
+}
+
+async function sitemapXml(
+  request: Request,
+  env: Env,
+  origin: string,
+): Promise<Response> {
+  const db = d1Db(env.DB);
+  const posts = await db.query<{ id: number; created_at: number }>(
+    "SELECT id, created_at FROM posts ORDER BY id DESC LIMIT 5000",
+  );
+  const urls: string[] = [
+    `  <url><loc>${escapeHtml(`${origin}/`)}</loc></url>`,
+    ...CURATED_META.map(
+      (story) =>
+        `  <url><loc>${escapeHtml(`${origin}/story/curated-${story.id}`)}</loc></url>`,
+    ),
+    // Only posts still in the shared database are listed, so a
+    // creator's deletion removes the address here at once.
+    ...posts.map((post) => {
+      const lastmod = new Date(post.created_at).toISOString().slice(0, 10);
+      return `  <url><loc>${escapeHtml(`${origin}/story/post-${post.id}`)}</loc><lastmod>${lastmod}</lastmod></url>`;
+    }),
+  ];
+  const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+  const headers = {
+    ...SECURITY_HEADERS,
+    "content-type": "application/xml; charset=utf-8",
+    "cache-control": "no-store",
+  };
+  if (request.method === "HEAD") return new Response(null, { headers });
+  return new Response(body, { headers });
+}
+
 export interface WorkerOverrides {
   /** Test seam: replace the Workers AI binding with a local stub. */
   ai?: AiRunner;
@@ -173,11 +476,68 @@ export function createWorker(overrides: WorkerOverrides = {}) {
           });
         }
 
-        // Everything else is the static site. In production Static
-        // Assets answers before the Worker for these paths; this
-        // fallback keeps the same behaviour in local tests.
-        if (env.ASSETS) return await env.ASSETS.fetch(request);
-        return jsonResponse(404, { error: "Tidak ditemukan." });
+        const readOnly = request.method === "GET" || request.method === "HEAD";
+
+        if (readOnly && pathname === "/robots.txt") {
+          return robotsTxt(request, url.origin);
+        }
+        if (readOnly && pathname === "/sitemap.xml") {
+          return await sitemapXml(request, env, url.origin);
+        }
+
+        const storyMatch = STORY_PATH.exec(pathname);
+        if (readOnly && storyMatch) {
+          return await storyPage(
+            request,
+            env,
+            url,
+            storyMatch[1] ?? "",
+            storyMatch[2] ?? "",
+          );
+        }
+        // One canonical shape per story: a trailing slash redirects
+        // to the address without it instead of duplicating the page.
+        if (readOnly && pathname.startsWith("/story/") && pathname.endsWith("/")) {
+          const trimmed = pathname.slice(0, -1);
+          if (STORY_PATH.test(trimmed)) {
+            return Response.redirect(`${url.origin}${trimmed}${url.search}`, 301);
+          }
+        }
+
+        // The home page, built assets, and identity files are served
+        // by Static Assets exactly as built, with public/_headers.
+        if (
+          pathname === "/" ||
+          pathname === "/index.html" ||
+          pathname.startsWith("/assets/") ||
+          IDENTITY_FILES.has(pathname)
+        ) {
+          if (env.ASSETS) return await env.ASSETS.fetch(request);
+          if (readOnly && (pathname === "/" || pathname === "/index.html")) {
+            return htmlResponse(
+              request,
+              200,
+              fallbackShell(url.origin, {
+                title: HOME_TITLE,
+                description: HOME_DESCRIPTION,
+                canonicalPath: "/",
+                imagePath: "/og-image.png",
+                imageAlt:
+                  "Good News Feed — only the good stuff happening in the world, built for poidh bounty 1627",
+                locale: "en_US",
+                type: "website",
+              }),
+            );
+          }
+          return jsonResponse(404, { error: "Tidak ditemukan." });
+        }
+
+        // Everything else is genuinely not here: an honest 404 page
+        // with a way back home, never the app shell in disguise.
+        if (readOnly) return notFoundPage(request);
+        return jsonResponse(405, {
+          error: "Cara permintaan tidak didukung.",
+        });
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "Server mengalami gangguan.";

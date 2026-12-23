@@ -168,6 +168,37 @@ try {
   const home = await fetch(`${base}/`);
   const homeHtml = await home.text();
   assert(home.ok && homeHtml.includes("Good News Feed"), "home page serves from Static Assets");
+  assert(
+    homeHtml.includes('property="og:image"') &&
+      homeHtml.includes("/og-image.png") &&
+      homeHtml.includes('name="twitter:card" content="summary_large_image"') &&
+      homeHtml.includes('rel="canonical"') &&
+      homeHtml.includes('href="/favicon.svg"') &&
+      !homeHtml.includes('href="data:,"'),
+    "home head carries share preview, canonical, and real favicons",
+  );
+  const ogImage = await fetch(`${base}/og-image.png`);
+  assert(
+    ogImage.ok &&
+      ogImage.headers.get("content-type") === "image/png" &&
+      (await ogImage.arrayBuffer()).byteLength > 10_000,
+    "1200x630 share image serves as PNG",
+  );
+  const faviconSvg = await fetch(`${base}/favicon.svg`);
+  assert(
+    faviconSvg.ok &&
+      (faviconSvg.headers.get("content-type") ?? "").includes("image/svg+xml"),
+    "favicon.svg serves",
+  );
+  const faviconIco = await fetch(`${base}/favicon.ico`);
+  assert(faviconIco.ok, "favicon.ico serves");
+  const appleIcon = await fetch(`${base}/apple-touch-icon.png`);
+  assert(
+    appleIcon.ok && appleIcon.headers.get("content-type") === "image/png",
+    "apple touch icon serves",
+  );
+  const manifest = await (await fetch(`${base}/site.webmanifest`)).json();
+  assert(manifest.name === "Good News Feed", "web manifest names the site");
   const mainJs = await fetch(`${base}/assets/main.js`);
   const mainJsText = await mainJs.text();
   assert(mainJs.ok && mainJsText.length > 100_000, "client bundle serves");
@@ -175,16 +206,52 @@ try {
     mainJs.headers.get("cache-control") === "no-cache",
     "_headers gives main.js no-cache",
   );
-  const storyAsset = mainJsText.match(/story-1-[A-Za-z0-9_-]+\.jpg/)?.[0];
-  assert(Boolean(storyAsset), "curated story photo is referenced");
-  const storyPhoto = await fetch(`${base}/assets/${storyAsset}`);
+  assert(
+    mainJsText.includes("/story/curated-") && mainJsText.includes("/story/post-"),
+    "client bundle builds unique story addresses for sharing",
+  );
+  const storyPhoto = await fetch(`${base}/assets/story-1.jpg`);
   assert(
     storyPhoto.ok && storyPhoto.headers.get("content-type") === "image/jpeg",
     "curated story photo serves",
   );
   assert(
-    (storyPhoto.headers.get("cache-control") ?? "").includes("immutable"),
-    "_headers gives hashed story photos immutable caching",
+    (storyPhoto.headers.get("cache-control") ?? "").includes("max-age=86400"),
+    "_headers gives stable story photos one-day caching",
+  );
+
+  // Unique story addresses, robots, sitemap, and honest 404s in the
+  // real runtime.
+  const curatedPage = await fetch(`${base}/story/curated-1`);
+  const curatedHtml = await curatedPage.text();
+  assert(
+    curatedPage.ok &&
+      curatedHtml.includes("Hundreds release rescued animals back to the mangroves") &&
+      curatedHtml.includes("/assets/story-1.jpg") &&
+      curatedHtml.includes("/story/curated-1"),
+    "curated story address serves its own preview head",
+  );
+  const robots = await fetch(`${base}/robots.txt`);
+  const robotsText = await robots.text();
+  assert(
+    robots.ok &&
+      robotsText.includes("Disallow: /api/") &&
+      robotsText.includes("Disallow: /photos/") &&
+      robotsText.includes("/sitemap.xml"),
+    "robots.txt serves real rules",
+  );
+  const sitemap = await fetch(`${base}/sitemap.xml`);
+  const sitemapText = await sitemap.text();
+  assert(
+    sitemap.ok &&
+      (sitemapText.match(/\/story\/curated-/g) ?? []).length === 22,
+    "sitemap lists all 22 curated story addresses",
+  );
+  const missingPage = await fetch(`${base}/alamat-tidak-ada`);
+  assert(
+    missingPage.status === 404 &&
+      (await missingPage.text()).includes("This story is not here"),
+    "unknown address answers a real 404 page",
   );
 
   const feedB = await api("listFeed", { token: tokenB });
@@ -192,6 +259,20 @@ try {
   const seenByB = feedB.json.posts.find((p) => p.title === "Uji postingan Wrangler");
   assert(Boolean(seenByB), "visitor B sees A's post from the shared local D1");
   assert(seenByB.canDelete === false, "visitor B gets no delete right on A's post");
+  const postPage = await fetch(`${base}/story/post-${seenByB.id}`);
+  const postHtml = await postPage.text();
+  assert(
+    postPage.ok &&
+      postHtml.includes("Uji postingan Wrangler") &&
+      postHtml.includes("/photos/photo-post") &&
+      postHtml.includes(`/story/post-${seenByB.id}`),
+    "visitor post address serves its own preview head and photo",
+  );
+  const sitemapWithPosts = await (await fetch(`${base}/sitemap.xml`)).text();
+  assert(
+    sitemapWithPosts.includes(`/story/post-${seenByB.id}`),
+    "sitemap lists the live visitor post",
+  );
   const photoResponse = await fetch(`${base}${seenByB.photoUrl}`);
   assert(photoResponse.ok, "visitor photo serves to visitor B");
   assert(
@@ -249,6 +330,17 @@ try {
   );
   const gonePhoto = await fetch(`${base}${seenByB.photoUrl}`);
   assert(gonePhoto.status === 404, "deleted post photo is gone for everyone");
+  const goneStory = await fetch(`${base}/story/post-${seenByB.id}`);
+  const goneStoryHtml = await goneStory.text();
+  assert(
+    goneStory.status === 404 && !goneStoryHtml.includes("Uji postingan Wrangler"),
+    "deleted post address answers 404 without its old title",
+  );
+  const sitemapAfterDelete = await (await fetch(`${base}/sitemap.xml`)).text();
+  assert(
+    !sitemapAfterDelete.includes(`/story/post-${seenByB.id}`),
+    "sitemap drops the deleted visitor post",
+  );
 
   // Reel: B sees, likes, comments; then expiry + Cron purge.
   const reelsB = await api("listReels", { token: tokenB });
