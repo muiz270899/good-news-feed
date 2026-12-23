@@ -173,6 +173,11 @@ try {
     "home HTML is no-store so phones receive current hashed asset names",
   );
   assert(
+    home.headers.get("content-type") === "text/html; charset=utf-8" &&
+      home.headers.get("content-disposition") === null,
+    "home navigation is an HTML page, never an unnamed download",
+  );
+  assert(
     homeHtml.includes('property="og:image"') &&
       homeHtml.includes("/og-image.png") &&
       homeHtml.includes('name="twitter:card" content="summary_large_image"') &&
@@ -201,8 +206,15 @@ try {
     appleIcon.ok && appleIcon.headers.get("content-type") === "image/png",
     "apple touch icon serves",
   );
-  const manifest = await (await fetch(`${base}/site.webmanifest`)).json();
-  assert(manifest.name === "Good News Feed", "web manifest names the site");
+  const manifestResponse = await fetch(`${base}/site.webmanifest`);
+  const manifest = await manifestResponse.json();
+  assert(
+    manifest.name === "Good News Feed" &&
+      manifestResponse.headers.get("content-type") ===
+        "application/manifest+json" &&
+      manifestResponse.headers.get("content-disposition") === null,
+    "web manifest names the site and serves as manifest JSON, not a download",
+  );
   const mainCssPath = homeHtml.match(/href="(\/assets\/main-[^"]+\.css)"/)?.[1];
   const mainJsPath = homeHtml.match(/src="(\/assets\/main-[^"]+\.js)"/)?.[1];
   assert(
@@ -216,22 +228,39 @@ try {
   assert(
     mainJs.ok &&
       mainJsText.length > 100_000 &&
+      mainJs.headers.get("content-type") ===
+        "text/javascript; charset=utf-8" &&
+      mainJs.headers.get("content-disposition") === null &&
       (mainJs.headers.get("cache-control") ?? "").includes("immutable"),
-    "content-hashed client bundle serves with immutable caching",
+    "content-hashed client bundle serves as JavaScript with immutable caching",
   );
   const mainCss = await fetch(`${base}${mainCssPath}`);
   assert(
     mainCss.ok &&
       (await mainCss.text()).length > 10_000 &&
+      mainCss.headers.get("content-type") === "text/css; charset=utf-8" &&
+      mainCss.headers.get("content-disposition") === null &&
       (mainCss.headers.get("cache-control") ?? "").includes("immutable"),
-    "content-hashed main CSS serves with immutable caching",
+    "content-hashed main CSS serves as CSS with immutable caching",
   );
   const mainJsAlias = await fetch(`${base}/assets/main.js`);
   assert(
     mainJsAlias.ok &&
       (await mainJsAlias.text()) === mainJsText &&
+      mainJsAlias.headers.get("content-type") ===
+        "text/javascript; charset=utf-8" &&
+      mainJsAlias.headers.get("content-disposition") === null &&
       mainJsAlias.headers.get("cache-control") === "no-cache",
-    "stable main.js alias contains the current bundle and stays no-cache",
+    "stable main.js alias contains the current bundle, serves as JavaScript, and stays no-cache",
+  );
+  const mainCssAlias = await fetch(`${base}/assets/main.css`);
+  assert(
+    mainCssAlias.ok &&
+      mainCssAlias.headers.get("content-type") ===
+        "text/css; charset=utf-8" &&
+      mainCssAlias.headers.get("content-disposition") === null &&
+      mainCssAlias.headers.get("cache-control") === "no-cache",
+    "stable main.css alias serves as CSS and stays no-cache",
   );
   assert(
     mainJsText.includes("/story/curated-") && mainJsText.includes("/story/post-"),

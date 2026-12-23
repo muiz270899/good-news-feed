@@ -770,6 +770,64 @@ try {
     "home head names real favicons, never the empty one",
   );
 
+  // Regression for the phone download prompt: a direct asset upload
+  // can store index.html and the built assets as
+  // application/octet-stream. Even if Static Assets also carried an
+  // attachment disposition, the home navigation and the site's own
+  // assets must be restated as displayable page files, never offered
+  // as an unnamed download.
+  const storedIndexHtml = await readFile(
+    join(root, "dist/client/index.html"),
+    "utf8",
+  );
+  const badAssetEnv = {
+    ...env,
+    ASSETS: {
+      async fetch(request) {
+        const pathname = new URL(request.url).pathname;
+        const body =
+          pathname === "/index.html" ? storedIndexHtml : `asset:${pathname}`;
+        return new Response(body, {
+          headers: {
+            "content-type": "application/octet-stream",
+            "content-disposition": 'attachment; filename="download"',
+            "cache-control": "public, max-age=86400",
+          },
+        });
+      },
+    },
+  };
+  for (const path of ["/", "/index.html"]) {
+    const response = await worker.fetch(new Request(`${base}${path}`), badAssetEnv);
+    assert(
+      response.status === 200 &&
+        response.headers.get("content-type") === "text/html; charset=utf-8" &&
+        response.headers.get("content-disposition") === null &&
+        response.headers.get("cache-control") === "no-store" &&
+        (await response.text()) === storedIndexHtml,
+      `${path} displays the built index.html even when the stored asset type is octet-stream`,
+    );
+  }
+  for (const [path, expectedType] of [
+    ["/assets/main.js", "text/javascript; charset=utf-8"],
+    ["/assets/main.css", "text/css; charset=utf-8"],
+    ["/assets/story-1.jpg", "image/jpeg"],
+    ["/site.webmanifest", "application/manifest+json"],
+    ["/favicon.svg", "image/svg+xml"],
+    ["/favicon.ico", "image/x-icon"],
+    ["/og-image.png", "image/png"],
+  ]) {
+    const response = await worker.fetch(new Request(`${base}${path}`), badAssetEnv);
+    assert(
+      response.status === 200 &&
+        response.headers.get("content-type") === expectedType &&
+        response.headers.get("content-disposition") === null &&
+        response.headers.get("cache-control") === "public, max-age=86400" &&
+        (await response.text()) === `asset:${path}`,
+      `${path} is restated as ${expectedType} with no download disposition`,
+    );
+  }
+
   // Unique curated story address with server-side preview head.
   const curatedPage = await page("/story/curated-1");
   assert(curatedPage.status === 200, "curated story address answers 200");

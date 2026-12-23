@@ -253,6 +253,44 @@ function htmlResponse(
   return new Response(html, { status, headers });
 }
 
+// Static Assets records the Content-Type supplied for each uploaded
+// file part. A direct API upload can therefore leave a built file
+// stored as application/octet-stream even though its path ends in
+// .html, .js, or .css; copying that header to the home navigation
+// makes Chrome Android offer the 3,277-byte index.html as a file
+// named "download" instead of displaying the page. The Worker runs
+// first for every path, so it restates the type from the known built
+// file extension and never forwards a download disposition for the
+// site's own page assets. Cache and security headers from _headers
+// are preserved.
+const ASSET_CONTENT_TYPES: Record<string, string> = {
+  ".css": "text/css; charset=utf-8",
+  ".html": "text/html; charset=utf-8",
+  ".ico": "image/x-icon",
+  ".jpg": "image/jpeg",
+  ".js": "text/javascript; charset=utf-8",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".webmanifest": "application/manifest+json",
+};
+
+async function serveAsset(request: Request, env: Env): Promise<Response> {
+  const assetResponse = await env.ASSETS.fetch(request);
+  const pathname = new URL(request.url).pathname;
+  const extension = pathname.slice(pathname.lastIndexOf(".")).toLowerCase();
+  const contentType = ASSET_CONTENT_TYPES[extension];
+  if (!contentType && !assetResponse.headers.has("content-disposition")) {
+    return assetResponse;
+  }
+  const headers = new Headers(assetResponse.headers);
+  headers.delete("content-disposition");
+  if (contentType) headers.set("content-type", contentType);
+  return new Response(
+    request.method === "HEAD" ? null : assetResponse.body,
+    { status: assetResponse.status, headers },
+  );
+}
+
 function notFoundPage(request: Request): Response {
   const html = `<!doctype html>
 <html lang="en">
@@ -516,11 +554,16 @@ export function createWorker(overrides: WorkerOverrides = {}) {
               }),
             );
             if (indexResponse.ok) {
-              const headers = new Headers(indexResponse.headers);
-              headers.set("cache-control", "no-store");
-              return new Response(
-                request.method === "HEAD" ? null : await indexResponse.text(),
-                { status: 200, headers },
+              // Never copy the stored asset headers to a navigation:
+              // a wrong stored type or disposition is exactly what
+              // turns this page into a browser download. The body is
+              // the built index.html unchanged; only its page headers
+              // are restated here.
+              return htmlResponse(
+                request,
+                200,
+                await indexResponse.text(),
+                "no-store",
               );
             }
           }
@@ -541,9 +584,10 @@ export function createWorker(overrides: WorkerOverrides = {}) {
         }
 
         // Built assets and identity files are served by Static Assets
-        // exactly as built, with the generated _headers rules.
+        // exactly as built, with the generated _headers rules and the
+        // explicit content types in serveAsset above.
         if (pathname.startsWith("/assets/") || IDENTITY_FILES.has(pathname)) {
-          if (env.ASSETS) return await env.ASSETS.fetch(request);
+          if (env.ASSETS) return await serveAsset(request, env);
           return jsonResponse(404, { error: "Tidak ditemukan." });
         }
 
