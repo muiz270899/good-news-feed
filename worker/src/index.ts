@@ -504,31 +504,46 @@ export function createWorker(overrides: WorkerOverrides = {}) {
           }
         }
 
-        // The home page, built assets, and identity files are served
-        // by Static Assets exactly as built, with public/_headers.
-        if (
-          pathname === "/" ||
-          pathname === "/index.html" ||
-          pathname.startsWith("/assets/") ||
-          IDENTITY_FILES.has(pathname)
-        ) {
-          if (env.ASSETS) return await env.ASSETS.fetch(request);
-          if (readOnly && (pathname === "/" || pathname === "/index.html")) {
-            return htmlResponse(
-              request,
-              200,
-              fallbackShell(url.origin, {
-                title: HOME_TITLE,
-                description: HOME_DESCRIPTION,
-                canonicalPath: "/",
-                imagePath: "/og-image.png",
-                imageAlt:
-                  "Good News Feed — only the good stuff happening in the world, built for poidh bounty 1627",
-                locale: "en_US",
-                type: "website",
+        // The home HTML is never stored by the browser. It names the
+        // content-hashed JavaScript and CSS for this deploy, so a
+        // phone cannot pair a fresh page with a stale fixed-name
+        // bundle (the old share code) after publication.
+        if (readOnly && (pathname === "/" || pathname === "/index.html")) {
+          if (env.ASSETS) {
+            const indexResponse = await env.ASSETS.fetch(
+              new Request(new URL("/index.html", url.origin), {
+                method: "GET",
               }),
             );
+            if (indexResponse.ok) {
+              const headers = new Headers(indexResponse.headers);
+              headers.set("cache-control", "no-store");
+              return new Response(
+                request.method === "HEAD" ? null : await indexResponse.text(),
+                { status: 200, headers },
+              );
+            }
           }
+          return htmlResponse(
+            request,
+            200,
+            fallbackShell(url.origin, {
+              title: HOME_TITLE,
+              description: HOME_DESCRIPTION,
+              canonicalPath: "/",
+              imagePath: "/og-image.png",
+              imageAlt:
+                "Good News Feed — only the good stuff happening in the world, built for poidh bounty 1627",
+              locale: "en_US",
+              type: "website",
+            }),
+          );
+        }
+
+        // Built assets and identity files are served by Static Assets
+        // exactly as built, with the generated _headers rules.
+        if (pathname.startsWith("/assets/") || IDENTITY_FILES.has(pathname)) {
+          if (env.ASSETS) return await env.ASSETS.fetch(request);
           return jsonResponse(404, { error: "Tidak ditemukan." });
         }
 

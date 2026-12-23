@@ -40,8 +40,9 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   `/story/post-<id>`. Opening the address directly opens that story's
   Read story panel, and the server answers with that story's own Open
   Graph and Twitter Card preview (title, summary, and photo) before any
-  JavaScript runs. Share and copy-link use the story address; the
-  open-source button still goes to the original reporting. A deleted
+  JavaScript runs. Facebook, X, Farcaster, Instagram copy text, and
+  copy-link all use the story address; the open-source button still
+  goes to the original reporting. Reels keep sharing their source link. A deleted
   post's address answers an honest 404 with none of its old title, body,
   or photo. The home page carries its own 1200 × 630 share image naming
   the bounty, real favicons, `robots.txt`, and a `sitemap.xml` listing
@@ -86,8 +87,11 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   image, and the favicons). The Worker runs first for every path
   (`run_worker_first` in `wrangler.jsonc`) so it can answer the API,
   visitor photos, unique story addresses with server-side previews,
-  `robots.txt`, `sitemap.xml`, and honest 404 pages, delegating the home
-  page and built assets to Static Assets unchanged.
+  `robots.txt`, `sitemap.xml`, and honest 404 pages. Home and story HTML
+  are `no-store` and name content-hashed JavaScript and CSS, so a phone
+  cannot pair a fresh page with a stale fixed-name bundle after a deploy;
+  stable `main.js` and `main.css` aliases contain the same current build
+  with `no-cache` for pages opened before publication.
 - **One shared D1 database** (`migrations/0001_initial.sql`) stores
   permanent feed posts, reels, likes, comments, and visitor photos.
   Visitor photos are compressed in the browser to roughly 1.4 MB or less
@@ -125,12 +129,14 @@ Workers AI has no local simulation. Under `wrangler dev --local`, reading
 the feed works, but creating a post or reel is refused visibly because the
 bot cannot judge the source. That fail-closed behaviour is intended.
 
-Verified locally: typecheck passes; `scripts/test-local.mjs` passes 66
+Verified locally: typecheck passes; `scripts/test-local.mjs` passes 71
 checks (shared visibility between two visitors, creator-only deletion,
 exact visitor-photo bytes from D1, like/comment visibility, 24-hour reel
 expiry and Cron purge, checker rejections, `no-store` headers, unique
-story addresses with server-side share previews, robots.txt, sitemap.xml,
-and honest 404 pages); and `scripts/test-wrangler.mjs` passes 44 checks
+story addresses with server-side share previews, Facebook/X/Farcaster/
+Instagram/copy destinations for curated and visitor stories, robots.txt,
+sitemap.xml, and honest 404 pages); and `scripts/test-wrangler.mjs`
+passes 48 checks
 with real Wrangler local dev, local D1 migrations, Static Assets, the
 share image and favicons, and the scheduled handler.
 

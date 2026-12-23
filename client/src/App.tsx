@@ -21,6 +21,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
 import { CURATED, CURATED_CONTEXT } from "./stories";
+import { shareDestinations, storyShareUrl } from "./share-links";
 
 type Lang = "en" | "id";
 type Filter = "all" | "new" | "indonesia" | "world";
@@ -4430,10 +4431,12 @@ export function App() {
                 className="btn ghost"
                 onClick={() =>
                   copyText(
-                    detail.sharePath
-                      ? new URL(detail.sharePath, window.location.origin).href
-                      : (detail.sourceUrl ??
-                        `${storyTitle(detail)} — ${storySummary(detail)}`),
+                    storyShareUrl({
+                      title: storyTitle(detail),
+                      sharePath: detail.sharePath,
+                      sourceUrl: detail.sourceUrl,
+                      origin: window.location.origin,
+                    }) || `${storyTitle(detail)} — ${storySummary(detail)}`,
                     t.copied,
                   )
                 }
@@ -4457,11 +4460,13 @@ export function App() {
         {shareStoryState &&
           (() => {
             const story = shareStoryState;
-            const url = story.sharePath
-              ? new URL(story.sharePath, window.location.origin).href
-              : (story.sourceUrl ?? "");
             const text = storyTitle(story);
-            const e = encodeURIComponent;
+            const destinations = shareDestinations({
+              title: text,
+              sharePath: story.sharePath,
+              sourceUrl: story.sourceUrl,
+              origin: window.location.origin,
+            });
             const options: {
               key: string;
               name: string;
@@ -4470,16 +4475,16 @@ export function App() {
             }[] = [
               {
                 key: "facebook", name: "Facebook", bg: "#1877f2",
-                href: `https://www.facebook.com/sharer/sharer.php?u=${e(url)}&quote=${e(text)}`,
+                href: destinations.facebook,
               },
               {
                 key: "x", name: "X", bg: "#000",
-                href: `https://twitter.com/intent/tweet?text=${e(text)}${url ? `&url=${e(url)}` : ""}`,
+                href: destinations.x,
               },
               { key: "instagram", name: "Instagram", bg: "linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7)" },
               {
                 key: "farcaster", name: "Farcaster", bg: "#855dcd",
-                href: `https://warpcast.com/~/compose?text=${e(text)}${url ? `&embeds[]=${e(url)}` : ""}`,
+                href: destinations.farcaster,
               },
               { key: "copy", name: shareCopied ? t.copiedBtn : t.dlgCopy, bg: "#333" },
             ];
@@ -4531,13 +4536,15 @@ export function App() {
                         type="button"
                         onClick={() => {
                           if (option.key === "copy") {
-                            copyText(url || `${text} — ${storySummary(story)}`, t.copied, () =>
+                            copyText(destinations.copyText || `${text} — ${storySummary(story)}`, t.copied, () =>
                               setShareCopied(true),
                             );
                           } else {
-                            let copied = legacyCopy(url || text);
+                            let copied = legacyCopy(destinations.instagramCopyText);
                             if (navigator.clipboard?.writeText) {
-                              navigator.clipboard.writeText(url || text).catch(() => undefined);
+                              navigator.clipboard
+                              .writeText(destinations.instagramCopyText)
+                              .catch(() => undefined);
                               copied = true;
                             }
                             setShareNote(copied ? t.igCopied : t.copyFailed);

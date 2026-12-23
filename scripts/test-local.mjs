@@ -177,6 +177,100 @@ try {
     logLevel: "silent",
   });
   const { createWorker } = await import(pathToFileURL(bundlePath).href);
+
+  // Share destinations are built by one pure client module. Permanent
+  // feed stories must share their unique Good News Feed address on
+  // every choice, never the original source address. This is the
+  // exact Malaysia story from Muiz's 24 Dec 2026 screenshot.
+  const shareBundlePath = join(tmp, "share-links.mjs");
+  await build({
+    entryPoints: [join(root, "client/src/share-links.ts")],
+    outfile: shareBundlePath,
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    target: ["es2022"],
+    logLevel: "silent",
+  });
+  const { shareDestinations } = await import(
+    pathToFileURL(shareBundlePath).href
+  );
+  const liveOrigin = "https://good-news-feed.muizfingerstyle.workers.dev";
+  const malaysia = shareDestinations({
+    title: "Former egg collectors now guard Malaysia's river terrapins",
+    sharePath: "/story/curated-13",
+    sourceUrl: "https://made.eco/post/u41awvde",
+    origin: liveOrigin,
+  });
+  const malaysiaX = new URL(malaysia.x);
+  assert(
+    malaysiaX.searchParams.get("text") ===
+      "Former egg collectors now guard Malaysia's river terrapins" &&
+      malaysiaX.searchParams.get("url") === `${liveOrigin}/story/curated-13` &&
+      !malaysia.x.includes("made.eco") &&
+      !malaysia.x.includes(encodeURIComponent("https://made.eco/post/u41awvde")),
+    "Malaysia story X share carries its unique Good News Feed address, never made.eco",
+  );
+  function assertAllShareChoices(input, expectedUrl, sourceNeedle, label) {
+    const destinations = shareDestinations(input);
+    const decodedHrefs = [
+      destinations.facebook,
+      destinations.x,
+      destinations.farcaster,
+    ].map((href) => decodeURIComponent(href));
+    assert(
+      destinations.url === expectedUrl &&
+        destinations.copyText === expectedUrl &&
+        destinations.instagramCopyText === expectedUrl &&
+        decodedHrefs.every((href) => href.includes(expectedUrl)) &&
+        decodedHrefs.every((href) => !href.includes(sourceNeedle)),
+      label,
+    );
+  }
+  assertAllShareChoices(
+    {
+      title: "Former egg collectors now guard Malaysia's river terrapins",
+      sharePath: "/story/curated-13",
+      sourceUrl: "https://made.eco/post/u41awvde",
+      origin: liveOrigin,
+    },
+    `${liveOrigin}/story/curated-13`,
+    "made.eco",
+    "Malaysia story Facebook, X, Farcaster, Instagram, and copy all use curated-13",
+  );
+  assertAllShareChoices(
+    {
+      title: "Hundreds release rescued animals back to the mangroves",
+      sharePath: "/story/curated-1",
+      sourceUrl: "https://example.org/mangrove-source",
+      origin: liveOrigin,
+    },
+    `${liveOrigin}/story/curated-1`,
+    "example.org/mangrove-source",
+    "another curated story shares curated-1 on every choice, never its source",
+  );
+  assertAllShareChoices(
+    {
+      title: "Kabar baik dari pengunjung",
+      sharePath: "/story/post-42",
+      sourceUrl: "https://example.net/visitor-source",
+      origin: liveOrigin,
+    },
+    `${liveOrigin}/story/post-42`,
+    "example.net/visitor-source",
+    "visitor post shares post-42 on every choice, never its source",
+  );
+  const reelShare = shareDestinations({
+    title: "Reel pengunjung",
+    sharePath: null,
+    sourceUrl: "https://example.net/reel-source",
+    origin: liveOrigin,
+  });
+  assert(
+    reelShare.url === "https://example.net/reel-source" &&
+      decodeURIComponent(reelShare.x).includes("https://example.net/reel-source"),
+    "reel sharing remains on the original source address",
+  );
   const migrationSql = await readFile(
     join(root, "migrations/0001_initial.sql"),
     "utf8",

@@ -1,16 +1,17 @@
 // Builds the static client into dist/client/ for Cloudflare Static
-// Assets: index.html, _headers, assets/main.js, assets/main.css, the
-// 22 curated story photos at stable /assets/story-<id>.jpg paths, and
-// the site identity files from public/ (share image, favicons,
-// manifest). Wrangler bundles the Worker itself from
-// worker/src/index.ts at dev/deploy time.
-// No Muse / Hatch build tooling is involved.
+// Assets: index.html, _headers, content-hashed main JavaScript and CSS,
+// stable no-cache aliases for pages opened before a deploy, the 22
+// curated story photos at stable /assets/story-<id>.jpg paths, and the
+// site identity files from public/ (share image, favicons, manifest).
+// Wrangler bundles the Worker itself from worker/src/index.ts at
+// dev/deploy time. No Muse / Hatch build tooling is involved.
 
 import { build } from "esbuild";
 import postcss from "postcss";
 import tailwindcss from "@tailwindcss/postcss";
+import { createHash } from "node:crypto";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -21,16 +22,18 @@ const assetsOut = join(clientOut, "assets");
 await rm(dist, { recursive: true, force: true });
 await mkdir(assetsOut, { recursive: true });
 
-// Client bundle. Curated story photos are copied below at stable
+// Client bundle. The entry name carries esbuild's content hash, so a
+// phone can never pair fresh HTML with a stale fixed-name bundle after
+// a deploy. Curated story photos are copied below at stable
 // /assets/story-<id>.jpg paths so the feed cards and the server-side
 // share previews name exactly the same photo file.
-await build({
+const bundle = await build({
   entryPoints: [
     join(root, "client/src/main.tsx"),
     join(root, "client/src/vendor-entry.ts"),
   ],
   outdir: assetsOut,
-  entryNames: "[name]",
+  entryNames: "[name]-[hash]",
   chunkNames: "chunk-[hash]",
   splitting: true,
   bundle: true,
@@ -43,21 +46,61 @@ await build({
   assetNames: "[name]-[hash]",
   publicPath: "/assets/",
   define: { "process.env.NODE_ENV": '"production"' },
+  metafile: true,
   logLevel: "info",
 });
 
+const mainOutput = Object.entries(bundle.metafile.outputs).find(
+  ([, output]) => output.entryPoint?.endsWith("client/src/main.tsx"),
+);
+if (!mainOutput) {
+  throw new Error("esbuild did not report the main client entry output");
+}
+const mainJsName = basename(mainOutput[0]);
+
 // Design CSS: Tailwind v4 (preflight + any utilities) around the exact
-// copied design rules in theme.css.
+// copied design rules in theme.css. Its file name also carries a
+// content hash for the same stale-bundle reason as the JavaScript.
 const themePath = join(root, "client/src/theme.css");
 const themeCss = await readFile(themePath, "utf8");
 const processed = await postcss([tailwindcss()]).process(themeCss, {
   from: themePath,
   to: join(assetsOut, "main.css"),
 });
+const cssHash = createHash("sha256")
+  .update(processed.css)
+  .digest("hex")
+  .slice(0, 12)
+  .toUpperCase();
+const mainCssName = `main-${cssHash}.css`;
+await writeFile(join(assetsOut, mainCssName), processed.css);
+
+// Stable aliases contain exactly the current build. A page opened
+// before this deploy (or the Worker's no-assets fallback shell) asks
+// for these names; public/_headers keeps them no-cache so a reload
+// receives current code instead of an old share implementation.
+await cp(join(assetsOut, mainJsName), join(assetsOut, "main.js"));
 await writeFile(join(assetsOut, "main.css"), processed.css);
 
-await cp(join(root, "client/index.html"), join(clientOut, "index.html"));
-await cp(join(root, "public/_headers"), join(clientOut, "_headers"));
+const indexHtml = await readFile(join(root, "client/index.html"), "utf8");
+if (
+  !indexHtml.includes('href="/assets/main.css"') ||
+  !indexHtml.includes('src="/assets/main.js"')
+) {
+  throw new Error("client/index.html no longer names the main assets to hash");
+}
+await writeFile(
+  join(clientOut, "index.html"),
+  indexHtml
+    .replace('href="/assets/main.css"', `href="/assets/${mainCssName}"`)
+    .replace('src="/assets/main.js"', `src="/assets/${mainJsName}"`),
+);
+
+const headers = await readFile(join(root, "public/_headers"), "utf8");
+await writeFile(
+  join(clientOut, "_headers"),
+  `${headers.trimEnd()}\n\n/assets/${mainJsName}\n  Cache-Control: public, max-age=31536000, immutable\n\n/assets/${mainCssName}\n  Cache-Control: public, max-age=31536000, immutable\n`,
+);
 
 // Site identity: share image, favicons, and manifest.
 for (const name of [
@@ -81,4 +124,6 @@ for (let id = 1; id <= 22; id += 1) {
   );
 }
 
-console.log("Built dist/client/ for Cloudflare Static Assets");
+console.log(
+  `Built dist/client/ for Cloudflare Static Assets (${mainJsName}, ${mainCssName})`,
+);

@@ -169,6 +169,10 @@ try {
   const homeHtml = await home.text();
   assert(home.ok && homeHtml.includes("Good News Feed"), "home page serves from Static Assets");
   assert(
+    home.headers.get("cache-control") === "no-store",
+    "home HTML is no-store so phones receive current hashed asset names",
+  );
+  assert(
     homeHtml.includes('property="og:image"') &&
       homeHtml.includes("/og-image.png") &&
       homeHtml.includes('name="twitter:card" content="summary_large_image"') &&
@@ -199,12 +203,35 @@ try {
   );
   const manifest = await (await fetch(`${base}/site.webmanifest`)).json();
   assert(manifest.name === "Good News Feed", "web manifest names the site");
-  const mainJs = await fetch(`${base}/assets/main.js`);
-  const mainJsText = await mainJs.text();
-  assert(mainJs.ok && mainJsText.length > 100_000, "client bundle serves");
+  const mainCssPath = homeHtml.match(/href="(\/assets\/main-[^"]+\.css)"/)?.[1];
+  const mainJsPath = homeHtml.match(/src="(\/assets\/main-[^"]+\.js)"/)?.[1];
   assert(
-    mainJs.headers.get("cache-control") === "no-cache",
-    "_headers gives main.js no-cache",
+    Boolean(mainCssPath && mainJsPath) &&
+      !homeHtml.includes('href="/assets/main.css"') &&
+      !homeHtml.includes('src="/assets/main.js"'),
+    "home HTML names content-hashed main CSS and JavaScript, not fixed names",
+  );
+  const mainJs = await fetch(`${base}${mainJsPath}`);
+  const mainJsText = await mainJs.text();
+  assert(
+    mainJs.ok &&
+      mainJsText.length > 100_000 &&
+      (mainJs.headers.get("cache-control") ?? "").includes("immutable"),
+    "content-hashed client bundle serves with immutable caching",
+  );
+  const mainCss = await fetch(`${base}${mainCssPath}`);
+  assert(
+    mainCss.ok &&
+      (await mainCss.text()).length > 10_000 &&
+      (mainCss.headers.get("cache-control") ?? "").includes("immutable"),
+    "content-hashed main CSS serves with immutable caching",
+  );
+  const mainJsAlias = await fetch(`${base}/assets/main.js`);
+  assert(
+    mainJsAlias.ok &&
+      (await mainJsAlias.text()) === mainJsText &&
+      mainJsAlias.headers.get("cache-control") === "no-cache",
+    "stable main.js alias contains the current bundle and stays no-cache",
   );
   assert(
     mainJsText.includes("/story/curated-") && mainJsText.includes("/story/post-"),
@@ -230,6 +257,11 @@ try {
       curatedHtml.includes("/assets/story-1.jpg") &&
       curatedHtml.includes("/story/curated-1"),
     "curated story address serves its own preview head",
+  );
+  assert(
+    curatedHtml.includes(`href="${mainCssPath}"`) &&
+      curatedHtml.includes(`src="${mainJsPath}"`),
+    "story HTML uses the same content-hashed assets as the home page",
   );
   const robots = await fetch(`${base}/robots.txt`);
   const robotsText = await robots.text();
