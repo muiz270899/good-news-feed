@@ -4411,6 +4411,10 @@ export function App() {
                         key={question}
                         question={question}
                         answer={answer}
+                        linkBounty={
+                          question === "What is this for?" ||
+                          question === "Untuk apa halaman ini?"
+                        }
                         open={openFaq === index}
                         onToggle={() => setOpenFaq(openFaq === index ? null : index)}
                       />
@@ -5692,11 +5696,13 @@ export function App() {
 function FaqItem({
   question,
   answer,
+  linkBounty = false,
   open,
   onToggle,
 }: {
   question: string;
   answer: string;
+  linkBounty?: boolean;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -5705,6 +5711,27 @@ function FaqItem({
   useEffect(() => {
     if (open && panelRef.current) setHeight(panelRef.current.scrollHeight);
   }, [open, answer]);
+
+  const bountyPhrase = "poidh Base Bounty 1627";
+  const bountyPhraseAt = linkBounty ? answer.indexOf(bountyPhrase) : -1;
+  const answerContent =
+    bountyPhraseAt === -1 ? (
+      answer
+    ) : (
+      <>
+        {answer.slice(0, bountyPhraseAt)}
+        <a
+          className="faq-bounty-link"
+          href="https://poidh.xyz/base/bounty/1627"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {bountyPhrase}
+        </a>
+        {answer.slice(bountyPhraseAt + bountyPhrase.length)}
+      </>
+    );
+
   return (
     <div className={open ? "faq-item open" : "faq-item"}>
       <button type="button" className="faq-q" aria-expanded={open} onClick={onToggle}>
@@ -5719,7 +5746,7 @@ function FaqItem({
         style={{ maxHeight: open ? height : 0 }}
       >
         <div className="faq-card">
-          <p>{answer}</p>
+          <p>{answerContent}</p>
         </div>
       </div>
     </div>

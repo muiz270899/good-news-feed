@@ -465,6 +465,52 @@ try {
       !/setFilterAndShow\([^)]*\)\s*\{[^}]*scrollToFeedStart/.test(appSource),
     "opening the New tab and typing a search carry no feed-start glide",
   );
+  // Muiz underlined “Bounty 1627” in the last FAQ answer on 24 Dec
+  // 2026: the exact phrase “poidh Base Bounty 1627” must be the link
+  // in both languages, with the full sentence left word for word.
+  const faqBountyPhrase = "poidh Base Bounty 1627";
+  const faqBountyHref = "https://poidh.xyz/base/bounty/1627";
+  assert(
+    appSource.includes(
+      '["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"]',
+    ) &&
+      appSource.includes('question === "What is this for?"'),
+    "English FAQ keeps its exact sentence and enables the bounty link",
+  );
+  assert(
+    appSource.includes(
+      '["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"]',
+    ) &&
+      appSource.includes('question === "Untuk apa halaman ini?"'),
+    "Indonesian FAQ keeps its exact sentence and enables the bounty link",
+  );
+  assert(
+    (appSource.match(/className="faq-bounty-link"/g) ?? []).length === 1 &&
+      appSource.includes(`const bountyPhrase = "${faqBountyPhrase}";`) &&
+      appSource.includes(`href="${faqBountyHref}"`) &&
+      appSource.includes('target="_blank"') &&
+      appSource.includes('rel="noopener noreferrer"'),
+    "FAQ bounty phrase renders once as a safe new-tab link to bounty 1627",
+  );
+  assert(
+    appSource.includes("answer.slice(0, bountyPhraseAt)") &&
+      appSource.includes(
+        "answer.slice(bountyPhraseAt + bountyPhrase.length)",
+      ) &&
+      !appSource.includes('<a\n          className="faq-card"'),
+    "only the named FAQ phrase is linked, never the whole answer card",
+  );
+  const themeSource = await readFile(
+    join(root, "client/src/theme.css"),
+    "utf8",
+  );
+  assert(
+    themeSource.includes(".faq-bounty-link{") &&
+      themeSource.includes("text-decoration-line:underline") &&
+      themeSource.includes("text-decoration-thickness:2px") &&
+      themeSource.includes(".faq-bounty-link:focus-visible{"),
+    "FAQ bounty link has a clear underline and visible keyboard focus",
+  );
 
   const migrationSql = await readFile(
     join(root, "migrations/0001_initial.sql"),

@@ -366,6 +366,9 @@
   .faq-item:nth-child(5) .faq-card{background:var(--blue2)}
   .faq-item:nth-child(6) .faq-card{background:var(--coral)}
   .faq-card p{margin:0;color:var(--ink2);font-size:15.5px;line-height:1.6}
+  .faq-bounty-link{color:inherit;font-weight:650;text-decoration-line:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-skip-ink:none}
+  .faq-bounty-link:hover{color:#14532d}
+  .faq-bounty-link:focus-visible{outline:3px solid #000;outline-offset:3px;border-radius:4px}
 
   /* CTA + footer */
   .cta{background:var(--lime);border:1.5px solid #000;border-radius:28px;padding:clamp(44px,6vw,80px);display:grid;grid-template-columns:1.3fr .7fr;gap:40px;align-items:center}
