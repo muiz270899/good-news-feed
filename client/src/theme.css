@@ -91,9 +91,14 @@
   .poidh-link span{font-size:.68em;line-height:1;transform:translateY(-.08em)}
   .poidh-link:hover{color:#3f6600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
   .hero-ctas{display:flex;gap:10px;flex-wrap:wrap}
-  .hero-meta{display:flex;gap:26px;flex-wrap:wrap;margin-top:34px;padding-top:18px;border-top:1px solid var(--line)}
-  .hero-meta div b{font-size:26px;letter-spacing:-.03em;display:block;line-height:1}
-  .hero-meta div span{font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+  .hero-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px;row-gap:22px;margin-top:34px;padding-top:18px;border-top:1px solid var(--line)}
+  .hero-meta>div{min-width:0}
+  .hero-meta div b{font-size:26px;letter-spacing:-.03em;display:block;min-height:26px;line-height:1}
+  .hero-meta>div>span{display:block;margin-top:5px;font-size:12px;line-height:1.25;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+  .hero-meta .hero-live{display:flex;align-items:center;gap:9px;font-size:22px;letter-spacing:.08em}
+  .hero-meta .hero-live span{font:inherit;color:inherit;letter-spacing:inherit;text-transform:uppercase}
+  .hero-live-dot{width:11px;height:11px;flex:none;border-radius:50%;background:#35b558;box-shadow:0 0 0 0 rgba(53,181,88,.38);animation:hero-live-pulse 2.4s ease-in-out infinite}
+  @keyframes hero-live-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(53,181,88,.38)}50%{transform:scale(1.12);box-shadow:0 0 0 6px rgba(53,181,88,0)}}
 
   /* mosaic band */
   .mosaic-frame{position:relative;margin-top:56px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -631,7 +636,7 @@
   }
   @media (prefers-reduced-motion:reduce){
     html{scroll-behavior:auto}
-    .ticker-track,.orbit-rotor,.orbit .sat{animation:none}
+    .ticker-track,.orbit-rotor,.orbit .sat,.hero-live-dot{animation:none}
     .btn .btn-spinner{animation-duration:1.8s}
     h1 .rot span,.btn,.toast,.faq-a,.faq-card,.faq-q .plus{transition:none}
     .nav,.brand,.brand .sun,.nav-links,.nav-links button,.lang,.lang button,.nav .btn{transition:none}

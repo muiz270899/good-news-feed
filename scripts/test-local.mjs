@@ -511,6 +511,68 @@ try {
       themeSource.includes(".faq-bounty-link:focus-visible{"),
     "FAQ bounty link has a clear underline and visible keyboard focus",
   );
+  // Muiz chose the second statistics layout on 24 Dec 2026: the live
+  // permanent-feed story count stays at top left, while the former
+  // Indonesia count at top right becomes a green LIVE indicator with
+  // the statistics-active label beneath it in both languages.
+  assert(
+    appSource.includes(
+      'hm1: "verified stories", hm2: "statistics active", hm3: "source-linked", hm4: "accounts needed"',
+    ) &&
+      appSource.includes(
+        'hm1: "cerita terverifikasi", hm2: "statistik aktif", hm3: "tertaut ke sumber", hm4: "akun dibutuhkan"',
+      ),
+    "statistics labels are exact in English and Indonesian",
+  );
+  assert(
+    appSource.includes("<b>{stories.length}</b>") &&
+      appSource.includes("<span>{pageText.hm1}</span>") &&
+      appSource.includes("<b>100%</b>") &&
+      appSource.includes("<span>{pageText.hm3}</span>") &&
+      appSource.includes("<b>0</b>") &&
+      appSource.includes("<span>{pageText.hm4}</span>"),
+    "live story count, 100 percent source-linked, and zero accounts remain in the statistics grid",
+  );
+  assert(
+    appSource.includes('className="hero-live"') &&
+      appSource.includes(
+        '<i className="hero-live-dot" aria-hidden="true" />',
+      ) &&
+      appSource.includes("<span>LIVE</span>") &&
+      appSource.includes("<span>{pageText.hm2}</span>") &&
+      appSource.includes('lang === "id" ? "Statistik aktif" : "Live statistics"'),
+    "top-right statistics cell is a decorative green dot plus LIVE with a clear accessible name",
+  );
+  const heroMetaSource = appSource.slice(
+    appSource.indexOf('<div className="hero-meta">'),
+    appSource.indexOf('<div className="mosaic-frame"'),
+  );
+  assert(
+    heroMetaSource.length > 0 &&
+      !appSource.includes('hm2: "from Indonesia"') &&
+      !appSource.includes('hm2: "dari Indonesia"') &&
+      !heroMetaSource.includes(
+        'stories.filter((s) => s.region === "id").length',
+      ) &&
+      !heroMetaSource.includes("<b>10</b>"),
+    "the former 10 From Indonesia statistics cell is fully replaced",
+  );
+  assert(
+    themeSource.includes(
+      ".hero-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))",
+    ) &&
+      themeSource.includes(".hero-meta .hero-live{display:flex") &&
+      themeSource.includes(".hero-live-dot{") &&
+      themeSource.includes("animation:hero-live-pulse 2.4s ease-in-out infinite") &&
+      themeSource.includes("@keyframes hero-live-pulse"),
+    "statistics stay in two columns and the LIVE dot pulses slowly",
+  );
+  assert(
+    themeSource.includes(
+      ".ticker-track,.orbit-rotor,.orbit .sat,.hero-live-dot{animation:none}",
+    ),
+    "LIVE dot is still when reduced motion is preferred",
+  );
 
   const migrationSql = await readFile(
     join(root, "migrations/0001_initial.sql"),
