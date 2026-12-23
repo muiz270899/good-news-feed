@@ -271,6 +271,171 @@ try {
       decodeURIComponent(reelShare.x).includes("https://example.net/reel-source"),
     "reel sharing remains on the original source address",
   );
+  // New/Baru time ranges are one pure client module. Reference day:
+  // 24 Dec 2026 in Asia/Jakarta, the day Muiz approved the filter.
+  // The 22 curated stories must count 0 / 2 / 18 / 22 / 22 exactly as
+  // he was told before ordering it.
+  const rangeBundlePath = join(tmp, "new-range.mjs");
+  await build({
+    entryPoints: [join(root, "client/src/new-range.ts")],
+    outfile: rangeBundlePath,
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    target: ["es2022"],
+    logLevel: "silent",
+  });
+  const range = await import(pathToFileURL(rangeBundlePath).href);
+  const storiesBundlePath = join(tmp, "stories.mjs");
+  await build({
+    entryPoints: [join(root, "client/src/stories.ts")],
+    outfile: storiesBundlePath,
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    target: ["es2022"],
+    logLevel: "silent",
+  });
+  const { CURATED } = await import(pathToFileURL(storiesBundlePath).href);
+  const refNow = Date.UTC(2026, 11, 24, 3, 0, 0); // 10:00 Asia/Jakarta
+  const curatedDated = CURATED.map((story) => ({
+    kind: "curated",
+    sortMs: Date.UTC(
+      Math.floor(story.d / 10000),
+      (Math.floor(story.d / 100) % 100) - 1,
+      story.d % 100,
+    ),
+  }));
+  const refCounts = range.newRangeCounts(curatedDated, refNow);
+  assert(
+    refCounts.day === 0 &&
+      refCounts.week === 2 &&
+      refCounts.month === 18 &&
+      refCounts.year === 22 &&
+      refCounts.all === 22,
+    `22 curated stories on 24 Dec 2026 count 0/2/18/22/22 (got ${refCounts.day}/${refCounts.week}/${refCounts.month}/${refCounts.year}/${refCounts.all})`,
+  );
+  assert(
+    range.jakartaDayNumber(Date.UTC(2026, 11, 23, 18, 30)) ===
+      Date.UTC(2026, 11, 24) / 86_400_000,
+    "curated day boundary follows Asia/Jakarta, not UTC",
+  );
+  const refDayMs = Date.UTC(2026, 11, 24);
+  const curatedDaysAgo = (days) => ({
+    kind: "curated",
+    sortMs: refDayMs - days * 86_400_000,
+  });
+  assert(
+    range.inNewRange(curatedDaysAgo(0), "day", refNow) &&
+      range.inNewRange(curatedDaysAgo(1), "day", refNow) &&
+      !range.inNewRange(curatedDaysAgo(2), "day", refNow) &&
+      range.inNewRange(curatedDaysAgo(2), "week", refNow) &&
+      range.inNewRange(curatedDaysAgo(7), "week", refNow) &&
+      !range.inNewRange(curatedDaysAgo(8), "week", refNow) &&
+      range.inNewRange(curatedDaysAgo(30), "month", refNow) &&
+      !range.inNewRange(curatedDaysAgo(31), "month", refNow) &&
+      range.inNewRange(curatedDaysAgo(365), "year", refNow) &&
+      !range.inNewRange(curatedDaysAgo(366), "year", refNow),
+    "curated boundaries: 1/7/30/365 calendar days inclusive, one more day outside",
+  );
+  const postAgoMs = (ms) => ({ kind: "post", sortMs: refNow - ms });
+  assert(
+    range.inNewRange(postAgoMs(86_400_000), "day", refNow) &&
+      !range.inNewRange(postAgoMs(86_400_001), "day", refNow) &&
+      range.inNewRange(postAgoMs(7 * 86_400_000), "week", refNow) &&
+      !range.inNewRange(postAgoMs(7 * 86_400_000 + 1), "week", refNow) &&
+      range.inNewRange(postAgoMs(30 * 86_400_000), "month", refNow) &&
+      range.inNewRange(postAgoMs(365 * 86_400_000), "year", refNow) &&
+      !range.inNewRange(postAgoMs(365 * 86_400_000 + 1), "year", refNow),
+    "visitor post boundaries: exact rolling 24h/7d/30d/365d windows",
+  );
+  const futureCurated = curatedDaysAgo(-1);
+  const futurePost = postAgoMs(-1);
+  assert(
+    ["day", "week", "month", "year"].every(
+      (key) =>
+        !range.inNewRange(futureCurated, key, refNow) &&
+        !range.inNewRange(futurePost, key, refNow),
+    ) &&
+      range.inNewRange(futureCurated, "all", refNow) &&
+      range.inNewRange(futurePost, "all", refNow),
+    "future-dated stories stay out of limited ranges but remain in All newest",
+  );
+  const nestedSamples = [
+    curatedDaysAgo(0), curatedDaysAgo(1), curatedDaysAgo(7),
+    curatedDaysAgo(30), curatedDaysAgo(365),
+    postAgoMs(3_600_000), postAgoMs(6 * 86_400_000),
+    postAgoMs(29 * 86_400_000), postAgoMs(364 * 86_400_000),
+  ];
+  const rangeOrder = ["day", "week", "month", "year", "all"];
+  assert(
+    nestedSamples.every((story) => {
+      const first = rangeOrder.findIndex((key) =>
+        range.inNewRange(story, key, refNow),
+      );
+      return rangeOrder
+        .slice(first)
+        .every((key) => range.inNewRange(story, key, refNow));
+    }),
+    "ranges nest: inside a narrow range means inside every wider range",
+  );
+  const unsorted = [
+    { kind: "post", sortMs: refNow - 5_000, tag: "older" },
+    { kind: "post", sortMs: refNow - 1_000, tag: "newest" },
+    { kind: "post", sortMs: refNow - 5_000, tag: "older-tie" },
+  ];
+  assert(
+    range.filterNewRange(unsorted, "day", refNow).map((s) => s.tag).join(",") ===
+      "newest,older,older-tie",
+    "range results are newest first and keep feed order on ties",
+  );
+  // Search narrows the base set first; counts and results must come
+  // from that identical base so the numbers never mislead.
+  const searchable = [
+    { kind: "curated", sortMs: refDayMs - 4 * 86_400_000, title: "mangrove turtles" },
+    { kind: "curated", sortMs: refDayMs - 40 * 86_400_000, title: "mangrove forest" },
+    { kind: "post", sortMs: refNow - 3_600_000, title: "river turtles" },
+    { kind: "post", sortMs: refNow - 10 * 86_400_000, title: "school garden" },
+  ];
+  const searchBase = searchable.filter((s) => s.title.includes("mangrove"));
+  const searchCounts = range.newRangeCounts(searchBase, refNow);
+  assert(
+    rangeOrder.every(
+      (key) =>
+        searchCounts[key] ===
+        range.filterNewRange(searchBase, key, refNow).length,
+    ) &&
+      searchCounts.day === 0 &&
+      searchCounts.week === 1 &&
+      searchCounts.month === 1 &&
+      searchCounts.year === 2 &&
+      searchCounts.all === 2,
+    "search plus range: every count matches the cards that choice shows",
+  );
+  assert(
+    range.NEW_RANGE_OPTIONS.map((o) => range.NEW_RANGE_LABELS.en[o.key]).join("|") ===
+      "All newest|Last 24 hours|Last 7 days|Last 30 days|Last year" &&
+      range.NEW_RANGE_OPTIONS.map((o) => range.NEW_RANGE_LABELS.id[o.key]).join("|") ===
+        "Semua cerita terbaru|24 jam terakhir|7 hari terakhir|30 hari terakhir|1 tahun terakhir",
+    "range labels are exact in English and Indonesian",
+  );
+  assert(
+    range.newRangeEmptyTitle("id", "day", false) ===
+      "Belum ada cerita dalam 24 jam terakhir" &&
+      range.newRangeEmptyTitle("en", "day", false) ===
+        "No stories in the last 24 hours yet" &&
+      range.NEW_RANGE_SEE_ALL.id === "Lihat semua cerita terbaru" &&
+      range.NEW_RANGE_SEE_ALL.en === "See all newest stories",
+    "empty range wording and see-all button are exact in both languages",
+  );
+  assert(
+    range.newRangeEmptyText("id", "week", true).includes("Kata pencarian") &&
+      range.newRangeEmptyText("id", "week", true).includes("7 hari terakhir") &&
+      range.newRangeEmptyText("en", "week", true).includes("search word") &&
+      range.newRangeEmptyText("en", "week", true).includes("last 7 days"),
+    "empty state with a search word names both limits, not the range alone",
+  );
+
   const migrationSql = await readFile(
     join(root, "migrations/0001_initial.sql"),
     "utf8",

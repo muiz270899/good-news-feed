@@ -22,6 +22,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
 import { CURATED, CURATED_CONTEXT } from "./stories";
 import { shareDestinations, storyShareUrl } from "./share-links";
+import {
+  NEW_RANGE_GROUP_LABEL,
+  NEW_RANGE_LABELS,
+  NEW_RANGE_OPTIONS,
+  NEW_RANGE_SEE_ALL,
+  filterNewRange,
+  newRangeCounts,
+  newRangeEmptyText,
+  newRangeEmptyTitle,
+  type NewRange,
+} from "./new-range";
 
 type Lang = "en" | "id";
 type Filter = "all" | "new" | "indonesia" | "world";
@@ -1192,6 +1203,9 @@ export function App() {
   const pageText = PAGE[lang];
   const [page, setPage] = useState<Page>("home");
   const [filter, setFilter] = useState<Filter>("all");
+  // Time range behind the New/Baru tab only. Starts at "All newest"
+  // and is kept while the page stays open, even across tab switches.
+  const [newRange, setNewRange] = useState<NewRange>("all");
   const [worldCountry, setWorldCountry] = useState<string | null>(null);
   const [worldOpen, setWorldOpen] = useState(false);
   const [worldClosing, setWorldClosing] = useState(false);
@@ -1649,7 +1663,7 @@ export function App() {
     });
   }, [countries, liveReels, reelData, nowMs, lang]);
 
-  const visible = useMemo(() => {
+  const baseVisible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return stories.filter((story) => {
       if (filter === "indonesia" && story.region !== "id") return false;
@@ -1671,6 +1685,23 @@ export function App() {
       return true;
     });
   }, [stories, filter, worldCountry, query]);
+
+  // The New tab narrows that same base set (search and any other
+  // active bound already applied) by the chosen time range, newest
+  // first. Counts come from the identical base set, so a number on a
+  // choice always matches the cards that choice will show. Other tabs
+  // never see the date filter.
+  const visible = useMemo(
+    () =>
+      filter === "new"
+        ? filterNewRange(baseVisible, newRange, nowMs)
+        : baseVisible,
+    [baseVisible, filter, newRange, nowMs],
+  );
+  const rangeCounts = useMemo(
+    () => newRangeCounts(baseVisible, nowMs),
+    [baseVisible, nowMs],
+  );
 
   const likedStories = useMemo(
     () => stories.filter((story) => (data?.myLikes ?? []).includes(story.key)),
@@ -3748,6 +3779,26 @@ export function App() {
   }
 
   function emptyCard(kind: "home" | "liked" | "saved") {
+    // A limited New range that comes up empty says so plainly and
+    // offers the way back to every newest story. When a search word
+    // is also narrowing the result, the wording names both limits.
+    if (kind === "home" && filter === "new" && newRange !== "all") {
+      const hasQuery = query.trim().length > 0;
+      return (
+        <section className="end-card empty-card">
+          <p className="hand">good news</p>
+          <h3>{newRangeEmptyTitle(lang, newRange, hasQuery)}</h3>
+          <p>{newRangeEmptyText(lang, newRange, hasQuery)}</p>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setNewRange("all")}
+          >
+            {NEW_RANGE_SEE_ALL[lang]}
+          </button>
+        </section>
+      );
+    }
     const title =
       kind === "liked" ? t.likedEmptyTitle : kind === "saved" ? t.savedEmptyTitle : t.emptyTitle;
     const text =
@@ -4096,6 +4147,27 @@ export function App() {
                         </button>
                       ))}
                     </nav>
+
+                    {filter === "new" && (
+                      <div
+                        className="new-ranges"
+                        role="group"
+                        aria-label={NEW_RANGE_GROUP_LABEL[lang]}
+                      >
+                        {NEW_RANGE_OPTIONS.map((option) => (
+                          <button
+                            key={option.key}
+                            type="button"
+                            className={newRange === option.key ? "on" : ""}
+                            aria-pressed={newRange === option.key}
+                            onClick={() => setNewRange(option.key)}
+                          >
+                            {NEW_RANGE_LABELS[lang][option.key]}
+                            <span className="n">{" · "}{rangeCounts[option.key]}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
                     {showWorldPanel && (
                       <div

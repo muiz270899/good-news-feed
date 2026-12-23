@@ -166,6 +166,15 @@
   .tabs button:hover{background:var(--lime2)}
   .tabs button.on{background:#000;color:#fff}
   .tabs button .n{opacity:.55;font-weight:500;margin-left:5px}
+  /* time-range choices under the New/Baru tab: one swipeable row on a
+     phone (never widening the page), wrapping neatly on desktop */
+  .new-ranges{display:flex;gap:7px;flex-wrap:nowrap;overflow-x:auto;max-width:100%;min-width:0;margin-top:10px;padding:2px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .new-ranges::-webkit-scrollbar{display:none}
+  .new-ranges button{flex:0 0 auto;border:1.5px solid #000;background:#fff;color:var(--ink);border-radius:999px;padding:8px 13px;font-size:13.5px;font-weight:600;min-height:40px;white-space:nowrap;transition:background .15s ease}
+  .new-ranges button:hover{background:var(--lime)}
+  .new-ranges button.on{background:#000;color:#fff}
+  .new-ranges button .n{opacity:.55;font-weight:500;margin-left:5px}
+  @media (min-width:700px){.new-ranges{flex-wrap:wrap;overflow-x:visible}}
   /* source countries of the World stories, shown only under the World tab */
   .world-countries{margin-top:12px;border:1.5px solid #000;border-radius:20px;background:var(--lime2);padding:14px;transform-origin:50% 0;animation:world-countries-in .3s cubic-bezier(.32,.72,.24,1) both}
   .world-countries[hidden]{display:none}
