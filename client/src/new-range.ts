@@ -5,10 +5,17 @@
 // Date rules (agreed with Muiz, 24 Dec 2026):
 // - Curated stories carry only a source calendar day, stored in
 //   sortMs as Date.UTC(year, month - 1, day). For "Last 24 hours"
-//   and "Last 7 days" they are compared by whole calendar days
-//   against today in Asia/Jakarta: at most 1 or 7 days respectively.
-// - Visitor posts carry an exact creation time in sortMs and use the
-//   equivalent rolling window for those two ranges (1/7 x 24 hours).
+//   they are compared by whole calendar days against today in
+//   Asia/Jakarta: at most 1 day. No publish hour is invented.
+// - Visitor posts carry an exact creation time in sortMs and use
+//   the exact rolling 24-hour window for that range.
+// - "Last week" / "Minggu kemarin" means the previous full calendar
+//   week, Monday through Sunday in Asia/Jakarta. On Thursday
+//   24 Dec 2026 that is Monday 14 Dec through Sunday 20 Dec 2026;
+//   the running week (21-27 Dec) never enters it. Curated stories
+//   use their source calendar day; visitor posts use the
+//   Asia/Jakarta calendar day of their creation time. The Monday
+//   calculation rolls automatically across month and year edges.
 // - "Last month" / "Bulan kemarin" means the previous calendar month
 //   in Asia/Jakarta only. On 24 Dec 2026 that is 1 Nov 2026 through
 //   30 Nov 2026 inclusive, never the last 30 days and never December
@@ -21,11 +28,11 @@
 //   1 Jan 2025 through 31 Dec 2025 inclusive, never the last 365
 //   days. Curated stories use their source calendar year; visitor
 //   posts use the Asia/Jakarta calendar year of their creation time.
-// - The 24-hour range nests inside the 7-day range. Last month and
-//   Last year are separate calendar periods; neither contains the
-//   recent ranges and neither is contained by them. A story can be
-//   in Last 7 days and also, in a different month position, the
-//   counts are never added together.
+// - Last week, Last month, and Last year are separate finished
+//   calendar periods; none contains the running day/week/month/year
+//   and counts are never added together. On 24 Dec 2026 the four
+//   special choices hold 0 + 6 + 2 + 0 = 8 different stories; the
+//   other 14 stories appear under All newest only.
 // - Future-dated stories never enter a limited range; they still show
 //   under "All newest" in the existing order.
 
@@ -40,7 +47,7 @@ export interface NewRangeStory {
 export const NEW_RANGE_OPTIONS: { key: NewRange; days: number | null }[] = [
   { key: "all", days: null },
   { key: "day", days: 1 },
-  { key: "week", days: 7 },
+  { key: "week", days: null },
   { key: "month", days: null },
   { key: "year", days: null },
 ];
@@ -51,14 +58,14 @@ export const NEW_RANGE_LABELS: Record<NewRangeLang, Record<NewRange, string>> = 
   en: {
     all: "All newest",
     day: "Last 24 hours",
-    week: "Last 7 days",
+    week: "Last week",
     month: "Last month",
     year: "Last year",
   },
   id: {
     all: "Semua cerita terbaru",
     day: "24 jam terakhir",
-    week: "7 hari terakhir",
+    week: "Minggu kemarin",
     month: "Bulan kemarin",
     year: "Tahun kemarin",
   },
@@ -77,13 +84,13 @@ export const NEW_RANGE_SEE_ALL: Record<NewRangeLang, string> = {
 const EMPTY_RANGE_PHRASE: Record<NewRangeLang, Record<Exclude<NewRange, "all">, string>> = {
   en: {
     day: "in the last 24 hours",
-    week: "in the last 7 days",
+    week: "from last week",
     month: "from last month",
     year: "from last year",
   },
   id: {
     day: "dalam 24 jam terakhir",
-    week: "dalam 7 hari terakhir",
+    week: "dari minggu kemarin",
     month: "dari bulan kemarin",
     year: "dari tahun kemarin",
   },
@@ -114,11 +121,15 @@ export function newRangeEmptyText(
   hasQuery: boolean,
 ): string {
   const phrase = EMPTY_RANGE_PHRASE[lang][range];
-  if (range === "year" || range === "month") {
-    const idName = range === "year" ? "tahun kemarin" : "bulan kemarin";
-    const enName = range === "year" ? "last-year" : "last-month";
-    const idOther = range === "year" ? "tahun lain" : "bulan lain";
-    const enOther = range === "year" ? "other years" : "other months";
+  if (range === "year" || range === "month" || range === "week") {
+    const idName =
+      range === "year" ? "tahun kemarin" : range === "month" ? "bulan kemarin" : "minggu kemarin";
+    const enName =
+      range === "year" ? "last-year" : range === "month" ? "last-month" : "last-week";
+    const idOther =
+      range === "year" ? "tahun lain" : range === "month" ? "bulan lain" : "minggu lain";
+    const enOther =
+      range === "year" ? "other years" : range === "month" ? "other months" : "other weeks";
     if (lang === "id") {
       return hasQuery
         ? `Kata pencarian dan rentang ${idName} sama-sama membatasi hasil. Coba kata lain, atau lihat semua cerita terbaru.`
@@ -173,6 +184,20 @@ export function previousJakartaYearMonth(nowMs: number): {
   return month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
 }
 
+// Day numbers (whole days since the epoch) of the previous full
+// Monday-Sunday week in Asia/Jakarta. This is the whole meaning of
+// Last week / Minggu kemarin.
+export function previousJakartaWeek(nowMs: number): {
+  startDay: number;
+  endDay: number;
+} {
+  const today = jakartaDayNumber(nowMs);
+  const dayOfWeek = new Date(today * DAY_MS).getUTCDay(); // 0 Sun .. 6 Sat
+  const sinceMonday = (dayOfWeek + 6) % 7;
+  const thisMonday = today - sinceMonday;
+  return { startDay: thisMonday - 7, endDay: thisMonday - 1 };
+}
+
 export function inNewRange(
   story: NewRangeStory,
   range: NewRange,
@@ -189,6 +214,14 @@ export function inNewRange(
         ? new Date(story.sortMs).getUTCFullYear()
         : jakartaDateParts(story.sortMs).year;
     return storyYear === wantedYear;
+  }
+  if (range === "week") {
+    const { startDay, endDay } = previousJakartaWeek(nowMs);
+    const storyDay =
+      story.kind === "curated"
+        ? Math.floor(story.sortMs / DAY_MS)
+        : jakartaDayNumber(story.sortMs);
+    return storyDay >= startDay && storyDay <= endDay;
   }
   if (range === "month") {
     const wanted = previousJakartaYearMonth(nowMs);

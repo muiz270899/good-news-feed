@@ -309,11 +309,11 @@ try {
   const refCounts = range.newRangeCounts(curatedDated, refNow);
   assert(
     refCounts.day === 0 &&
-      refCounts.week === 2 &&
+      refCounts.week === 6 &&
       refCounts.month === 2 &&
       refCounts.year === 0 &&
       refCounts.all === 22,
-    `22 curated stories on 24 Dec 2026 count all/day/week/month/last-year 22/0/2/2/0 (got ${refCounts.all}/${refCounts.day}/${refCounts.week}/${refCounts.month}/${refCounts.year})`,
+    `22 curated stories on 24 Dec 2026 count all/day/week/month/last-year 22/0/6/2/0 (got ${refCounts.all}/${refCounts.day}/${refCounts.week}/${refCounts.month}/${refCounts.year})`,
   );
   assert(
     range.jakartaDayNumber(Date.UTC(2026, 11, 23, 18, 30)) ===
@@ -328,19 +328,14 @@ try {
   assert(
     range.inNewRange(curatedDaysAgo(0), "day", refNow) &&
       range.inNewRange(curatedDaysAgo(1), "day", refNow) &&
-      !range.inNewRange(curatedDaysAgo(2), "day", refNow) &&
-      range.inNewRange(curatedDaysAgo(2), "week", refNow) &&
-      range.inNewRange(curatedDaysAgo(7), "week", refNow) &&
-      !range.inNewRange(curatedDaysAgo(8), "week", refNow),
-    "curated boundaries: 1/7 calendar days inclusive, one more day outside",
+      !range.inNewRange(curatedDaysAgo(2), "day", refNow),
+    "curated 24-hour boundary: today and yesterday in, two days ago out (no invented publish hour)",
   );
   const postAgoMs = (ms) => ({ kind: "post", sortMs: refNow - ms });
   assert(
     range.inNewRange(postAgoMs(86_400_000), "day", refNow) &&
-      !range.inNewRange(postAgoMs(86_400_001), "day", refNow) &&
-      range.inNewRange(postAgoMs(7 * 86_400_000), "week", refNow) &&
-      !range.inNewRange(postAgoMs(7 * 86_400_000 + 1), "week", refNow),
-    "visitor post boundaries: exact rolling 24h/7d windows",
+      !range.inNewRange(postAgoMs(86_400_001), "day", refNow),
+    "visitor post boundary: exact rolling 24-hour window",
   );
   const curatedOn = (year, month, day) => ({
     kind: "curated",
@@ -384,24 +379,40 @@ try {
       range.inNewRange(futurePost, "all", refNow),
     "future-dated stories stay out of limited ranges but remain in All newest",
   );
-  const nestedSamples = [
-    curatedDaysAgo(0), curatedDaysAgo(1), curatedDaysAgo(7),
-    postAgoMs(3_600_000), postAgoMs(6 * 86_400_000),
-  ];
   assert(
-    nestedSamples.every(
-      (story) =>
-        !range.inNewRange(story, "day", refNow) ||
-        range.inNewRange(story, "week", refNow),
-    ) &&
-      // Last month is November 2026 only: a 24 Nov story is in it but
-      // not in Last 7 days, and a 20 Dec story is in Last 7 days but
-      // not in Last month. The two counts are never added together.
+    range.inNewRange(curatedOn(2026, 12, 24), "day", refNow) &&
+      !range.inNewRange(curatedOn(2026, 12, 24), "week", refNow) &&
+      range.inNewRange(curatedOn(2026, 12, 20), "week", refNow) &&
+      !range.inNewRange(curatedOn(2026, 12, 20), "month", refNow) &&
       range.inNewRange(curatedOn(2026, 11, 24), "month", refNow) &&
       !range.inNewRange(curatedOn(2026, 11, 24), "week", refNow) &&
+      curatedDated.filter((story) =>
+        ["day", "week", "month", "year"].some((key) =>
+          range.inNewRange(story, key, refNow),
+        ),
+      ).length === 8,
+    "Last week/month/year are separate finished periods; special choices hold 8 different stories, 14 more under All newest only",
+  );
+  const mon28Dec = Date.UTC(2026, 11, 28, 3, 0, 0);
+  const mon4Jan2027 = Date.UTC(2027, 0, 4, 3, 0, 0);
+  assert(
+    !range.inNewRange(curatedOn(2026, 12, 13), "week", refNow) &&
+      range.inNewRange(curatedOn(2026, 12, 14), "week", refNow) &&
       range.inNewRange(curatedOn(2026, 12, 20), "week", refNow) &&
-      !range.inNewRange(curatedOn(2026, 12, 20), "month", refNow),
-    "24-hour range nests in 7-day range; Last month is separate November 2026 only",
+      !range.inNewRange(curatedOn(2026, 12, 21), "week", refNow) &&
+      !range.inNewRange(postAtUtc(2026, 11, 13, 16, 59, 59, 999), "week", refNow) &&
+      range.inNewRange(postAtUtc(2026, 11, 13, 17, 0, 0, 0), "week", refNow) &&
+      range.inNewRange(postAtUtc(2026, 11, 20, 16, 59, 59, 999), "week", refNow) &&
+      !range.inNewRange(postAtUtc(2026, 11, 20, 17, 0, 0, 0), "week", refNow) &&
+      !range.inNewRange(curatedOn(2026, 12, 20), "week", mon28Dec) &&
+      range.inNewRange(curatedOn(2026, 12, 21), "week", mon28Dec) &&
+      range.inNewRange(curatedOn(2026, 12, 27), "week", mon28Dec) &&
+      !range.inNewRange(curatedOn(2026, 12, 28), "week", mon28Dec) &&
+      !range.inNewRange(curatedOn(2026, 12, 27), "week", mon4Jan2027) &&
+      range.inNewRange(curatedOn(2026, 12, 28), "week", mon4Jan2027) &&
+      range.inNewRange(curatedOn(2027, 1, 3), "week", mon4Jan2027) &&
+      !range.inNewRange(curatedOn(2027, 1, 4), "week", mon4Jan2027),
+    "Last week is previous Monday-Sunday week 14-20 Dec 2026: 13 out, 14 and 20 in, 21 out; rolls weekly and across the year edge; visitor posts follow Asia/Jakarta day",
   );
   const jan2027 = Date.UTC(2027, 0, 15, 3, 0, 0); // 15 Jan 2027 Jakarta
   assert(
@@ -414,6 +425,7 @@ try {
       range.inNewRange(curatedOn(2026, 11, 30), "month", refNow) &&
       !range.inNewRange(curatedOn(2026, 12, 1), "month", refNow) &&
       range.inNewRange(curatedOn(2026, 12, 15), "month", jan2027) &&
+      range.inNewRange(curatedOn(2026, 12, 31), "month", jan2027) &&
       !range.inNewRange(curatedOn(2026, 11, 30), "month", jan2027) &&
       !range.inNewRange(curatedOn(2027, 1, 1), "month", jan2027) &&
       !range.inNewRange(postAtUtc(2026, 9, 31, 16, 59, 59, 999), "month", refNow) &&
@@ -467,9 +479,9 @@ try {
   );
   assert(
     range.NEW_RANGE_OPTIONS.map((o) => range.NEW_RANGE_LABELS.en[o.key]).join("|") ===
-      "All newest|Last 24 hours|Last 7 days|Last month|Last year" &&
+      "All newest|Last 24 hours|Last week|Last month|Last year" &&
       range.NEW_RANGE_OPTIONS.map((o) => range.NEW_RANGE_LABELS.id[o.key]).join("|") ===
-        "Semua cerita terbaru|24 jam terakhir|7 hari terakhir|Bulan kemarin|Tahun kemarin",
+        "Semua cerita terbaru|24 jam terakhir|Minggu kemarin|Bulan kemarin|Tahun kemarin",
     "range labels are exact in English and Indonesian",
   );
   assert(
@@ -477,6 +489,14 @@ try {
       "Belum ada cerita dalam 24 jam terakhir" &&
       range.newRangeEmptyTitle("en", "day", false) ===
         "No stories in the last 24 hours yet" &&
+      range.newRangeEmptyTitle("en", "week", false) ===
+        "No stories from last week yet" &&
+      range.newRangeEmptyTitle("id", "week", false) ===
+        "Belum ada cerita dari minggu kemarin" &&
+      range.newRangeEmptyTitle("en", "week", true) ===
+        "No matching stories from last week" &&
+      range.newRangeEmptyTitle("id", "week", true) ===
+        "Tidak ada cerita yang cocok dari minggu kemarin" &&
       range.newRangeEmptyTitle("en", "month", false) ===
         "No stories from last month yet" &&
       range.newRangeEmptyTitle("id", "month", false) ===
@@ -499,9 +519,9 @@ try {
   );
   assert(
     range.newRangeEmptyText("id", "week", true).includes("Kata pencarian") &&
-      range.newRangeEmptyText("id", "week", true).includes("7 hari terakhir") &&
+      range.newRangeEmptyText("id", "week", true).includes("minggu kemarin") &&
       range.newRangeEmptyText("en", "week", true).includes("search word") &&
-      range.newRangeEmptyText("en", "week", true).includes("last 7 days") &&
+      range.newRangeEmptyText("en", "week", true).includes("last-week") &&
       range.newRangeEmptyText("en", "year", true).includes("last-year range") &&
       range.newRangeEmptyText("id", "year", true).includes("rentang tahun kemarin") &&
       range.newRangeEmptyText("en", "year", false).includes("other years") &&
