@@ -4,13 +4,20 @@
 //
 // Date rules (agreed with Muiz, 24 Dec 2026):
 // - Curated stories carry only a source calendar day, stored in
-//   sortMs as Date.UTC(year, month - 1, day). They are compared by
-//   whole calendar days against today in Asia/Jakarta: at most 1 day
-//   for "Last 24 hours", 7, 30, and 365 days for the wider ranges.
+//   sortMs as Date.UTC(year, month - 1, day). For "Last 24 hours",
+//   "Last 7 days", and "Last 30 days" they are compared by whole
+//   calendar days against today in Asia/Jakarta: at most 1, 7, or
+//   30 days respectively.
 // - Visitor posts carry an exact creation time in sortMs and use the
-//   equivalent rolling window (1/7/30/365 x 24 hours).
-// - Ranges nest: a story inside 24 hours is also inside 7 days,
-//   30 days, and last year.
+//   equivalent rolling window for those three ranges
+//   (1/7/30 x 24 hours).
+// - "Last year" / "Tahun kemarin" is different: it means the previous
+//   calendar year in Asia/Jakarta only. On 24 Dec 2026 that is
+//   1 Jan 2025 through 31 Dec 2025 inclusive, never the last 365
+//   days. Curated stories use their source calendar year; visitor
+//   posts use the Asia/Jakarta calendar year of their creation time.
+// - The 24-hour, 7-day, and 30-day ranges nest inside one another.
+//   Last year does not contain them and is not contained by them.
 // - Future-dated stories never enter a limited range; they still show
 //   under "All newest" in the existing order.
 
@@ -27,7 +34,7 @@ export const NEW_RANGE_OPTIONS: { key: NewRange; days: number | null }[] = [
   { key: "day", days: 1 },
   { key: "week", days: 7 },
   { key: "month", days: 30 },
-  { key: "year", days: 365 },
+  { key: "year", days: null },
 ];
 
 const DAY_MS = 86_400_000;
@@ -45,7 +52,7 @@ export const NEW_RANGE_LABELS: Record<NewRangeLang, Record<NewRange, string>> = 
     day: "24 jam terakhir",
     week: "7 hari terakhir",
     month: "30 hari terakhir",
-    year: "1 tahun terakhir",
+    year: "Tahun kemarin",
   },
 };
 
@@ -64,13 +71,13 @@ const EMPTY_RANGE_PHRASE: Record<NewRangeLang, Record<Exclude<NewRange, "all">, 
     day: "in the last 24 hours",
     week: "in the last 7 days",
     month: "in the last 30 days",
-    year: "in the last year",
+    year: "from last year",
   },
   id: {
     day: "dalam 24 jam terakhir",
     week: "dalam 7 hari terakhir",
     month: "dalam 30 hari terakhir",
-    year: "dalam 1 tahun terakhir",
+    year: "dari tahun kemarin",
   },
 };
 
@@ -99,6 +106,16 @@ export function newRangeEmptyText(
   hasQuery: boolean,
 ): string {
   const phrase = EMPTY_RANGE_PHRASE[lang][range];
+  if (range === "year") {
+    if (lang === "id") {
+      return hasQuery
+        ? "Kata pencarian dan rentang tahun kemarin sama-sama membatasi hasil. Coba kata lain, atau lihat semua cerita terbaru."
+        : "Cerita dari tahun lain tetap ada. Lihat semua cerita terbaru untuk menampilkannya lagi.";
+    }
+    return hasQuery
+      ? "Your search word and the last-year range are both narrowing the result. Try another word, or see all newest stories."
+      : "Stories from other years are still here. See all newest stories to show them again.";
+  }
   if (lang === "id") {
     return hasQuery
       ? `Kata pencarian dan rentang ${phrase.replace("dalam ", "")} sama-sama membatasi hasil. Coba kata lain, atau lihat semua cerita terbaru.`
@@ -109,17 +126,28 @@ export function newRangeEmptyText(
     : "Older stories are still here. See all newest stories to show them again.";
 }
 
-// Whole calendar days since the epoch for "today" in Asia/Jakarta.
-export function jakartaDayNumber(nowMs: number): number {
+function jakartaDateParts(ms: number): { year: number; month: number; day: number } {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Jakarta",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).formatToParts(new Date(nowMs));
+  }).formatToParts(new Date(ms));
   const get = (type: string) =>
     Number(parts.find((part) => part.type === type)?.value ?? "0");
-  return Math.floor(Date.UTC(get("year"), get("month") - 1, get("day")) / DAY_MS);
+  return { year: get("year"), month: get("month"), day: get("day") };
+}
+
+// Whole calendar days since the epoch for "today" in Asia/Jakarta.
+export function jakartaDayNumber(nowMs: number): number {
+  const { year, month, day } = jakartaDateParts(nowMs);
+  return Math.floor(Date.UTC(year, month - 1, day) / DAY_MS);
+}
+
+// The calendar year before the current Asia/Jakarta year. This is
+// the whole meaning of Last year / Tahun kemarin.
+export function previousJakartaYear(nowMs: number): number {
+  return jakartaDateParts(nowMs).year - 1;
 }
 
 export function inNewRange(
@@ -128,6 +156,17 @@ export function inNewRange(
   nowMs: number,
 ): boolean {
   if (range === "all") return true;
+  if (range === "year") {
+    const wantedYear = previousJakartaYear(nowMs);
+    // Curated sortMs is Date.UTC of the source calendar day, so its
+    // UTC year is the source year. A visitor post is judged by the
+    // Asia/Jakarta calendar year containing its creation instant.
+    const storyYear =
+      story.kind === "curated"
+        ? new Date(story.sortMs).getUTCFullYear()
+        : jakartaDateParts(story.sortMs).year;
+    return storyYear === wantedYear;
+  }
   const days = NEW_RANGE_OPTIONS.find((option) => option.key === range)?.days;
   if (days == null) return true;
   if (story.kind === "curated") {

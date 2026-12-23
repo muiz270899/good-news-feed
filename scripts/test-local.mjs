@@ -311,9 +311,9 @@ try {
     refCounts.day === 0 &&
       refCounts.week === 2 &&
       refCounts.month === 18 &&
-      refCounts.year === 22 &&
+      refCounts.year === 0 &&
       refCounts.all === 22,
-    `22 curated stories on 24 Dec 2026 count 0/2/18/22/22 (got ${refCounts.day}/${refCounts.week}/${refCounts.month}/${refCounts.year}/${refCounts.all})`,
+    `22 curated stories on 24 Dec 2026 count all/day/week/month/last-year 22/0/2/18/0 (got ${refCounts.all}/${refCounts.day}/${refCounts.week}/${refCounts.month}/${refCounts.year})`,
   );
   assert(
     range.jakartaDayNumber(Date.UTC(2026, 11, 23, 18, 30)) ===
@@ -333,10 +333,8 @@ try {
       range.inNewRange(curatedDaysAgo(7), "week", refNow) &&
       !range.inNewRange(curatedDaysAgo(8), "week", refNow) &&
       range.inNewRange(curatedDaysAgo(30), "month", refNow) &&
-      !range.inNewRange(curatedDaysAgo(31), "month", refNow) &&
-      range.inNewRange(curatedDaysAgo(365), "year", refNow) &&
-      !range.inNewRange(curatedDaysAgo(366), "year", refNow),
-    "curated boundaries: 1/7/30/365 calendar days inclusive, one more day outside",
+      !range.inNewRange(curatedDaysAgo(31), "month", refNow),
+    "curated boundaries: 1/7/30 calendar days inclusive, one more day outside",
   );
   const postAgoMs = (ms) => ({ kind: "post", sortMs: refNow - ms });
   assert(
@@ -345,9 +343,38 @@ try {
       range.inNewRange(postAgoMs(7 * 86_400_000), "week", refNow) &&
       !range.inNewRange(postAgoMs(7 * 86_400_000 + 1), "week", refNow) &&
       range.inNewRange(postAgoMs(30 * 86_400_000), "month", refNow) &&
-      range.inNewRange(postAgoMs(365 * 86_400_000), "year", refNow) &&
-      !range.inNewRange(postAgoMs(365 * 86_400_000 + 1), "year", refNow),
-    "visitor post boundaries: exact rolling 24h/7d/30d/365d windows",
+      !range.inNewRange(postAgoMs(30 * 86_400_000 + 1), "month", refNow),
+    "visitor post boundaries: exact rolling 24h/7d/30d windows",
+  );
+  const curatedOn = (year, month, day) => ({
+    kind: "curated",
+    sortMs: Date.UTC(year, month - 1, day),
+  });
+  const postAtUtc = (...args) => ({ kind: "post", sortMs: Date.UTC(...args) });
+  assert(
+    range.previousJakartaYear(refNow) === 2025 &&
+      range.previousJakartaYear(Date.UTC(2025, 11, 31, 16, 59, 59, 999)) ===
+        2024 &&
+      range.previousJakartaYear(Date.UTC(2025, 11, 31, 17, 0, 0, 0)) ===
+        2025 &&
+      !range.inNewRange(curatedOn(2024, 12, 31), "year", refNow) &&
+      range.inNewRange(curatedOn(2025, 1, 1), "year", refNow) &&
+      range.inNewRange(curatedOn(2025, 12, 31), "year", refNow) &&
+      !range.inNewRange(curatedOn(2026, 1, 1), "year", refNow) &&
+      !range.inNewRange(curatedOn(2026, 12, 24), "year", refNow) &&
+      !range.inNewRange(
+        postAtUtc(2024, 11, 31, 16, 59, 59, 999),
+        "year",
+        refNow,
+      ) &&
+      range.inNewRange(postAtUtc(2024, 11, 31, 17, 0, 0, 0), "year", refNow) &&
+      range.inNewRange(
+        postAtUtc(2025, 11, 31, 16, 59, 59, 999),
+        "year",
+        refNow,
+      ) &&
+      !range.inNewRange(postAtUtc(2025, 11, 31, 17, 0, 0, 0), "year", refNow),
+    "Last year is previous calendar year 2025 only: curated 2024-12-31 out, 2025-01-01 and 2025-12-31 in, 2026-01-01 out; visitor posts follow Asia/Jakarta midnight",
   );
   const futureCurated = curatedDaysAgo(-1);
   const futurePost = postAgoMs(-1);
@@ -363,11 +390,11 @@ try {
   );
   const nestedSamples = [
     curatedDaysAgo(0), curatedDaysAgo(1), curatedDaysAgo(7),
-    curatedDaysAgo(30), curatedDaysAgo(365),
+    curatedDaysAgo(30),
     postAgoMs(3_600_000), postAgoMs(6 * 86_400_000),
-    postAgoMs(29 * 86_400_000), postAgoMs(364 * 86_400_000),
+    postAgoMs(29 * 86_400_000),
   ];
-  const rangeOrder = ["day", "week", "month", "year", "all"];
+  const rangeOrder = ["day", "week", "month", "all"];
   assert(
     nestedSamples.every((story) => {
       const first = rangeOrder.findIndex((key) =>
@@ -377,7 +404,16 @@ try {
         .slice(first)
         .every((key) => range.inNewRange(story, key, refNow));
     }),
-    "ranges nest: inside a narrow range means inside every wider range",
+    "24-hour, 7-day, and 30-day ranges nest inside one another",
+  );
+  assert(
+    range.inNewRange(curatedDaysAgo(0), "day", refNow) &&
+      !range.inNewRange(curatedDaysAgo(0), "year", refNow) &&
+      range.inNewRange(curatedOn(2025, 12, 31), "year", refNow) &&
+      !range.inNewRange(curatedOn(2025, 12, 31), "month", refNow) &&
+      !range.inNewRange(curatedOn(2025, 12, 31), "week", refNow) &&
+      !range.inNewRange(curatedOn(2025, 12, 31), "day", refNow),
+    "Last year is separate: current-year recent stories are not last year, and 2025 stories are not in recent ranges",
   );
   const unsorted = [
     { kind: "post", sortMs: refNow - 5_000, tag: "older" },
@@ -396,11 +432,12 @@ try {
     { kind: "curated", sortMs: refDayMs - 40 * 86_400_000, title: "mangrove forest" },
     { kind: "post", sortMs: refNow - 3_600_000, title: "river turtles" },
     { kind: "post", sortMs: refNow - 10 * 86_400_000, title: "school garden" },
+    { kind: "curated", sortMs: Date.UTC(2025, 5, 15), title: "mangrove archive" },
   ];
   const searchBase = searchable.filter((s) => s.title.includes("mangrove"));
   const searchCounts = range.newRangeCounts(searchBase, refNow);
   assert(
-    rangeOrder.every(
+    ["all", "day", "week", "month", "year"].every(
       (key) =>
         searchCounts[key] ===
         range.filterNewRange(searchBase, key, refNow).length,
@@ -408,15 +445,15 @@ try {
       searchCounts.day === 0 &&
       searchCounts.week === 1 &&
       searchCounts.month === 1 &&
-      searchCounts.year === 2 &&
-      searchCounts.all === 2,
+      searchCounts.year === 1 &&
+      searchCounts.all === 3,
     "search plus range: every count matches the cards that choice shows",
   );
   assert(
     range.NEW_RANGE_OPTIONS.map((o) => range.NEW_RANGE_LABELS.en[o.key]).join("|") ===
       "All newest|Last 24 hours|Last 7 days|Last 30 days|Last year" &&
       range.NEW_RANGE_OPTIONS.map((o) => range.NEW_RANGE_LABELS.id[o.key]).join("|") ===
-        "Semua cerita terbaru|24 jam terakhir|7 hari terakhir|30 hari terakhir|1 tahun terakhir",
+        "Semua cerita terbaru|24 jam terakhir|7 hari terakhir|30 hari terakhir|Tahun kemarin",
     "range labels are exact in English and Indonesian",
   );
   assert(
@@ -424,6 +461,14 @@ try {
       "Belum ada cerita dalam 24 jam terakhir" &&
       range.newRangeEmptyTitle("en", "day", false) ===
         "No stories in the last 24 hours yet" &&
+      range.newRangeEmptyTitle("en", "year", false) ===
+        "No stories from last year yet" &&
+      range.newRangeEmptyTitle("id", "year", false) ===
+        "Belum ada cerita dari tahun kemarin" &&
+      range.newRangeEmptyTitle("en", "year", true) ===
+        "No matching stories from last year" &&
+      range.newRangeEmptyTitle("id", "year", true) ===
+        "Tidak ada cerita yang cocok dari tahun kemarin" &&
       range.NEW_RANGE_SEE_ALL.id === "Lihat semua cerita terbaru" &&
       range.NEW_RANGE_SEE_ALL.en === "See all newest stories",
     "empty range wording and see-all button are exact in both languages",
@@ -432,7 +477,11 @@ try {
     range.newRangeEmptyText("id", "week", true).includes("Kata pencarian") &&
       range.newRangeEmptyText("id", "week", true).includes("7 hari terakhir") &&
       range.newRangeEmptyText("en", "week", true).includes("search word") &&
-      range.newRangeEmptyText("en", "week", true).includes("last 7 days"),
+      range.newRangeEmptyText("en", "week", true).includes("last 7 days") &&
+      range.newRangeEmptyText("en", "year", true).includes("last-year range") &&
+      range.newRangeEmptyText("id", "year", true).includes("rentang tahun kemarin") &&
+      range.newRangeEmptyText("en", "year", false).includes("other years") &&
+      range.newRangeEmptyText("id", "year", false).includes("tahun lain"),
     "empty state with a search word names both limits, not the range alone",
   );
   // Pressing a range choice glides to the first resulting story (or
@@ -474,15 +523,21 @@ try {
     appSource.includes(
       '["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"]',
     ) &&
-      appSource.includes('question === "What is this for?"'),
-    "English FAQ keeps its exact sentence and enables the bounty link",
+      appSource.includes('question === "What is this for?"') &&
+      appSource.includes(
+        "Last year means the previous calendar year only — during 2026, it shows stories dated in 2025, not the last 365 days.",
+      ),
+    "English FAQ keeps its exact sentence, enables the bounty link, and explains Last year as previous calendar year",
   );
   assert(
     appSource.includes(
       '["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"]',
     ) &&
-      appSource.includes('question === "Untuk apa halaman ini?"'),
-    "Indonesian FAQ keeps its exact sentence and enables the bounty link",
+      appSource.includes('question === "Untuk apa halaman ini?"') &&
+      appSource.includes(
+        "Tahun kemarin berarti tahun kalender sebelumnya saja — selama tahun 2026, pilihan itu menampilkan cerita bertanggal tahun 2025, bukan 365 hari terakhir.",
+      ),
+    "Indonesian FAQ keeps its exact sentence, enables the bounty link, and explains Tahun kemarin as previous calendar year",
   );
   assert(
     (appSource.match(/className="faq-bounty-link"/g) ?? []).length === 1 &&
@@ -623,6 +678,31 @@ try {
       ".ticker-track,.orbit-rotor,.orbit .sat,.hero-live-dot{animation:none}",
     ),
     "LIVE dot is still when reduced motion is preferred",
+  );
+  assert(
+    appSource.includes("function placeWithoutCountry(place: string, country: string)") &&
+      appSource.includes("placeWithoutCountry(\n                  reelViewer.place,") &&
+      !appSource.includes(
+        "{reelViewer.place} · {reelCountryLabel(reelViewer)}",
+      ),
+    "reel caption does not repeat the country already named in the reel header",
+  );
+  assert(
+    appSource.includes(
+      'feedHand: "showing only good news", feedH2: "The good-news timeline. Only good things."',
+    ) &&
+      appSource.includes(
+        'feedHand: "hanya menampilkan kabar baik", feedH2: "Linimasa kabar baiknya. Hanya hal baik."',
+      ) &&
+      !appSource.includes("the 22 Dec 2026 harvest") &&
+      !appSource.includes("panen 22 Des 2026") &&
+      !appSource.includes("The feed. Nothing but good.") &&
+      !appSource.includes("Umpannya. Tidak ada selain yang baik.") &&
+      !appSource.includes("the latest good news") &&
+      !appSource.includes("kabar baik terbaru") &&
+      !appSource.includes("The feed. Only good things.") &&
+      !appSource.includes("Umpannya. Hanya hal baik."),
+    "feed heading reads showing only good news / hanya menampilkan kabar baik with the good-news timeline title, no old heading left",
   );
 
   const migrationSql = await readFile(

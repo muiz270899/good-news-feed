@@ -63,7 +63,10 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   varied pastel card colours, search, All/New/Indonesia/World tabs, a
   source-country panel, a ticker of full official country names, share to
   Facebook/X/Instagram/Farcaster or copy link, and separate Liked and Saved
-  pages. Visitor photos are compressed in the browser and stored as D1
+  pages. The New tab offers All newest, Last 24 hours, Last 7 days, Last
+  30 days, and Last year; Last year means the previous calendar year in
+  Asia/Jakarta (during 2026, stories dated in 2025), not the last 365 days.
+  Visitor photos are compressed in the browser and stored as D1
   blobs under D1's row-size limit.
 
 ## Honest limits
@@ -233,6 +236,11 @@ sisi server. Tombol bagikan dan salin tautan memakai alamat cerita di Good
 News Feed, sedangkan tombol membuka sumber tetap menuju sumber aslinya.
 Alamat postingan yang sudah dihapus pembuatnya menjawab 404 tanpa judul,
 isi, atau foto lamanya.
+
+Tab Baru menyediakan pilihan Semua cerita terbaru, 24 jam terakhir,
+7 hari terakhir, 30 hari terakhir, dan Tahun kemarin. Tahun kemarin berarti
+tahun kalender sebelumnya menurut Asia/Jakarta saja; selama tahun 2026,
+pilihan itu menampilkan cerita bertanggal tahun 2025, bukan 365 hari terakhir.
 
 Batas jujurnya: penemuan cerita terkurasi otomatis terjadwal belum berjalan.
 Cara

@@ -210,7 +210,7 @@ const PAGE = {
     heroCta1: "Start reading", heroCta2: "How stories are found",
     hm1: "verified stories", hm2: "statistics", hm3: "source-linked", hm4: "accounts needed",
     c1: "Indonesia", c2: "Wildlife", c3: "Health", c4: "People",
-    feedHand: "the 22 Dec 2026 harvest", feedH2: "The feed. Nothing but good.",
+    feedHand: "showing only good news", feedH2: "The good-news timeline. Only good things.",
     feedP: "Two separate paths: the plus button in the bottom navigation creates a permanent post for this home feed, while Create reel in the Visitor reels panel creates a 24-hour reel in its country of origin's circle. A feed post never enters reels, and a reel never becomes a feed card. Tap a country circle to open its live reels full-screen, one after another.",
     feedNote: "every card = one checked source",
     aboutHand: "what is this?", aboutH2: "A feed that refuses to ruin your day.",
@@ -232,7 +232,7 @@ const PAGE = {
       ["Do I need an account to read?", "No. The feed is public and free for everyone. No sign-up, no paywall, no tracking — open the page and read. The bottom plus button creates a permanent home-feed post; Create reel creates a separate reel that every visitor can see for 24 hours before it is deleted. Feed and reel likes and comments are kept separate."],
       ["Are these stories real?", "Yes. Every post is a real reported event linked to a named publisher — a UN agency, a zoo, a university, a government. Tap “Read at the source” on any post and check it yourself."],
       ["Why so much Indonesia?", "Because good news is local first. Ten of the first twenty-two stories are Indonesian, six more are Southeast Asian (Bhutan counted in WHO's Southeast Asia region), and six come from the wider world."],
-      ["What is the New tab?", "Every story in the feed, newest first — so when you come back, the latest good news is at the top and older stories follow below it."],
+      ["What is the New tab?", "Every story in the feed, newest first. Use All newest, Last 24 hours, Last 7 days, or Last 30 days for recent stories. Last year means the previous calendar year only — during 2026, it shows stories dated in 2025, not the last 365 days."],
       ["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"],
     ] as [string, string][],
     ctaHand: "one last thing", ctaH2: "End today on a good note.",
@@ -251,7 +251,7 @@ const PAGE = {
     heroCta1: "Mulai membaca", heroCta2: "Cara cerita ditemukan",
     hm1: "cerita terverifikasi", hm2: "statistik", hm3: "tertaut ke sumber", hm4: "akun dibutuhkan",
     c1: "Indonesia", c2: "Satwa liar", c3: "Kesehatan", c4: "Manusia",
-    feedHand: "panen 22 Des 2026", feedH2: "Umpannya. Tidak ada selain yang baik.",
+    feedHand: "hanya menampilkan kabar baik", feedH2: "Linimasa kabar baiknya. Hanya hal baik.",
     feedP: "Ada dua jalan terpisah: tombol tambah pada navigasi bawah membuat postingan permanen untuk umpan beranda ini, sedangkan tombol Buat reels pada panel Reels pengunjung membuat reels 24 jam pada lingkaran negara asalnya. Postingan umpan tidak pernah masuk reels, dan reels tidak pernah menjadi kartu umpan. Ketuk lingkaran negara untuk membuka reels yang masih hidup layar penuh berurutan.",
     feedNote: "setiap kartu = satu sumber terperiksa",
     aboutHand: "apa ini?", aboutH2: "Umpan yang menolak merusak harimu.",
@@ -273,7 +273,7 @@ const PAGE = {
       ["Apakah saya perlu akun untuk membaca?", "Tidak. Umpannya publik dan gratis untuk siapa pun. Tidak ada pendaftaran, tidak ada dinding bayar, dan tidak ada pelacakan — buka halamannya dan baca. Tombol tambah bawah membuat postingan umpan beranda permanen; tombol Buat reels membuat reels terpisah yang terlihat semua pengunjung selama 24 jam sebelum terhapus. Suka dan komentar umpan serta reels disimpan terpisah."],
       ["Apakah cerita ini nyata?", "Ya. Setiap kiriman adalah peristiwa nyata yang dilaporkan dan tertaut ke penerbit bernama — lembaga PBB, kebun binatang, universitas, pemerintah. Ketuk “Baca di sumbernya” pada kiriman mana pun dan periksa sendiri."],
       ["Mengapa banyak Indonesia?", "Karena kabar baik itu lokal dulu. Sepuluh dari dua puluh dua cerita pertama berasal dari Indonesia, enam lagi Asia Tenggara (Bhutan dihitung dalam kawasan Asia Tenggara WHO), dan enam dari dunia yang lebih luas."],
-      ["Apa itu tab Baru?", "Semua cerita di umpan, paling baru dahulu — jadi ketika kamu kembali, kabar baik paling baru ada di atas dan cerita yang lebih lama menyusul di bawahnya."],
+      ["Apa itu tab Baru?", "Semua cerita di umpan, paling baru dahulu. Gunakan Semua cerita terbaru, 24 jam terakhir, 7 hari terakhir, atau 30 hari terakhir untuk cerita terkini. Tahun kemarin berarti tahun kalender sebelumnya saja — selama tahun 2026, pilihan itu menampilkan cerita bertanggal tahun 2025, bukan 365 hari terakhir."],
       ["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"],
     ] as [string, string][],
     ctaHand: "satu hal terakhir", ctaH2: "Akhiri hari ini dengan catatan baik.",
@@ -2135,6 +2135,24 @@ export function App() {
     return lang === "id" ? reel.countryId : reel.countryEn;
   }
 
+  // The reel header already names the country and remaining time.
+  // Caption metadata therefore shows the place without repeating the
+  // country suffix (never "Bogor, Indonesia · Indonesia") and does
+  // not repeat the countdown.
+  function placeWithoutCountry(place: string, country: string): string {
+    const cleanPlace = place.trim();
+    const cleanCountry = country.trim();
+    if (!cleanPlace || !cleanCountry) return cleanPlace;
+    if (cleanPlace.toLowerCase() === cleanCountry.toLowerCase()) return "";
+    for (const separator of [", ", " · ", " - "]) {
+      const suffix = `${separator}${cleanCountry}`;
+      if (cleanPlace.toLowerCase().endsWith(suffix.toLowerCase())) {
+        return cleanPlace.slice(0, -suffix.length).trim();
+      }
+    }
+    return cleanPlace;
+  }
+
   function remainingLabel(expiresAtMs: number): string {
     const remainingMs = Math.max(0, expiresAtMs - nowMs);
     const totalMinutes = Math.floor(remainingMs / 60_000);
@@ -2350,7 +2368,9 @@ export function App() {
     }
     if (reducedMotion()) {
       setWorldOpen(false);
-      requestAnimationFrame(() => requestAnimationFrame(() => scrollToFeedStart()));
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => scrollToFeedStart(92)),
+      );
       return;
     }
     // Light the chosen country, swap the feed underneath, then shrink
@@ -2361,7 +2381,9 @@ export function App() {
     window.setTimeout(() => {
       setWorldClosing(false);
       setWorldOpen(false);
-      requestAnimationFrame(() => requestAnimationFrame(() => scrollToFeedStart()));
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => scrollToFeedStart(92)),
+      );
     }, 440);
     window.setTimeout(() => setCountryAnim(false), 360 + 5 * 95 + 620);
   }
@@ -5358,9 +5380,18 @@ export function App() {
               <h3>{storyTitle(legacyViewerStory)}</h3>
               <p>{storySummary(legacyViewerStory)}</p>
               <p className="reel-meta">
-                {storyDate(legacyViewerStory)} · {storyPlace(legacyViewerStory)}
-                {reelViewerCountry.legacyExpiresAt !== null &&
-                  ` · ${remainingLabel(reelViewerCountry.legacyExpiresAt)}`}
+                {storyDate(legacyViewerStory)}
+                {placeWithoutCountry(
+                  storyPlace(legacyViewerStory),
+                  lang === "id" ? reelViewerCountry.id : reelViewerCountry.en,
+                )
+                  ? ` · ${placeWithoutCountry(
+                      storyPlace(legacyViewerStory),
+                      lang === "id"
+                        ? reelViewerCountry.id
+                        : reelViewerCountry.en,
+                    )}`
+                  : ""}
               </p>
               <div className="viewer-actions reel-actions">
                 {legacyViewerStory.sourceUrl ? (
@@ -5509,8 +5540,10 @@ export function App() {
               <h3>{reelViewer.title}</h3>
               <p>{reelViewer.body}</p>
               <p className="reel-meta">
-                {reelViewer.place} · {reelCountryLabel(reelViewer)} ·{" "}
-                {reelRemainingLabel(reelViewer)}
+                {placeWithoutCountry(
+                  reelViewer.place,
+                  reelCountryLabel(reelViewer),
+                ) || reelCountryLabel(reelViewer)}
               </p>
               <div className="viewer-actions reel-actions">
                 <a
