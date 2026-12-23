@@ -1,0 +1,8 @@
+{
+  "description": "A social feed that only shows good things happening in the world, with country story circles and visitor posts visible to everyone.",
+  "entry": "client/dist/index.html",
+  "name": "Good News Feed",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "good-news-feed-2"
+}
