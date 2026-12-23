@@ -168,22 +168,114 @@
   .reel-circle-meta{font-size:10.5px;font-weight:600;color:rgba(0,0,0,.66);max-width:96px;line-height:1.3;text-align:center;overflow-wrap:break-word}
   .reels-empty{font-size:14px;line-height:1.5;color:rgba(0,0,0,.72);margin:12px 2px 2px}
   .reels-stories{margin-top:12px;padding-bottom:2px}
-  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  .tabs button{flex:1 1 auto;border:1.5px solid #000;background:#fff;color:var(--ink);border-radius:999px;padding:10px 14px;font-size:14px;font-weight:600;min-height:42px;white-space:nowrap;transition:background .15s ease}
-  .tabs button:hover{background:var(--lime2)}
-  .tabs button.on{background:#000;color:#fff}
-  .tabs button .n{opacity:.55;font-weight:500;margin-left:5px}
-  /* time-range choices under the New/Baru tab: one swipeable row on a
-     phone (never widening the page), wrapping neatly on desktop */
-  .new-ranges{display:flex;gap:7px;flex-wrap:nowrap;overflow-x:auto;max-width:100%;min-width:0;margin-top:10px;padding:2px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-  .new-ranges::-webkit-scrollbar{display:none}
-  .new-ranges button{flex:0 0 auto;border:1.5px solid #000;background:#fff;color:var(--ink);border-radius:999px;padding:8px 13px;font-size:13.5px;font-weight:600;min-height:40px;white-space:nowrap;transition:background .15s ease}
-  .new-ranges button:hover{background:var(--lime)}
-  .new-ranges button.on{background:#000;color:#fff}
-  .new-ranges button .n{opacity:.55;font-weight:500;margin-left:5px}
-  @media (min-width:700px){.new-ranges{flex-wrap:wrap;overflow-x:visible}}
-  /* source countries of the World stories, shown only under the World tab */
-  .world-countries{margin-top:12px;border:1.5px solid #000;border-radius:20px;background:var(--lime2);padding:14px;transform-origin:50% 0;animation:world-countries-in .3s cubic-bezier(.32,.72,.24,1) both}
+  /* Muiz's two filter rows: All | Indonesia, then All countries |
+     View calendar. All countries opens the country list and View
+     calendar opens the day/week/month/year calendar in the same
+     panel space under the rows. No New or World tab, no range row. */
+  .feed-filter{display:grid;gap:8px;margin-top:10px;min-width:0}
+  .feed-filter-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
+  .all-button,.indonesia-button,.all-countries,.view-calendar{width:100%;min-width:0;min-height:50px;border:1.5px solid #000;border-radius:999px;background:#fff;color:var(--ink);font-size:15px;font-weight:700;line-height:1.15;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;text-align:center;transition:background .15s ease}
+  .all-button:hover,.indonesia-button:hover,.all-countries:hover,.view-calendar:hover{background:var(--lime2)}
+  .all-button.on,.indonesia-button.on{background:#000;color:#fff}
+  .all-button .n,.indonesia-button .n{opacity:.55;font-weight:600}
+  .all-countries svg,.view-calendar svg{width:20px;height:20px;flex:none}
+  .all-countries.on,.view-calendar.on{background:var(--lime2)}
+  .calendar-chevron{display:inline-block;font-size:19px;line-height:1;transition:transform .18s ease}
+  .calendar-chevron.open{transform:rotate(180deg)}
+  .feed-filter button:focus-visible,.active-filter button:focus-visible{outline:3px solid #4d7c0f;outline-offset:2px}
+  /* The calendar is a stack of whole calendar cards wearing the
+     feed hero card's clothes: pastel surface, 1.5px black edge,
+     large 30px corners, the same soft stacked-card shadow, a
+     rotated Caveat hand note, white pill controls, and white
+     rounded date tiles. The front card is the opened year's full
+     calendar; earlier years' calendar cards peek from behind its
+     bottom edge. Dragging the front card up by its handle sends it
+     out of the clipped stack until it disappears, revealing the
+     previous year's calendar as the new front card; dragging down
+     brings the newer year's card back from the top. Only the
+     handle strip captures the drag, never the date grid. */
+  .calendar-panel{min-width:0;animation:world-countries-in .3s cubic-bezier(.32,.72,.24,1) both}
+  .calendar-modes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+  .calendar-modes button{min-height:42px;border:1.5px solid #000;border-radius:999px;background:rgba(255,255,255,.88);color:var(--ink);font-size:14px;font-weight:700;padding:8px 4px}
+  .calendar-modes button:hover{background:var(--lime2)}
+  .calendar-modes button.on{background:#000;color:#fff}
+  .calendar-stack{position:relative;overflow:hidden;padding:28px 4px 34px;margin:-4px -4px 0}
+  .calendar-year-card{border:1.5px solid #000;border-radius:30px;padding:16px 18px 18px;min-width:0;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.13),inset 0 1px 0 rgba(255,255,255,.65);transition:transform .38s cubic-bezier(.32,.72,.24,1),filter .38s ease,box-shadow .38s ease;will-change:transform}
+  .calendar-year-card.front{position:relative;z-index:3}
+  .calendar-year-card.front.selected{outline:3px solid var(--lime);outline-offset:2px}
+  .calendar-year-card.behind{position:absolute;top:28px;left:4px;right:4px;bottom:34px;pointer-events:none}
+  /* Top edge of the newer year's card peeking above the front
+     card, with the way back written on it. Dragging it down
+     returns the card that was swiped away. */
+  .calendar-return-peek{position:absolute;top:2px;left:16px;right:16px;min-height:38px;border:1.5px solid #000;border-radius:24px 24px 14px 14px;box-shadow:0 10px 24px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.65);display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 12px;font-size:13px;font-weight:800;color:var(--ink);text-align:center;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform}
+  .calendar-return-peek:active{cursor:grabbing}
+  .calendar-return-peek:focus-visible{outline:3px solid #000;outline-offset:2px}
+  .calendar-return-peek .calendar-grip{width:34px}
+  .calendar-year-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding:12px;border:1.5px solid #000;border-radius:22px;background:rgba(255,255,255,.78);animation:world-countries-in .3s cubic-bezier(.32,.72,.24,1) both}
+  .calendar-year-list button{border:1.5px solid #000;background:#fff;color:var(--ink);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:800;min-height:42px}
+  .calendar-year-list button:hover{background:var(--lime2)}
+  .calendar-year-list button.on{background:#000;color:#fff}
+  .calendar-year-list button .n{opacity:.55;font-weight:600;margin-left:6px}
+  .calendar-drag-handle{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;border-radius:999px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:2px 4px}
+  .calendar-drag-handle:active{cursor:grabbing}
+  .calendar-drag-handle:focus-visible{outline:3px solid #000;outline-offset:2px}
+  .calendar-grip{flex:none;width:54px;height:6px;border-radius:999px;background:rgba(0,0,0,.55)}
+  .calendar-year-count{flex:none;background:#000;color:#fff;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700;letter-spacing:.03em;white-space:nowrap}
+  .calendar-year-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}
+  .calendar-year-nav button{min-height:48px;border:1.5px solid #000;border-radius:999px;background:rgba(255,255,255,.92);color:var(--ink);font-size:14px;font-weight:800;padding:8px 10px}
+  .calendar-year-nav button:hover:not(:disabled){background:var(--lime2)}
+  .calendar-year-nav button:disabled{opacity:.38;cursor:not-allowed}
+  .calendar-filter-year{width:100%;min-height:50px;margin-top:8px;border:1.5px solid #000;border-radius:999px;background:#000;color:#fff;font-size:15px;font-weight:800;padding:10px 14px}
+  .calendar-filter-year:hover:not(:disabled){background:#1c2a05}
+  .calendar-filter-year:disabled{opacity:.38;cursor:not-allowed}
+  .calendar-mode-hint{margin-top:4px}
+  .calendar-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 12px}
+  .calendar-arrow{width:42px;height:42px;flex:none;border:1.5px solid #000;border-radius:50%;background:#fff;color:var(--ink);font-size:27px;line-height:1;display:grid;place-items:center;padding:0 0 3px}
+  .calendar-arrow:hover{background:var(--lime2)}
+  .calendar-title{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;text-align:center}
+  .calendar-title-row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+  .calendar-hand{font-size:24px;line-height:1;transform:rotate(-2deg);color:var(--ink);white-space:nowrap}
+  .calendar-month-name{font-size:34px;font-weight:700;line-height:1.02;letter-spacing:-.03em;color:var(--ink);background:transparent;border:0;padding:2px 8px;border-radius:14px}
+  button.calendar-month-name:hover{background:rgba(255,255,255,.65)}
+  .calendar-year-button{border:1.5px solid #000;border-radius:999px;background:#fff;color:var(--ink);font-size:21px;font-weight:800;letter-spacing:-.02em;padding:3px 18px;min-height:38px;line-height:1.1}
+  .calendar-year-button:hover,.calendar-year-button[aria-pressed="true"]{background:var(--lime)}
+  .calendar-month-count{background:#000;color:#fff;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700;letter-spacing:.03em}
+  .calendar-months{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:14px}
+  .calendar-month-chip{min-height:50px;border:1.5px solid rgba(0,0,0,.45);border-radius:16px;background:rgba(255,255,255,.82);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 2px}
+  .calendar-month-chip b{font-size:14px;line-height:1.1}
+  .calendar-month-chip span{font-size:11px;font-weight:800;color:#4d7c0f;line-height:1.1}
+  .calendar-month-chip.has{border-color:#000}
+  .calendar-month-chip.empty{opacity:.48}
+  .calendar-month-chip.empty span{color:rgba(0,0,0,.55)}
+  .calendar-month-chip.viewed{background:#000;color:#fff;border-color:#000;opacity:1}
+  .calendar-month-chip.viewed span{color:var(--lime)}
+  .calendar-month-chip.selected{outline:3px solid var(--lime);outline-offset:1px}
+  .calendar-weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:5px}
+  .calendar-weekdays div{text-align:center;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:rgba(0,0,0,.74)}
+  .calendar-weeks{min-height:349px}
+  .calendar-week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:5px}
+  .calendar-day{min-width:0;min-height:54px;border:1.5px solid rgba(0,0,0,.45);border-radius:16px;background:rgba(255,255,255,.88);color:rgba(0,0,0,.58);box-shadow:0 3px 10px rgba(0,0,0,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 1px}
+  .calendar-day b{font-size:18px;line-height:1;color:var(--ink)}
+  .calendar-day small{min-height:14px;font-size:11px;font-weight:800;line-height:1;color:#4d7c0f}
+  .calendar-day.has{border-color:#000;background:#fff}
+  .calendar-day.empty{opacity:.55;background:rgba(255,255,255,.45);box-shadow:none}
+  .calendar-day.outside{opacity:.42;border-style:dashed;background:rgba(255,255,255,.35);box-shadow:none}
+  .calendar-day.outside.has{opacity:.78}
+  .calendar-day.today{outline:3px solid #65a30d;outline-offset:1px}
+  .calendar-day.in-selected-month{background:var(--lime2);opacity:1}
+  .calendar-day.selected{background:#000;border-color:#000;color:#fff;opacity:1}
+  .calendar-day.selected b{color:#fff}
+  .calendar-day.selected small{color:var(--lime)}
+  .calendar-day:disabled{cursor:not-allowed}
+  .calendar-day:not(:disabled):hover{border-color:#000;background:var(--lime2);transform:translateY(-1px)}
+  .calendar-day.selected:not(:disabled):hover{background:#000}
+  .calendar-hint{margin:13px 2px 0;text-align:center;font-size:13.5px;line-height:1.45;color:rgba(0,0,0,.74);font-weight:600}
+  .active-filters{display:flex;flex-wrap:wrap;gap:8px;margin:22px 2px 0}
+  .active-filter{display:inline-flex;align-items:center;gap:9px;max-width:100%;background:#000;color:#fff;border-radius:999px;padding:7px 7px 7px 15px;font-size:13.5px;font-weight:650;line-height:1.35}
+  .active-filter button{width:30px;height:30px;flex:none;border:0;border-radius:50%;background:var(--lime);color:#000;font-size:19px;line-height:1;display:grid;place-items:center;padding:0 0 2px}
+  .active-filters + .feed-count{margin-top:16px}
+  /* All countries panel, opened from its button in the second filter row */
+  .world-countries{margin-top:0;border:1.5px solid #000;border-radius:20px;background:var(--lime2);padding:14px;transform-origin:50% 0;animation:world-countries-in .3s cubic-bezier(.32,.72,.24,1) both}
   .world-countries[hidden]{display:none}
   @keyframes world-countries-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
   /* once a country is chosen the panel shrinks and fades away, then the
@@ -624,7 +716,27 @@
     .brand{font-size:16px}
     h1{font-size:54px}
     .blackband,.cta{border-radius:22px}
-    .tabs button{flex:1 1 40%;padding:10px 8px;font-size:13.5px}
+    .calendar-year-card{padding:9px 13px 14px;border-radius:26px}
+    .calendar-grip{width:42px}
+    .calendar-year-count{font-size:11.5px;padding:4px 10px}
+    .calendar-weeks{min-height:314px}
+    .calendar-year-nav button{font-size:13px;padding:8px 6px}
+    .calendar-return-peek{left:10px;right:10px;font-size:12px;gap:7px;padding:6px 8px}
+    .calendar-return-peek .calendar-grip{width:24px}
+    .calendar-hand{font-size:20px}
+    .calendar-months{gap:4px}
+    .calendar-month-chip{min-height:47px;border-radius:12px}
+    .calendar-month-chip b{font-size:12.5px}
+    .calendar-month-chip span{font-size:10px}
+    .calendar-weekdays,.calendar-week{gap:4px}
+    .calendar-day{min-height:49px;border-radius:12px}
+    .calendar-day b{font-size:16px}
+    .calendar-day small{font-size:10px}
+    .calendar-month-name{font-size:29px}
+    .calendar-hand{font-size:21px}
+    .calendar-modes button{font-size:13px}
+    .all-button,.indonesia-button,.all-countries,.view-calendar{font-size:13.5px;padding:8px 7px;gap:5px}
+    .all-countries svg,.view-calendar svg{width:18px;height:18px}
     .actions{gap:0}
     .actions button{padding:8px 6px;font-size:13px;gap:5px}
     .actions button svg{width:21px;height:21px}
@@ -643,7 +755,8 @@
     h1 .rot span,.btn,.toast,.faq-a,.faq-card,.faq-q .plus{transition:none}
     .nav,.brand,.brand .sun,.nav-links,.nav-links button,.lang,.lang button,.nav .btn{transition:none}
     .page-in{animation:none}
-    .world-countries,.world-countries.closing,.post.country-in{animation:none}
+    .world-countries,.calendar-panel,.post.country-in{animation:none}
+    .calendar-year-card{transition:none}
     .burst.go{animation:none;opacity:0}
     .post{position:relative;top:auto!important;transform:none!important}
     body.create-sheet-active .page:not([hidden]),body.create-sheet-active .nav-shell{transform:none}

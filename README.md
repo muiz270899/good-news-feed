@@ -60,17 +60,29 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
 - **Interface details:** a Dynamic Island-style header capsule that shrinks
   and disappears while scrolling down and returns while scrolling up, a
   green handwritten "built for poidh bounty 1627" link to the bounty page,
-  varied pastel card colours, search, All/New/Indonesia/World tabs, a
-  source-country panel, a ticker of full official country names, share to
-  Facebook/X/Instagram/Farcaster or copy link, and separate Liked and Saved
-  pages. The New tab offers exactly five choices: All newest, Last 24
-  hours, Last week, Last month, and Last year. Last week means the
-  previous full Monday-to-Sunday calendar week in Asia/Jakarta
-  (during the week of 21 December 2026, stories dated 14-20 December
-  2026). Last month means the previous calendar month in
-  Asia/Jakarta (during December 2026, stories dated in November 2026),
-  not the last 30 days. Last year means the previous calendar year in
-  Asia/Jakarta (during 2026, stories dated in 2025), not the last 365 days.
+  varied pastel card colours, search, a ticker of full official country
+  names, share to Facebook/X/Instagram/Farcaster or copy link, and
+  separate Liked and Saved pages. The feed filter has two button rows:
+  All and Indonesia, then All countries and View calendar. All shows
+  every permanent story, Indonesia shows Indonesian stories, All
+  countries opens the list of countries that have stories with their
+  counts, and View calendar opens a calendar for filtering by day,
+  Monday-to-Sunday week, month, or year. The calendar is a stack of
+  whole calendar cards shaped like the feed hero cards: the front
+  card shows the full month name, big year, twelve month choices with
+  counts, weekday abbreviations, and every date with its story count,
+  while earlier years' calendar cards peek from behind it. Dragging
+  the front card up by its handle sends it out of the panel until it
+  disappears and the previous year's calendar becomes the front card,
+  with a parallax lag between the card body, the card behind, and the
+  title layers. The newer year's top edge then peeks above the panel
+  with a "Swipe down for the next year" hint; dragging that edge or
+  the handle down brings the missing card back from the top, and
+  earlier/newer year buttons do the same. Tapping the year number
+  opens a compact list of every year that has permanent-feed stories
+  for a direct jump; closing and reopening the calendar keeps the
+  explored year, and All returns it to the newest year. Country, calendar, and search narrow
+  the same feed together, and their counts match the cards shown.
   Visitor photos are compressed in the browser and stored as D1
   blobs under D1's row-size limit.
 
@@ -242,16 +254,30 @@ News Feed, sedangkan tombol membuka sumber tetap menuju sumber aslinya.
 Alamat postingan yang sudah dihapus pembuatnya menjawab 404 tanpa judul,
 isi, atau foto lamanya.
 
-Tab Baru menyediakan tepat lima pilihan: Semua cerita terbaru, 24 jam
-terakhir, Minggu kemarin, Bulan kemarin, dan Tahun kemarin. Minggu
-kemarin berarti minggu kalender sebelumnya yang penuh, Senin sampai
-Minggu menurut Asia/Jakarta; selama minggu 21 Desember 2026, pilihan itu
-menampilkan cerita bertanggal 14 sampai 20 Desember 2026. Bulan kemarin berarti
-bulan kalender sebelumnya menurut Asia/Jakarta saja; selama Desember 2026,
-pilihan itu menampilkan cerita bertanggal November 2026, bukan 30 hari
-terakhir. Tahun kemarin berarti
-tahun kalender sebelumnya menurut Asia/Jakarta saja; selama tahun 2026,
-pilihan itu menampilkan cerita bertanggal tahun 2025, bukan 365 hari terakhir.
+Saringan umpan mempunyai dua baris tombol: Semua dan Indonesia, lalu
+Semua negara dan Lihat kalender. Semua menampilkan semua cerita
+permanen, Indonesia menampilkan cerita Indonesia, Semua negara membuka
+daftar negara yang mempunyai cerita beserta jumlahnya, dan Lihat
+kalender membuka kalender untuk menyaring menurut hari, minggu Senin
+sampai Minggu, bulan, atau tahun. Kalendernya adalah tumpukan kartu
+kalender utuh berbentuk kartu Hero umpan: kartu depan memperlihatkan
+nama bulan penuh, angka tahun besar, dua belas pilihan bulan beserta
+jumlahnya, nama hari singkatan, dan setiap tanggal beserta jumlah
+ceritanya, sedangkan kartu kalender tahun-tahun sebelumnya mengintip
+dari belakangnya. Menggeser kartu depan ke atas pada pegangannya
+membuat kartu itu keluar sampai hilang dan kalender tahun sebelumnya
+menjadi kartu depan, dengan paralaks antara badan kartu, kartu di
+belakangnya, dan lapisan judulnya. Tepi atas tahun yang lebih baru
+kemudian mengintip di atas panel dengan petunjuk "Geser ke bawah
+untuk tahun berikutnya"; menggeser tepi itu atau pegangannya ke
+bawah mengembalikan kartu yang hilang dari atas, dan tombol tahun
+sebelumnya/berikutnya melakukan hal yang sama. Mengetuk angka tahun
+membuka daftar ringkas setiap tahun yang mempunyai cerita umpan
+permanen untuk melompat langsung; menutup lalu membuka lagi kalender
+mempertahankan tahun yang sedang dijelajahi, dan Semua
+mengembalikannya ke tahun terbaru. Negara, kalender,
+dan pencarian mempersempit umpan yang sama bersama-sama, dan
+jumlahnya cocok dengan kartu yang tampil.
 
 Batas jujurnya: penemuan cerita terkurasi otomatis terjadwal belum berjalan.
 Cara

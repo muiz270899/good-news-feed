@@ -317,6 +317,26 @@ async function requireCreateBudget(
   }
 }
 
+function feedPostView(row: PostRow, who: Identity) {
+  return {
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    place: row.place,
+    countryCode: row.country_code,
+    countryKey: row.country_key,
+    countryEn: row.country_en,
+    countryId: row.country_id,
+    region: regionOf(row.region),
+    sourceUrl: row.source_url,
+    photoUrl: row.photo_id ? `/photos/${row.photo_id}` : null,
+    authorName: row.author_name,
+    authorKind: authorKind(row.author_key, row.author_name),
+    canDelete: row.author_key === who.key,
+    createdAt: new Date(row.created_at).toISOString(),
+  };
+}
+
 export const actions = {
   async listFeed(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(z.object({ token: tokenField }), raw);
@@ -324,6 +344,31 @@ export const actions = {
     await cleanupExpiredReels(ctx.db);
     const postRows = await ctx.db.query<PostRow>(
       "SELECT * FROM posts ORDER BY id DESC LIMIT 200",
+    );
+    // Calendar index for EVERY permanent visitor post, not only the
+    // latest 200 cards above: light text fields only (never photo
+    // bytes), so the View calendar filter can list every year that
+    // has stories, count every month and day, and match search and
+    // source country against old posts too. Full cards for posts
+    // outside the latest 200 are fetched by id through listFeedPosts
+    // when a calendar/search/country choice actually shows them.
+    const calendarRows = await ctx.db.query<{
+      id: number;
+      title: string;
+      body: string;
+      place: string;
+      country_code: string;
+      country_key: string;
+      country_en: string;
+      country_id: string;
+      region: string;
+      source_url: string | null;
+      author_name: string | null;
+      created_at: number;
+    }>(
+      `SELECT id, title, body, place, country_code, country_key,
+              country_en, country_id, region, source_url, author_name, created_at
+         FROM posts ORDER BY created_at DESC, id DESC`,
     );
     const likeRows = await ctx.db.query<{ story_key: string; liker_key: string }>(
       "SELECT story_key, liker_key FROM likes",
@@ -338,7 +383,8 @@ export const actions = {
       if (like.liker_key === who.key) myLikes.push(like.story_key);
     }
     return {
-      posts: postRows.map((row) => ({
+      posts: postRows.map((row) => feedPostView(row, who)),
+      calendarPosts: calendarRows.map((row) => ({
         id: row.id,
         title: row.title,
         body: row.body,
@@ -349,10 +395,7 @@ export const actions = {
         countryId: row.country_id,
         region: regionOf(row.region),
         sourceUrl: row.source_url,
-        photoUrl: row.photo_id ? `/photos/${row.photo_id}` : null,
         authorName: row.author_name,
-        authorKind: authorKind(row.author_key, row.author_name),
-        canDelete: row.author_key === who.key,
         createdAt: new Date(row.created_at).toISOString(),
       })),
       likeCounts,
@@ -368,6 +411,30 @@ export const actions = {
       })),
       viewer: { isOwner: who.isOwner, canWrite: true, name: who.name },
     };
+  },
+
+  // Full cards for permanent posts outside the latest 200, fetched
+  // by id when a calendar, search, or source-country choice (or a
+  // liked/saved list, or a direct story address) shows an old post.
+  // This is what keeps every year in the calendar openable, not only
+  // countable.
+  async listFeedPosts(ctx: ActionContext, raw: unknown) {
+    const args = parseArgs(
+      z.object({
+        token: tokenField,
+        ids: z.array(z.number().int().positive()).max(1000),
+      }),
+      raw,
+    );
+    const who = await identity(ctx.config, args.token);
+    const ids = [...new Set(args.ids)];
+    if (ids.length === 0) return { posts: [] };
+    const placeholders = ids.map(() => "?").join(", ");
+    const rows = await ctx.db.query<PostRow>(
+      `SELECT * FROM posts WHERE id IN (${placeholders}) ORDER BY created_at DESC, id DESC`,
+      ids,
+    );
+    return { posts: rows.map((row) => feedPostView(row, who)) };
   },
 
   // The bottom plus button creates a permanent home-feed post. Stored

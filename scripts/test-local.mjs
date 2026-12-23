@@ -271,21 +271,21 @@ try {
       decodeURIComponent(reelShare.x).includes("https://example.net/reel-source"),
     "reel sharing remains on the original source address",
   );
-  // New/Baru time ranges are one pure client module. Reference day:
-  // 24 Dec 2026 in Asia/Jakarta, the day Muiz approved the filter.
-  // The 22 curated stories must count 0 / 2 / 18 / 22 / 22 exactly as
-  // he was told before ordering it.
-  const rangeBundlePath = join(tmp, "new-range.mjs");
+  // The View calendar filter is one pure client module. The 22
+  // curated stories must count December 17, November 2, September 1,
+  // May 2, year 2026 all 22, and the finished Monday-Sunday week
+  // 14-20 Dec 2026 exactly 6, as Muiz was shown before ordering it.
+  const calendarBundlePath = join(tmp, "feed-calendar.mjs");
   await build({
-    entryPoints: [join(root, "client/src/new-range.ts")],
-    outfile: rangeBundlePath,
+    entryPoints: [join(root, "client/src/feed-calendar.ts")],
+    outfile: calendarBundlePath,
     bundle: true,
     format: "esm",
     platform: "neutral",
     target: ["es2022"],
     logLevel: "silent",
   });
-  const range = await import(pathToFileURL(rangeBundlePath).href);
+  const cal = await import(pathToFileURL(calendarBundlePath).href);
   const storiesBundlePath = join(tmp, "stories.mjs");
   await build({
     entryPoints: [join(root, "client/src/stories.ts")],
@@ -297,7 +297,6 @@ try {
     logLevel: "silent",
   });
   const { CURATED } = await import(pathToFileURL(storiesBundlePath).href);
-  const refNow = Date.UTC(2026, 11, 24, 3, 0, 0); // 10:00 Asia/Jakarta
   const curatedDated = CURATED.map((story) => ({
     kind: "curated",
     sortMs: Date.UTC(
@@ -306,257 +305,202 @@ try {
       story.d % 100,
     ),
   }));
-  const refCounts = range.newRangeCounts(curatedDated, refNow);
+  const counts = cal.calendarCounts(curatedDated);
   assert(
-    refCounts.day === 0 &&
-      refCounts.week === 6 &&
-      refCounts.month === 2 &&
-      refCounts.year === 0 &&
-      refCounts.all === 22,
-    `22 curated stories on 24 Dec 2026 count all/day/week/month/last-year 22/0/6/2/0 (got ${refCounts.all}/${refCounts.day}/${refCounts.week}/${refCounts.month}/${refCounts.year})`,
+    counts.total === 22 &&
+      counts.years.length === 1 &&
+      counts.years[0].year === 2026 &&
+      counts.years[0].count === 22 &&
+      counts.monthCount(2026, 12) === 17 &&
+      counts.monthCount(2026, 11) === 2 &&
+      counts.monthCount(2026, 9) === 1 &&
+      counts.monthCount(2026, 5) === 2 &&
+      counts.dayCount({ year: 2026, month: 12, day: 16 }) === 3 &&
+      counts.weekCount(cal.dayNumber({ year: 2026, month: 12, day: 14 })) === 6,
+    "calendar counts curated stories: total/year 22, Dec 17, Nov 2, Sep 1, May 2, 16 Dec 3, week 14-20 Dec 6",
   );
+  const decGrid = cal.monthGrid(2026, 12);
   assert(
-    range.jakartaDayNumber(Date.UTC(2026, 11, 23, 18, 30)) ===
-      Date.UTC(2026, 11, 24) / 86_400_000,
-    "curated day boundary follows Asia/Jakarta, not UTC",
-  );
-  const refDayMs = Date.UTC(2026, 11, 24);
-  const curatedDaysAgo = (days) => ({
-    kind: "curated",
-    sortMs: refDayMs - days * 86_400_000,
-  });
-  assert(
-    range.inNewRange(curatedDaysAgo(0), "day", refNow) &&
-      range.inNewRange(curatedDaysAgo(1), "day", refNow) &&
-      !range.inNewRange(curatedDaysAgo(2), "day", refNow),
-    "curated 24-hour boundary: today and yesterday in, two days ago out (no invented publish hour)",
-  );
-  const postAgoMs = (ms) => ({ kind: "post", sortMs: refNow - ms });
-  assert(
-    range.inNewRange(postAgoMs(86_400_000), "day", refNow) &&
-      !range.inNewRange(postAgoMs(86_400_001), "day", refNow),
-    "visitor post boundary: exact rolling 24-hour window",
+    decGrid[0].map((cell) => cell.parts.day).join(",") === "30,1,2,3,4,5,6" &&
+      decGrid[0][0].parts.month === 11 &&
+      decGrid.at(-1).map((cell) => cell.parts.day).join(",") === "28,29,30,31,1,2,3" &&
+      decGrid.at(-1).at(-1).parts.year === 2027 &&
+      cal.CALENDAR_WEEKDAY_SHORT.id.join("|") === "Sen|Sel|Rab|Kam|Jum|Sab|Min" &&
+      cal.CALENDAR_WEEKDAY_SHORT.en.join("|") === "Mon|Tue|Wed|Thu|Fri|Sat|Sun" &&
+      cal.CALENDAR_MONTH_SHORT.id.join("|") ===
+        "Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des" &&
+      cal.CALENDAR_MONTH_SHORT.en.join("|") ===
+        "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec" &&
+      cal.CALENDAR_MONTH_NAMES.id[11] === "Desember" &&
+      cal.CALENDAR_MONTH_NAMES.en[11] === "December",
+    "December 2026 grid shows weekday names, full month name, month abbreviations, and neighbouring-month dates across the year edge",
   );
   const curatedOn = (year, month, day) => ({
     kind: "curated",
     sortMs: Date.UTC(year, month - 1, day),
   });
-  const postAtUtc = (...args) => ({ kind: "post", sortMs: Date.UTC(...args) });
+  const weekSelection = {
+    mode: "week",
+    startDayNumber: cal.dayNumber({ year: 2026, month: 12, day: 28 }),
+  };
   assert(
-    range.previousJakartaYear(refNow) === 2025 &&
-      range.previousJakartaYear(Date.UTC(2025, 11, 31, 16, 59, 59, 999)) ===
-        2024 &&
-      range.previousJakartaYear(Date.UTC(2025, 11, 31, 17, 0, 0, 0)) ===
-        2025 &&
-      !range.inNewRange(curatedOn(2024, 12, 31), "year", refNow) &&
-      range.inNewRange(curatedOn(2025, 1, 1), "year", refNow) &&
-      range.inNewRange(curatedOn(2025, 12, 31), "year", refNow) &&
-      !range.inNewRange(curatedOn(2026, 1, 1), "year", refNow) &&
-      !range.inNewRange(curatedOn(2026, 12, 24), "year", refNow) &&
-      !range.inNewRange(
-        postAtUtc(2024, 11, 31, 16, 59, 59, 999),
-        "year",
-        refNow,
+    !cal.inCalendarSelection(curatedOn(2026, 12, 27), weekSelection) &&
+      cal.inCalendarSelection(curatedOn(2026, 12, 28), weekSelection) &&
+      cal.inCalendarSelection(curatedOn(2027, 1, 3), weekSelection) &&
+      !cal.inCalendarSelection(curatedOn(2027, 1, 4), weekSelection) &&
+      cal.inCalendarSelection(curatedOn(2024, 2, 29), {
+        mode: "day",
+        year: 2024,
+        month: 2,
+        day: 29,
+      }) &&
+      cal.monthGrid(2024, 2).flat().some(
+        (cell) => cell.inMonth && cell.parts.day === 29,
       ) &&
-      range.inNewRange(postAtUtc(2024, 11, 31, 17, 0, 0, 0), "year", refNow) &&
-      range.inNewRange(
-        postAtUtc(2025, 11, 31, 16, 59, 59, 999),
-        "year",
-        refNow,
-      ) &&
-      !range.inNewRange(postAtUtc(2025, 11, 31, 17, 0, 0, 0), "year", refNow),
-    "Last year is previous calendar year 2025 only: curated 2024-12-31 out, 2025-01-01 and 2025-12-31 in, 2026-01-01 out; visitor posts follow Asia/Jakarta midnight",
+      cal.inCalendarSelection(curatedOn(2026, 11, 30), {
+        mode: "month",
+        year: 2026,
+        month: 11,
+      }) &&
+      !cal.inCalendarSelection(curatedOn(2026, 12, 1), {
+        mode: "month",
+        year: 2026,
+        month: 11,
+      }) &&
+      cal.inCalendarSelection(curatedOn(2025, 12, 31), {
+        mode: "year",
+        year: 2025,
+      }) &&
+      !cal.inCalendarSelection(curatedOn(2026, 1, 1), {
+        mode: "year",
+        year: 2025,
+      }),
+    "day, Monday-Sunday week across month/year edges, leap February, month, and year selections include exactly their period",
   );
-  const futureCurated = curatedDaysAgo(-1);
-  const futurePost = postAgoMs(-1);
-  assert(
-    ["day", "week", "month", "year"].every(
-      (key) =>
-        !range.inNewRange(futureCurated, key, refNow) &&
-        !range.inNewRange(futurePost, key, refNow),
-    ) &&
-      range.inNewRange(futureCurated, "all", refNow) &&
-      range.inNewRange(futurePost, "all", refNow),
-    "future-dated stories stay out of limited ranges but remain in All newest",
-  );
-  assert(
-    range.inNewRange(curatedOn(2026, 12, 24), "day", refNow) &&
-      !range.inNewRange(curatedOn(2026, 12, 24), "week", refNow) &&
-      range.inNewRange(curatedOn(2026, 12, 20), "week", refNow) &&
-      !range.inNewRange(curatedOn(2026, 12, 20), "month", refNow) &&
-      range.inNewRange(curatedOn(2026, 11, 24), "month", refNow) &&
-      !range.inNewRange(curatedOn(2026, 11, 24), "week", refNow) &&
-      curatedDated.filter((story) =>
-        ["day", "week", "month", "year"].some((key) =>
-          range.inNewRange(story, key, refNow),
-        ),
-      ).length === 8,
-    "Last week/month/year are separate finished periods; special choices hold 8 different stories, 14 more under All newest only",
-  );
-  const mon28Dec = Date.UTC(2026, 11, 28, 3, 0, 0);
-  const mon4Jan2027 = Date.UTC(2027, 0, 4, 3, 0, 0);
-  assert(
-    !range.inNewRange(curatedOn(2026, 12, 13), "week", refNow) &&
-      range.inNewRange(curatedOn(2026, 12, 14), "week", refNow) &&
-      range.inNewRange(curatedOn(2026, 12, 20), "week", refNow) &&
-      !range.inNewRange(curatedOn(2026, 12, 21), "week", refNow) &&
-      !range.inNewRange(postAtUtc(2026, 11, 13, 16, 59, 59, 999), "week", refNow) &&
-      range.inNewRange(postAtUtc(2026, 11, 13, 17, 0, 0, 0), "week", refNow) &&
-      range.inNewRange(postAtUtc(2026, 11, 20, 16, 59, 59, 999), "week", refNow) &&
-      !range.inNewRange(postAtUtc(2026, 11, 20, 17, 0, 0, 0), "week", refNow) &&
-      !range.inNewRange(curatedOn(2026, 12, 20), "week", mon28Dec) &&
-      range.inNewRange(curatedOn(2026, 12, 21), "week", mon28Dec) &&
-      range.inNewRange(curatedOn(2026, 12, 27), "week", mon28Dec) &&
-      !range.inNewRange(curatedOn(2026, 12, 28), "week", mon28Dec) &&
-      !range.inNewRange(curatedOn(2026, 12, 27), "week", mon4Jan2027) &&
-      range.inNewRange(curatedOn(2026, 12, 28), "week", mon4Jan2027) &&
-      range.inNewRange(curatedOn(2027, 1, 3), "week", mon4Jan2027) &&
-      !range.inNewRange(curatedOn(2027, 1, 4), "week", mon4Jan2027),
-    "Last week is previous Monday-Sunday week 14-20 Dec 2026: 13 out, 14 and 20 in, 21 out; rolls weekly and across the year edge; visitor posts follow Asia/Jakarta day",
-  );
-  const jan2027 = Date.UTC(2027, 0, 15, 3, 0, 0); // 15 Jan 2027 Jakarta
-  assert(
-    range.previousJakartaYearMonth(refNow).year === 2026 &&
-      range.previousJakartaYearMonth(refNow).month === 11 &&
-      range.previousJakartaYearMonth(jan2027).year === 2026 &&
-      range.previousJakartaYearMonth(jan2027).month === 12 &&
-      !range.inNewRange(curatedOn(2026, 10, 31), "month", refNow) &&
-      range.inNewRange(curatedOn(2026, 11, 1), "month", refNow) &&
-      range.inNewRange(curatedOn(2026, 11, 30), "month", refNow) &&
-      !range.inNewRange(curatedOn(2026, 12, 1), "month", refNow) &&
-      range.inNewRange(curatedOn(2026, 12, 15), "month", jan2027) &&
-      range.inNewRange(curatedOn(2026, 12, 31), "month", jan2027) &&
-      !range.inNewRange(curatedOn(2026, 11, 30), "month", jan2027) &&
-      !range.inNewRange(curatedOn(2027, 1, 1), "month", jan2027) &&
-      !range.inNewRange(postAtUtc(2026, 9, 31, 16, 59, 59, 999), "month", refNow) &&
-      range.inNewRange(postAtUtc(2026, 9, 31, 17, 0, 0, 0), "month", refNow) &&
-      range.inNewRange(postAtUtc(2026, 10, 30, 16, 59, 59, 999), "month", refNow) &&
-      !range.inNewRange(postAtUtc(2026, 10, 30, 17, 0, 0, 0), "month", refNow),
-    "Last month is previous calendar month Nov 2026 only: 2026-10-31 out, 2026-11-01 and 2026-11-30 in, 2026-12-01 out; Jan 2027 means Dec 2026; visitor posts follow Asia/Jakarta midnight",
-  );
-  assert(
-    range.inNewRange(curatedDaysAgo(0), "day", refNow) &&
-      !range.inNewRange(curatedDaysAgo(0), "year", refNow) &&
-      range.inNewRange(curatedOn(2025, 12, 31), "year", refNow) &&
-      !range.inNewRange(curatedOn(2025, 12, 31), "month", refNow) &&
-      !range.inNewRange(curatedOn(2025, 12, 31), "week", refNow) &&
-      !range.inNewRange(curatedOn(2025, 12, 31), "day", refNow),
-    "Last year is separate: current-year recent stories are not last year, and 2025 stories are not in recent ranges",
-  );
-  const unsorted = [
-    { kind: "post", sortMs: refNow - 5_000, tag: "older" },
-    { kind: "post", sortMs: refNow - 1_000, tag: "newest" },
-    { kind: "post", sortMs: refNow - 5_000, tag: "older-tie" },
+  const visitorAt = (ms) => ({ kind: "post", sortMs: ms });
+  const jakartaNewYear = visitorAt(Date.UTC(2026, 11, 31, 17, 0, 0));
+  const mixedYears = [
+    curatedOn(2019, 3, 4),
+    curatedOn(2026, 12, 20),
+    jakartaNewYear,
   ];
+  const mixedCounts = cal.calendarCounts(mixedYears);
   assert(
-    range.filterNewRange(unsorted, "day", refNow).map((s) => s.tag).join(",") ===
-      "newest,older,older-tie",
-    "range results are newest first and keep feed order on ties",
+    cal.storyCalendarDate(jakartaNewYear).year === 2027 &&
+      cal.storyCalendarDate(jakartaNewYear).month === 1 &&
+      cal.storyCalendarDate(jakartaNewYear).day === 1 &&
+      mixedCounts.years.map((item) => `${item.year}:${item.count}`).join("|") ===
+        "2027:1|2026:1|2019:1" &&
+      cal.calendarCounts(mixedYears.slice(1)).years.every(
+        (item) => item.year !== 2019,
+      ),
+    "visitor posts use the Asia/Jakarta calendar day; every year with stories is listed newest first and a deleted sole story removes its year",
   );
-  // Search narrows the base set first; counts and results must come
-  // from that identical base so the numbers never mislead.
-  const searchable = [
-    { kind: "curated", sortMs: refDayMs - 4 * 86_400_000, title: "mangrove turtles" },
-    { kind: "curated", sortMs: refDayMs - 40 * 86_400_000, title: "mangrove forest" },
-    { kind: "post", sortMs: refNow - 3_600_000, title: "river turtles" },
-    { kind: "post", sortMs: refNow - 10 * 86_400_000, title: "school garden" },
-    { kind: "curated", sortMs: Date.UTC(2025, 5, 15), title: "mangrove archive" },
+  assert(
+    cal.calendarSelectionLabel(
+      { mode: "day", year: 2026, month: 12, day: 24 },
+      "id",
+    ) === "Kamis, 24 Desember 2026" &&
+      cal.calendarSelectionLabel(
+        { mode: "day", year: 2026, month: 12, day: 24 },
+        "en",
+      ) === "Thursday, 24 December 2026" &&
+      cal.calendarSelectionLabel(
+        {
+          mode: "week",
+          startDayNumber: cal.dayNumber({ year: 2026, month: 12, day: 14 }),
+        },
+        "id",
+      ) === "Minggu Senin 14 Desember 2026 sampai Minggu 20 Desember 2026" &&
+      cal.calendarSelectionLabel({ mode: "month", year: 2026, month: 11 }, "en") ===
+        "November 2026" &&
+      cal.calendarSelectionLabel({ mode: "year", year: 2019 }, "id") ===
+        "Tahun 2019" &&
+      cal.calendarEmptyTitle({ mode: "month", year: 2026, month: 10 }, "id", false) ===
+        "Belum ada cerita pada Oktober 2026",
+    "active-filter and empty wording name the chosen day, week, month, and year in clear words in both languages",
+  );
+  // Search + source country narrow the same base the calendar counts.
+  const facetEntries = [
+    { ...curatedOn(2026, 12, 20), countryKey: "indonesia", searchText: "mangrove bogor" },
+    { ...curatedOn(2026, 12, 17), countryKey: "thailand", searchText: "tiger sanctuary" },
+    { ...curatedOn(2026, 11, 30), countryKey: "thailand", searchText: "tiger return" },
   ];
-  const searchBase = searchable.filter((s) => s.title.includes("mangrove"));
-  const searchCounts = range.newRangeCounts(searchBase, refNow);
-  assert(
-    ["all", "day", "week", "month", "year"].every(
-      (key) =>
-        searchCounts[key] ===
-        range.filterNewRange(searchBase, key, refNow).length,
-    ) &&
-      searchCounts.day === 0 &&
-      searchCounts.week === 1 &&
-      searchCounts.month === 1 &&
-      searchCounts.year === 1 &&
-      searchCounts.all === 3,
-    "search plus range: every count matches the cards that choice shows",
+  const facetBase = facetEntries.filter(
+    (entry) => entry.countryKey === "thailand" && entry.searchText.includes("tiger"),
   );
+  const facetCounts = cal.calendarCounts(facetBase);
   assert(
-    range.NEW_RANGE_OPTIONS.map((o) => range.NEW_RANGE_LABELS.en[o.key]).join("|") ===
-      "All newest|Last 24 hours|Last week|Last month|Last year" &&
-      range.NEW_RANGE_OPTIONS.map((o) => range.NEW_RANGE_LABELS.id[o.key]).join("|") ===
-        "Semua cerita terbaru|24 jam terakhir|Minggu kemarin|Bulan kemarin|Tahun kemarin",
-    "range labels are exact in English and Indonesian",
+    facetCounts.total === 2 &&
+      facetCounts.monthCount(2026, 12) === 1 &&
+      facetCounts.monthCount(2026, 11) === 1 &&
+      facetBase.filter((entry) =>
+        cal.inCalendarSelection(entry, { mode: "month", year: 2026, month: 12 }),
+      ).length === facetCounts.monthCount(2026, 12),
+    "calendar counts from the search+country base match the cards that choice shows",
   );
-  assert(
-    range.newRangeEmptyTitle("id", "day", false) ===
-      "Belum ada cerita dalam 24 jam terakhir" &&
-      range.newRangeEmptyTitle("en", "day", false) ===
-        "No stories in the last 24 hours yet" &&
-      range.newRangeEmptyTitle("en", "week", false) ===
-        "No stories from last week yet" &&
-      range.newRangeEmptyTitle("id", "week", false) ===
-        "Belum ada cerita dari minggu kemarin" &&
-      range.newRangeEmptyTitle("en", "week", true) ===
-        "No matching stories from last week" &&
-      range.newRangeEmptyTitle("id", "week", true) ===
-        "Tidak ada cerita yang cocok dari minggu kemarin" &&
-      range.newRangeEmptyTitle("en", "month", false) ===
-        "No stories from last month yet" &&
-      range.newRangeEmptyTitle("id", "month", false) ===
-        "Belum ada cerita dari bulan kemarin" &&
-      range.newRangeEmptyTitle("en", "month", true) ===
-        "No matching stories from last month" &&
-      range.newRangeEmptyTitle("id", "month", true) ===
-        "Tidak ada cerita yang cocok dari bulan kemarin" &&
-      range.newRangeEmptyTitle("en", "year", false) ===
-        "No stories from last year yet" &&
-      range.newRangeEmptyTitle("id", "year", false) ===
-        "Belum ada cerita dari tahun kemarin" &&
-      range.newRangeEmptyTitle("en", "year", true) ===
-        "No matching stories from last year" &&
-      range.newRangeEmptyTitle("id", "year", true) ===
-        "Tidak ada cerita yang cocok dari tahun kemarin" &&
-      range.NEW_RANGE_SEE_ALL.id === "Lihat semua cerita terbaru" &&
-      range.NEW_RANGE_SEE_ALL.en === "See all newest stories",
-    "empty range wording and see-all button are exact in both languages",
-  );
-  assert(
-    range.newRangeEmptyText("id", "week", true).includes("Kata pencarian") &&
-      range.newRangeEmptyText("id", "week", true).includes("minggu kemarin") &&
-      range.newRangeEmptyText("en", "week", true).includes("search word") &&
-      range.newRangeEmptyText("en", "week", true).includes("last-week") &&
-      range.newRangeEmptyText("en", "year", true).includes("last-year range") &&
-      range.newRangeEmptyText("id", "year", true).includes("rentang tahun kemarin") &&
-      range.newRangeEmptyText("en", "year", false).includes("other years") &&
-      range.newRangeEmptyText("id", "year", false).includes("tahun lain"),
-    "empty state with a search word names both limits, not the range alone",
-  );
-  // Pressing a range choice glides to the first resulting story (or
-  // the empty message). The wiring is pinned here so a later edit
-  // cannot quietly drop the glide or move it onto opening the New
-  // tab, typing a search, or switching language; the glide itself is
-  // proven by pressing every choice in a real browser before deploy.
   const appSource = await readFile(join(root, "client/src/App.tsx"), "utf8");
   assert(
-    appSource.includes("chooseNewRange(option.key, event.currentTarget)") &&
-      appSource.includes('onClick={() => chooseNewRange("all")}') &&
-      !appSource.includes("setNewRange(option.key)") &&
-      !appSource.includes('setNewRange("all")'),
-    "every range choice and the see-all button go through chooseNewRange, never a bare setNewRange",
+    appSource.includes('viewCalendar: "View calendar"') &&
+      appSource.includes('viewCalendar: "Lihat kalender"') &&
+      appSource.includes('hideCalendar: "Hide calendar"') &&
+      appSource.includes('hideCalendar: "Sembunyikan kalender"') &&
+      appSource.includes('className={allActive ? "all-button on" : "all-button"}') &&
+      appSource.includes('indonesiaLabel: "Indonesia"') &&
+      appSource.includes('className={indonesiaActive ? "indonesia-button on" : "indonesia-button"}') &&
+      appSource.includes('onClick={() => chooseCountry("indonesia")}') &&
+      appSource.includes('hideCountries: "Hide countries"') &&
+      appSource.includes('hideCountries: "Sembunyikan negara"') &&
+      appSource.includes('className={countryOpen ? "all-countries on" : "all-countries"}') &&
+      appSource.includes("aria-expanded={countryOpen}") &&
+      appSource.includes('aria-controls="all-countries"') &&
+      appSource.includes("onClick={toggleCountries}") &&
+      appSource.includes("function toggleCountries()") &&
+      appSource.includes("aria-expanded={calendarOpen}") &&
+      appSource.includes('aria-controls="feed-calendar"') &&
+      appSource.includes("renderCalendarPanel()") &&
+      appSource.includes("CALENDAR_MODES.map") &&
+      appSource.includes("calendar-stack") &&
+      appSource.includes("calendar-year-card front") &&
+      appSource.includes("calendar-drag-handle") &&
+      appSource.includes("exit-up") &&
+      appSource.includes("enter-start") &&
+      appSource.includes("moveYearStack(1)") &&
+      appSource.includes("moveYearStack(-1)") &&
+      appSource.includes("calendar-filter-year") &&
+      appSource.includes("calendar-return-peek") &&
+      appSource.includes("calendar-year-list") &&
+      appSource.includes("Swipe down for the next year") &&
+      appSource.includes("Geser ke bawah untuk tahun berikutnya") &&
+      appSource.includes("dragUpProgress") &&
+      appSource.includes("calendarExploredRef") &&
+      appSource.includes("clearCalendarSelection") &&
+      appSource.includes("chooseCountry(chip.key)") &&
+      appSource.includes("t.count(visibleEntries.length, totalStories)"),
+    "All, Indonesia, All countries, View calendar, Day/Week/Month/Year modes, whole-calendar-card year stack that leaves upward, country list, active markers, and SHOWING count are wired together",
   );
   assert(
-    /function chooseNewRange\(next: NewRange/.test(appSource) &&
-      appSource.includes("setNewRange(next);") &&
-      appSource.includes("scrollToFeedStart(92)"),
-    "chooseNewRange swaps the range, then glides to the feed start with a safe top gap",
+    !appSource.includes("All newest") &&
+      !appSource.includes("Last 24 hours") &&
+      !appSource.includes("Semua cerita terbaru") &&
+      !appSource.includes("24 jam terakhir") &&
+      !appSource.includes("new-ranges") &&
+      !appSource.includes('worldCountries: "Source countries"') &&
+      !appSource.includes("country-toggle"),
+    "the five old time-range choices and the separate source-country toggle no longer appear in the filter area",
+  );
+  const toggleSource = appSource.slice(
+    appSource.indexOf("function toggleCalendar()"),
+    appSource.indexOf("function chooseCalendarSelection"),
   );
   assert(
-    appSource.includes('feed?.querySelector(".post, .empty-card")') &&
-      appSource.includes('const behavior = reducedMotion() ? "auto" : "smooth";'),
-    "glide targets the first card or the empty card and honours prefers-reduced-motion",
-  );
-  assert(
-    appSource.includes("onClick={() => setFilterAndShow(key, false)}") &&
-      appSource.includes("onChange={(event) => setQuery(event.target.value)}") &&
-      !/setFilterAndShow\([^)]*\)\s*\{[^}]*scrollToFeedStart/.test(appSource),
-    "opening the New tab and typing a search carry no feed-start glide",
+    toggleSource.length > 0 &&
+      !toggleSource.includes("scrollToFeedStart") &&
+      toggleSource.includes("setCountryOpen(false)") &&
+      appSource.includes("if (!countryOpen) setCalendarOpen(false)") &&
+      appSource.includes("function chooseCalendarSelection(selection: CalendarSelection)") &&
+      appSource.includes("glideToFeedStart();"),
+    "opening or closing the calendar never moves the page; choosing a period glides to its first card or empty message",
   );
   // Muiz underlined “Bounty 1627” in the last FAQ answer on 24 Dec
   // 2026: the exact phrase “poidh Base Bounty 1627” must be the link
@@ -568,20 +512,18 @@ try {
       '["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"]',
     ) &&
       appSource.includes('question === "What is this for?"') &&
-      appSource.includes(
-        "Last year means the previous calendar year only — during 2026, it shows stories dated in 2025, not the last 365 days.",
-      ),
-    "English FAQ keeps its exact sentence, enables the bounty link, and explains Last year as previous calendar year",
+      appSource.includes("How do All, Indonesia, All countries, and View calendar work?") &&
+      appSource.includes("every year that has stories is in that stack with its count"),
+    "English FAQ keeps its exact sentence, enables the bounty link, and explains All, Indonesia, All countries, and View calendar",
   );
   assert(
     appSource.includes(
       '["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"]',
     ) &&
       appSource.includes('question === "Untuk apa halaman ini?"') &&
-      appSource.includes(
-        "Tahun kemarin berarti tahun kalender sebelumnya saja — selama tahun 2026, pilihan itu menampilkan cerita bertanggal tahun 2025, bukan 365 hari terakhir.",
-      ),
-    "Indonesian FAQ keeps its exact sentence, enables the bounty link, and explains Tahun kemarin as previous calendar year",
+      appSource.includes("Bagaimana cara kerja Semua, Indonesia, Semua negara, dan Lihat kalender?") &&
+      appSource.includes("setiap tahun yang mempunyai cerita ada dalam tumpukan itu beserta jumlahnya"),
+    "Indonesian FAQ keeps its exact sentence, enables the bounty link, and explains Semua, Indonesia, Semua negara, dan Lihat kalender",
   );
   assert(
     (appSource.match(/className="faq-bounty-link"/g) ?? []).length === 1 &&
@@ -624,7 +566,7 @@ try {
     "statistics phrase and story labels are exact in English and Indonesian",
   );
   assert(
-    appSource.includes("<b>{stories.length}</b>") &&
+    appSource.includes("<b>{totalStories}</b>") &&
       appSource.includes("<span>{pageText.hm1}</span>") &&
       appSource.includes("<b>100%</b>") &&
       appSource.includes("<span>{pageText.hm3}</span>") &&
@@ -662,11 +604,10 @@ try {
   assert(
     feedQuerySource.includes("queryFn: () => api.listFeed({ token })") &&
       feedQuerySource.includes("refetchInterval: 30_000") &&
-      appSource.includes("const visitor = (data?.posts ?? []).map(visitorStory)") &&
-      appSource.includes("const curated = CURATED.map(curatedStory)") &&
-      appSource.includes("return [...visitor, ...curated].sort(") &&
-      appSource.includes("<b>{stories.length}</b>"),
-    "statistics count is permanent visitor posts plus curated stories from the 30-second feed refresh",
+      appSource.includes("data?.calendarPosts") &&
+      appSource.includes("const totalStories = feedEntries.length") &&
+      appSource.includes("<b>{totalStories}</b>"),
+    "statistics count is every permanent story in the calendar index from the 30-second feed refresh",
   );
   assert(
     appSource.includes("const statisticsLive =") &&
@@ -683,8 +624,8 @@ try {
   assert(
     heroMetaSource.length > 0 &&
       heroMetaSource.indexOf("hero-live") <
-        heroMetaSource.indexOf("<b>{stories.length}</b>") &&
-      heroMetaSource.indexOf("<b>{stories.length}</b>") <
+        heroMetaSource.indexOf("<b>{totalStories}</b>") &&
+      heroMetaSource.indexOf("<b>{totalStories}</b>") <
         heroMetaSource.indexOf("<b>100%</b>") &&
       heroMetaSource.indexOf("<b>100%</b>") <
         heroMetaSource.indexOf("<b>0</b>") &&
@@ -899,6 +840,15 @@ try {
   const seenByB = feedB.json.posts.find((p) => p.id === postId);
   assert(Boolean(seenByB), "visitor B sees A's post in the shared feed");
   assert(seenByB.canDelete === false, "visitor B gets no delete right on A's post");
+  assert(
+    feedB.json.calendarPosts.some((p) => p.id === postId),
+    "the calendar index carries the new permanent post for every visitor",
+  );
+  const fetchedById = await api("listFeedPosts", { token: tokenB, ids: [postId] });
+  assert(
+    fetchedById.json.posts.length === 1 && fetchedById.json.posts[0].id === postId,
+    "a permanent post card can be fetched by id for an old calendar choice",
+  );
   const feedA = await api("listFeed", { token: tokenA });
   assert(
     feedA.json.posts.find((p) => p.id === postId)?.canDelete === true,
@@ -997,8 +947,9 @@ try {
   assert(deleted.status === 200, "creator A deletes the post");
   const feedBAfterDelete = await api("listFeed", { token: tokenB });
   assert(
-    !feedBAfterDelete.json.posts.some((p) => p.id === postId),
-    "visitor B no longer sees the deleted post",
+    !feedBAfterDelete.json.posts.some((p) => p.id === postId) &&
+      !feedBAfterDelete.json.calendarPosts.some((p) => p.id === postId),
+    "visitor B no longer sees the deleted post or its calendar index entry",
   );
   const gonePhoto = await worker.fetch(new Request(`${base}${seenByB.photoUrl}`), env);
   assert(gonePhoto.status === 404, "deleted post photo is gone for everyone");
@@ -1088,8 +1039,9 @@ try {
   );
   const feedWithReel = await api("listFeed", { token: tokenB });
   assert(
-    !feedWithReel.json.posts.some((p) => p.title === "Uji reels bersama"),
-    "reel never enters the home feed",
+    !feedWithReel.json.posts.some((p) => p.title === "Uji reels bersama") &&
+      !feedWithReel.json.calendarPosts.some((p) => p.title === "Uji reels bersama"),
+    "reel never enters the home feed or its calendar",
   );
   await api("toggleReelLike", { token: tokenB, reelId: reel.json.id });
   await api("addReelComment", {
@@ -1152,6 +1104,44 @@ try {
     { "x-purge-secret": "purge-test-secret" },
   );
   assert(purgeOpen.status === 200, "purge endpoint works with the secret");
+
+  // Every year stays in the calendar even beyond the latest 200
+  // cards: seed 205 old permanent posts directly in the local test
+  // database, prove the card list caps at 200 while the calendar
+  // index still carries the oldest year, and fetch its card by id.
+  const oldBase = Date.UTC(2019, 0, 1, 5, 0, 0);
+  for (let i = 0; i < 205; i += 1) {
+    d1.exec(
+      `INSERT INTO posts (title, body, place, country_code, country_key,
+         country_en, country_id, region, source_url, photo_id,
+         author_name, author_key, created_at)
+       VALUES (?, 'Isi lama uji kalender.', 'Bogor, Indonesia', 'ID',
+         'indonesia', 'Indonesia', 'Indonesia', 'id',
+         'https://example.org/old', NULL, NULL, 'guest:calendar-test', ?)`,
+      [`Uji tahun lama ${i}`, oldBase + i * 86_400_000],
+    );
+  }
+  const feedOldYears = await api("listFeed", { token: tokenB });
+  const oldestIndex = feedOldYears.json.calendarPosts.find(
+    (p) => p.title === "Uji tahun lama 0",
+  );
+  assert(
+    feedOldYears.json.posts.length === 200 &&
+      feedOldYears.json.calendarPosts.length === 206 &&
+      Boolean(oldestIndex) &&
+      !feedOldYears.json.posts.some((p) => p.id === oldestIndex.id),
+    "latest cards cap at 200 while the calendar index still carries every old year",
+  );
+  const oldestCard = await api("listFeedPosts", {
+    token: tokenB,
+    ids: [oldestIndex.id],
+  });
+  assert(
+    oldestCard.json.posts.length === 1 &&
+      oldestCard.json.posts[0].title === "Uji tahun lama 0",
+    "the oldest calendar year's card is fetched by id and can be opened",
+  );
+  d1.exec("DELETE FROM posts WHERE author_key = 'guest:calendar-test'");
 
   // Clean the permanent test post as its creator.
   const cleanupDelete = await api("deletePost", {

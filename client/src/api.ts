@@ -81,8 +81,27 @@ export interface ViewerInfo {
   name: string | null;
 }
 
+// Light index row for every permanent visitor post (all years), used
+// by the View calendar filter for year/month/day counts and for
+// search and source-country matching beyond the latest 200 cards.
+export interface CalendarPostIndex {
+  id: number;
+  title: string;
+  body: string;
+  place: string;
+  countryCode: string;
+  countryKey: string;
+  countryEn: string;
+  countryId: string;
+  region: "id" | "sea" | "world";
+  sourceUrl: string | null;
+  authorName: string | null;
+  createdAt: string;
+}
+
 export interface ListFeedResponse {
   posts: VisitorPost[];
+  calendarPosts: CalendarPostIndex[];
   likeCounts: Record<string, number>;
   myLikes: string[];
   comments: FeedComment[];
@@ -120,6 +139,10 @@ export interface CreateContentArgs {
 
 interface ActionMap {
   listFeed: { args: { token: string }; response: ListFeedResponse };
+  listFeedPosts: {
+    args: { token: string; ids: number[] };
+    response: { posts: VisitorPost[] };
+  };
   createPost: { args: CreateContentArgs; response: { id: number } };
   deletePost: { args: { token: string; id: number }; response: { ok: true } };
   toggleLike: {
@@ -196,6 +219,8 @@ async function call<Name extends keyof ActionMap>(
 
 export const api = {
   listFeed: (args: ActionMap["listFeed"]["args"]) => call("listFeed", args),
+  listFeedPosts: (args: ActionMap["listFeedPosts"]["args"]) =>
+    call("listFeedPosts", args),
   createPost: (args: ActionMap["createPost"]["args"]) => call("createPost", args),
   deletePost: (args: ActionMap["deletePost"]["args"]) => call("deletePost", args),
   toggleLike: (args: ActionMap["toggleLike"]["args"]) => call("toggleLike", args),
