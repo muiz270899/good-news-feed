@@ -435,6 +435,36 @@ try {
       range.newRangeEmptyText("en", "week", true).includes("last 7 days"),
     "empty state with a search word names both limits, not the range alone",
   );
+  // Pressing a range choice glides to the first resulting story (or
+  // the empty message). The wiring is pinned here so a later edit
+  // cannot quietly drop the glide or move it onto opening the New
+  // tab, typing a search, or switching language; the glide itself is
+  // proven by pressing every choice in a real browser before deploy.
+  const appSource = await readFile(join(root, "client/src/App.tsx"), "utf8");
+  assert(
+    appSource.includes("chooseNewRange(option.key, event.currentTarget)") &&
+      appSource.includes('onClick={() => chooseNewRange("all")}') &&
+      !appSource.includes("setNewRange(option.key)") &&
+      !appSource.includes('setNewRange("all")'),
+    "every range choice and the see-all button go through chooseNewRange, never a bare setNewRange",
+  );
+  assert(
+    /function chooseNewRange\(next: NewRange/.test(appSource) &&
+      appSource.includes("setNewRange(next);") &&
+      appSource.includes("scrollToFeedStart(92)"),
+    "chooseNewRange swaps the range, then glides to the feed start with a safe top gap",
+  );
+  assert(
+    appSource.includes('feed?.querySelector(".post, .empty-card")') &&
+      appSource.includes('const behavior = reducedMotion() ? "auto" : "smooth";'),
+    "glide targets the first card or the empty card and honours prefers-reduced-motion",
+  );
+  assert(
+    appSource.includes("onClick={() => setFilterAndShow(key, false)}") &&
+      appSource.includes("onChange={(event) => setQuery(event.target.value)}") &&
+      !/setFilterAndShow\([^)]*\)\s*\{[^}]*scrollToFeedStart/.test(appSource),
+    "opening the New tab and typing a search carry no feed-start glide",
+  );
 
   const migrationSql = await readFile(
     join(root, "migrations/0001_initial.sql"),

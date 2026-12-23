@@ -1881,7 +1881,7 @@ export function App() {
       showToast(t.createFeedToast);
       await invalidate();
       window.setTimeout(() => {
-        scrollToCountryFeedStart();
+        scrollToFeedStart();
       }, 60);
     },
     onError: (error) =>
@@ -2271,16 +2271,18 @@ export function App() {
     showPage("home");
   }
 
-  // Pressing a source-country choice goes straight to that choice's
-  // feed: once the panel has closed and the filtered list is in its
-  // final place, scroll the element that actually scrolls (the
+  // Pressing a source-country choice or a New/Baru time-range choice
+  // goes straight to that choice's feed: once the filtered list is in
+  // its final place, scroll the element that actually scrolls (the
   // generated space root, not the window) so the first resulting card
-  // starts just below the floating header. The feed container's
-  // natural position is measured through the offset chain, so neither
-  // the first card's sticky pin nor its rise-in transform can throw
-  // the destination off, and the stack is re-measured in the same
-  // moment so no covered card can linger as a ghost during the move.
-  function scrollToCountryFeedStart() {
+  // — or the empty-range message when there is no card — starts just
+  // below the floating header. The feed container's natural position
+  // is measured through the offset chain, so neither the first card's
+  // sticky pin nor its rise-in transform can throw the destination
+  // off, and the stack is re-measured in the same moment so no
+  // covered card can linger as a ghost during the move. The glide is
+  // smooth unless the visitor prefers reduced motion.
+  function scrollToFeedStart(minClearTop = 0) {
     const feed = feedListRef.current;
     if (!feed?.querySelector(".post, .empty-card")) return;
     layoutStackRef.current();
@@ -2310,9 +2312,14 @@ export function App() {
       feedTop -= scrollerTop + scroller.clientTop;
     }
     const nav = document.querySelector(".nav");
-    const clearTop =
+    // minClearTop keeps a safe gap even while the Dynamic Island
+    // capsule is shrunk away: it returns as a compact capsule on the
+    // way up, and the first card must not end up underneath it.
+    const clearTop = Math.max(
+      minClearTop,
       (nav ? nav.getBoundingClientRect().bottom + 14 : 96) -
-      (scroller ? scroller.getBoundingClientRect().top : 0);
+        (scroller ? scroller.getBoundingClientRect().top : 0),
+    );
     const maxScroll = scroller
       ? scroller.scrollHeight - scroller.clientHeight
       : document.documentElement.scrollHeight - window.innerHeight;
@@ -2333,7 +2340,7 @@ export function App() {
     }
     if (reducedMotion()) {
       setWorldOpen(false);
-      requestAnimationFrame(() => requestAnimationFrame(scrollToCountryFeedStart));
+      requestAnimationFrame(() => requestAnimationFrame(() => scrollToFeedStart()));
       return;
     }
     // Light the chosen country, swap the feed underneath, then shrink
@@ -2344,9 +2351,48 @@ export function App() {
     window.setTimeout(() => {
       setWorldClosing(false);
       setWorldOpen(false);
-      requestAnimationFrame(() => requestAnimationFrame(scrollToCountryFeedStart));
+      requestAnimationFrame(() => requestAnimationFrame(() => scrollToFeedStart()));
     }, 440);
     window.setTimeout(() => setCountryAnim(false), 360 + 5 * 95 + 620);
+  }
+
+  // Pressing a New/Baru time-range choice (or "See all newest
+  // stories" on the empty range) goes straight to the news: the
+  // result list swaps, then the page glides down to the first
+  // resulting card — or to the empty message and its see-all button
+  // when the range has no story yet, as Last 24 hours does today.
+  // The glide is scheduled on every press, so pressing the already
+  // active choice again returns to its first story too. Nothing else
+  // triggers it: opening the New tab, typing a search, switching
+  // language, and data refetches never move the page, and once the
+  // glide ends the visitor scrolls freely with no pull-back.
+  function chooseNewRange(next: NewRange, button?: HTMLButtonElement) {
+    // On a phone the choice row swipes sideways; if the pressed
+    // choice was half cut off, bring it fully into the row so its
+    // active state is plainly visible before the page glides away.
+    const row = button?.closest<HTMLElement>(".new-ranges");
+    if (button && row && row.scrollWidth > row.clientWidth) {
+      const rowRect = row.getBoundingClientRect();
+      const buttonRect = button.getBoundingClientRect();
+      if (buttonRect.left < rowRect.left || buttonRect.right > rowRect.right) {
+        row.scrollBy({
+          left:
+            buttonRect.left -
+            rowRect.left -
+            (rowRect.width - buttonRect.width) / 2,
+          behavior: reducedMotion() ? "auto" : "smooth",
+        });
+      }
+    }
+    setNewRange(next);
+    // Two frames: the first lets React commit the swapped result
+    // list, the second lets the stack layout settle, so the measured
+    // destination is the first card of the new result, never a stale
+    // card from the previous range. 92px keeps the card clear of the
+    // capsule even while it is shrunk away.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => scrollToFeedStart(92)),
+    );
   }
 
   // The two entrances are deliberately separate. The plus button in
@@ -3792,7 +3838,7 @@ export function App() {
           <button
             type="button"
             className="btn"
-            onClick={() => setNewRange("all")}
+            onClick={() => chooseNewRange("all")}
           >
             {NEW_RANGE_SEE_ALL[lang]}
           </button>
@@ -4160,7 +4206,9 @@ export function App() {
                             type="button"
                             className={newRange === option.key ? "on" : ""}
                             aria-pressed={newRange === option.key}
-                            onClick={() => setNewRange(option.key)}
+                            onClick={(event) =>
+                              chooseNewRange(option.key, event.currentTarget)
+                            }
                           >
                             {NEW_RANGE_LABELS[lang][option.key]}
                             <span className="n">{" · "}{rangeCounts[option.key]}</span>
