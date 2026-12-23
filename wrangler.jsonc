@@ -1,0 +1,67 @@
+{
+  // Good News Feed on Cloudflare Workers Free + Static Assets + D1 +
+  // Cron Trigger + Workers AI. No R2, no card, no paid plan.
+  //
+  // Before the first deploy (see README.md):
+  //   1. npx wrangler login                     (Muiz's Cloudflare account)
+  //   2. npx wrangler d1 create good-news-feed  (prints database_id)
+  //   3. paste that database_id below, replacing the placeholder
+  //   4. npm run db:migrate:remote
+  //   5. npx wrangler secret put OWNER_TOKEN    (optional but recommended)
+  //   6. npm run deploy
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "good-news-feed",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2025-09-27",
+  "workers_dev": true,
+
+  // The built client. The Worker runs first only for the dynamic API
+  // and visitor photos; everything else is served as static assets.
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/photos/*"]
+  },
+
+  // The one shared database for every visitor.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "good-news-feed",
+      "database_id": "d9a28569-1373-48d6-9ad1-fb09c948bdc7",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Checker bot model access (free daily allowance; no key needed).
+  "ai": {
+    "binding": "AI"
+  },
+
+  // Delete expired reels and legacy reel lists every minute.
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
+
+  "vars": {
+    // Workers AI text model asked for the checker verdict. If this
+    // model is ever retired, creation is refused visibly (never let
+    // through unchecked) until this name is updated.
+    "CHECKER_MODEL": "@cf/meta/llama-3.1-8b-instruct-fast",
+    // Pre-existing Indonesia/Bhutan reel lists on a brand-new database:
+    // "true" seeds them once with a 24-hour countdown from first use,
+    // "false" if those lists have already ended. To keep an exact
+    // original end time instead, set LEGACY_REELS_EXPIRES_AT (ISO).
+    "SEED_LEGACY_REELS": "true",
+    "LEGACY_REELS_EXPIRES_AT": "2026-12-24T05:15:00Z",
+    // Creation attempts allowed per address per hour (checker brake).
+    "CREATE_RATE_LIMIT_PER_HOUR": "30",
+    // Local testing only. Must stay "false" in production.
+    "CHECKER_ALLOW_PRIVATE_SOURCE_HOSTS": "false"
+  },
+
+  "observability": {
+    "enabled": true
+  }
+}

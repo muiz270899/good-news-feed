@@ -1,0 +1,15 @@
+# Local development secrets for `wrangler dev --local`.
+# Copy to .dev.vars (never commit .dev.vars). Production secrets are set
+# with `wrangler secret put OWNER_TOKEN` etc. — see README.md.
+# No checker key is needed: the bot uses the Workers AI binding.
+
+# Feed owner recognition (optional but recommended): a long random
+# secret, 32-128 characters, that only you know. Store the same value
+# in your own browser as localStorage "good-news-feed-owner-token-v1"
+# (see README) so you can moderate comments and post as the owner.
+# OWNER_TOKEN=
+# OWNER_NAME=
+
+# Optional secret for the manual purge endpoint. The Cron Trigger
+# already purges every minute; leave unset to keep the endpoint closed.
+# PURGE_SECRET=

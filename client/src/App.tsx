@@ -1,9 +1,9 @@
-// Good News Feed — the shared version. The look, layout, copy and
-// behaviour mirror the original version (good-news-feed/index.html)
-// exactly; only the storage changed: visitor posts, likes and comments
-// live on the server so every visitor sees the same feed. Where the old
-// copy described browser-only storage, the words say "every visitor"
-// instead — everything else is the old text verbatim.
+// Good News Feed — standalone shared-server version. The look, layout,
+// copy and behaviour mirror the Muse version exactly; the difference is
+// underneath: visitor posts, reels, likes and comments live in ONE
+// shared database on this server, so every visitor of this public
+// address sees the same feed and a creator's deletion removes the post
+// for everyone. This file has no Muse / Hatch SDK dependency.
 
 import {
   useCallback,
@@ -19,13 +19,8 @@ import {
   type ReactNode,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSpaceViewer } from "@hatch/space-sdk/client";
-import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
-import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
-import { CURATED } from "./stories";
-
-const FIELDS = actionFields<typeof Actions>();
+import { CURATED, CURATED_CONTEXT } from "./stories";
 
 type Lang = "en" | "id";
 type Filter = "all" | "new" | "indonesia" | "world";
@@ -33,6 +28,10 @@ type Page = "home" | "liked" | "saved";
 type FeedData = ApiResponse<typeof api, "listFeed">;
 type VisitorPost = FeedData["posts"][number];
 type FeedComment = FeedData["comments"][number];
+type ReelData = ApiResponse<typeof api, "listReels">;
+type VisitorReel = ReelData["reels"][number];
+type ReelComment = ReelData["comments"][number];
+type LegacyReelComment = ReelData["legacyComments"][number];
 
 interface Story {
   key: string;
@@ -51,6 +50,8 @@ interface Story {
   titleId: string;
   summaryEn: string;
   summaryId: string;
+  contextEn: string[];
+  contextId: string[];
   sourceName: string;
   sourceUrl: string | null;
   photoUrl: string | null;
@@ -189,15 +190,15 @@ const PAGE = {
     skip: "Skip to the feed", navCta: "Open the feed",
     heroNote: "no doomscrolling here, promise", heroRotSr: "good",
     heroH1a: "Only the", heroH1b: "stuff happening in the world.",
-    heroP: "A social feed with one rule: every post is a real, verifiable good thing — from Indonesia and across the world — linked straight to its named source. No account. No outrage. Just proof the world is still working.",
+    heroP: "A social feed with one rule: every story is a real, verifiable good thing — from Indonesia and across the world — linked straight to its named source. Use the plus button to create a permanent home-feed post. Use Create reel in the Visitor reels panel for a separate reel everyone can see for 24 hours before it is deleted. No account. No outrage. Just proof the world is still working.",
     heroCta1: "Start reading", heroCta2: "How stories are found",
     hm1: "verified stories", hm2: "from Indonesia", hm3: "source-linked", hm4: "accounts needed",
     c1: "Indonesia", c2: "Wildlife", c3: "Health", c4: "People",
     feedHand: "the 22 Dec 2026 harvest", feedH2: "The feed. Nothing but good.",
-    feedP: "Tap a country circle to open that country's stories full-screen, one after another, like Instagram. Like, comment, share, and save — every post links straight to its named source.",
+    feedP: "Two separate paths: the plus button in the bottom navigation creates a permanent post for this home feed, while Create reel in the Visitor reels panel creates a 24-hour reel in its country of origin's circle. A feed post never enters reels, and a reel never becomes a feed card. Tap a country circle to open its live reels full-screen, one after another.",
     feedNote: "every card = one checked source",
     aboutHand: "what is this?", aboutH2: "A feed that refuses to ruin your day.",
-    aboutP: "Most feeds are engineered to make you angry, because anger keeps you scrolling. This one is engineered the other way: stories are curated against a named source before they ship.",
+    aboutP: "Most feeds are engineered to make you angry, because anger keeps you scrolling. This one is engineered the other way: permanent home-feed posts are checked against a named source and stay saved, while separate visitor reels are visible to everyone for 24 hours before they are deleted.",
     orbitCore: "good news only",
     sats: ["Wildlife", "Health", "Schools", "Oceans", "Forests", "Villages", "Science", "Kids"],
     pr1h: "Real stories, named sources",
@@ -205,14 +206,14 @@ const PAGE = {
     pr2h: "Indonesia first, world included",
     pr2p: "Ten of the first twenty-two stories are Indonesian: orangutans returning to Kalimantan's forest, students winning robotics medals, 2,018 schools earning environmental awards.",
     pr3h: "Open to everyone",
-    pr3p: "No sign-up, no paywall, no algorithm deciding what you feel. Open New for the latest stories first, or filter by Indonesia or the world, search, and read the original in one tap.",
+    pr3p: "No sign-up, no paywall, no algorithm deciding what you feel. Use the bottom plus button for a permanent home-feed post, or Create reel for a separate 24-hour reel. Open New for the latest feed stories first, or filter by Indonesia or the world, search, and read the original in one tap.",
     bbHand: "the usual feed", bbH2: "Too many things pulling you away from what actually matters.",
     dooms: ["another crisis", "more outrage", "who is winning the argument?", "breaking: everything is broken", "doom, updated hourly", "rage bait"],
     bbSwap: "so we built the opposite →", bbCta: "See the good news",
     faqHand: "good questions", faqH2: "Straight answers.",
     faqP: "Everything about where the stories come from and what this feed is for.",
     faq: [
-      ["Do I need an account to read?", "No. The feed is public and free for everyone, forever. No sign-up, no paywall, no tracking — open the page and read. Posts, likes, and comments are shared with every visitor and stay here after you reload, on any device."],
+      ["Do I need an account to read?", "No. The feed is public and free for everyone. No sign-up, no paywall, no tracking — open the page and read. The bottom plus button creates a permanent home-feed post; Create reel creates a separate reel that every visitor can see for 24 hours before it is deleted. Feed and reel likes and comments are kept separate."],
       ["Are these stories real?", "Yes. Every post is a real reported event linked to a named publisher — a UN agency, a zoo, a university, a government. Tap “Read at the source” on any post and check it yourself."],
       ["Why so much Indonesia?", "Because good news is local first. Ten of the first twenty-two stories are Indonesian, six more are Southeast Asian (Bhutan counted in WHO's Southeast Asia region), and six come from the wider world."],
       ["What is the New tab?", "Every story in the feed, newest first — so when you come back, the latest good news is at the top and older stories follow below it."],
@@ -230,15 +231,15 @@ const PAGE = {
     skip: "Lewati ke umpan", navCta: "Buka umpan",
     heroNote: "tidak ada doomscrolling di sini, janji", heroRotSr: "baik",
     heroH1a: "Hanya hal", heroH1b: "yang terjadi di dunia.",
-    heroP: "Umpan sosial dengan satu aturan: setiap kiriman adalah hal baik yang nyata dan bisa diverifikasi — dari Indonesia dan seluruh dunia — tertaut langsung ke sumber bernama. Tanpa akun. Tanpa kemarahan. Hanya bukti dunia masih bekerja.",
+    heroP: "Umpan sosial dengan satu aturan: setiap cerita adalah hal baik yang nyata dan dapat diverifikasi — dari Indonesia dan seluruh dunia — tertaut langsung ke sumbernya yang bernama. Gunakan tombol tambah untuk membuat postingan umpan beranda permanen. Gunakan tombol Buat reels pada panel Reels pengunjung untuk reels terpisah yang terlihat semua orang selama 24 jam sebelum terhapus. Tanpa akun. Tanpa kemarahan. Hanya bukti dunia masih bekerja.",
     heroCta1: "Mulai membaca", heroCta2: "Cara cerita ditemukan",
     hm1: "cerita terverifikasi", hm2: "dari Indonesia", hm3: "tertaut ke sumber", hm4: "akun dibutuhkan",
     c1: "Indonesia", c2: "Satwa liar", c3: "Kesehatan", c4: "Manusia",
     feedHand: "panen 22 Des 2026", feedH2: "Umpannya. Tidak ada selain yang baik.",
-    feedP: "Ketuk lingkaran negara untuk membuka cerita negara itu layar penuh berurutan, seperti Instagram. Sukai, komentari, bagikan, dan simpan — setiap kiriman tertaut langsung ke sumbernya yang bernama.",
+    feedP: "Ada dua jalan terpisah: tombol tambah pada navigasi bawah membuat postingan permanen untuk umpan beranda ini, sedangkan tombol Buat reels pada panel Reels pengunjung membuat reels 24 jam pada lingkaran negara asalnya. Postingan umpan tidak pernah masuk reels, dan reels tidak pernah menjadi kartu umpan. Ketuk lingkaran negara untuk membuka reels yang masih hidup layar penuh berurutan.",
     feedNote: "setiap kartu = satu sumber terperiksa",
     aboutHand: "apa ini?", aboutH2: "Umpan yang menolak merusak harimu.",
-    aboutP: "Kebanyakan umpan dirancang membuatmu marah, karena kemarahan membuatmu terus menggulir. Umpan ini dirancang sebaliknya: cerita dikurasi dengan memeriksa sumber bernama sebelum diterbitkan.",
+    aboutP: "Kebanyakan umpan dirancang membuat kamu marah, karena kemarahan membuat kamu terus menggulir. Umpan ini dirancang sebaliknya: postingan umpan beranda permanen diperiksa terhadap sumbernya yang bernama dan tetap tersimpan, sedangkan reels pengunjung yang terpisah terlihat semua orang selama 24 jam sebelum terhapus.",
     orbitCore: "hanya kabar baik",
     sats: ["Satwa", "Sehat", "Sekolah", "Laut", "Hutan", "Desa", "Sains", "Anak"],
     pr1h: "Cerita nyata, sumber bernama",
@@ -246,14 +247,14 @@ const PAGE = {
     pr2h: "Indonesia dulu, dunia ikut",
     pr2p: "Sepuluh dari dua puluh dua cerita pertama berasal dari Indonesia: orangutan kembali ke hutan Kalimantan, siswa memenangkan medali robotik, 2.018 sekolah meraih penghargaan lingkungan.",
     pr3h: "Terbuka untuk semua orang",
-    pr3p: "Tanpa pendaftaran, tanpa dinding bayar, tanpa algoritma yang menentukan perasaanmu. Buka Baru untuk cerita paling baru dahulu, atau saring menurut Indonesia atau dunia, cari, dan baca sumber aslinya dalam satu ketukan.",
+    pr3p: "Tanpa pendaftaran, tanpa dinding bayar, tanpa algoritma yang menentukan perasaan kamu. Gunakan tombol tambah bawah untuk postingan umpan beranda permanen, atau tombol Buat reels untuk reels 24 jam yang terpisah. Buka Baru untuk cerita umpan paling baru dahulu, atau saring menurut Indonesia atau dunia, cari, dan baca sumber aslinya dalam satu ketukan.",
     bbHand: "umpan yang biasa", bbH2: "Terlalu banyak hal menarikmu menjauh dari yang benar-benar penting.",
     dooms: ["krisis lagi", "kemarahan lagi", "siapa menang debat?", "terkini: semua rusak", "malapetaka, diperbarui tiap jam", "umpan kemarahan"],
     bbSwap: "jadi kami membuat kebalikannya →", bbCta: "Lihat kabar baiknya",
     faqHand: "pertanyaan bagus", faqH2: "Jawaban lurus.",
     faqP: "Semua tentang asal cerita dan untuk apa halaman ini.",
     faq: [
-      ["Apakah saya perlu akun untuk membaca?", "Tidak. Umpannya publik dan gratis untuk siapa pun, selamanya. Tidak ada pendaftaran, tidak ada dinding bayar, dan tidak ada pelacakan — buka halamannya dan baca. Unggahan, suka, dan komentar terlihat semua pengunjung dan tetap ada juga sesudah dimuat ulang, pada perangkat mana pun."],
+      ["Apakah saya perlu akun untuk membaca?", "Tidak. Umpannya publik dan gratis untuk siapa pun. Tidak ada pendaftaran, tidak ada dinding bayar, dan tidak ada pelacakan — buka halamannya dan baca. Tombol tambah bawah membuat postingan umpan beranda permanen; tombol Buat reels membuat reels terpisah yang terlihat semua pengunjung selama 24 jam sebelum terhapus. Suka dan komentar umpan serta reels disimpan terpisah."],
       ["Apakah cerita ini nyata?", "Ya. Setiap kiriman adalah peristiwa nyata yang dilaporkan dan tertaut ke penerbit bernama — lembaga PBB, kebun binatang, universitas, pemerintah. Ketuk “Baca di sumbernya” pada kiriman mana pun dan periksa sendiri."],
       ["Mengapa banyak Indonesia?", "Karena kabar baik itu lokal dulu. Sepuluh dari dua puluh dua cerita pertama berasal dari Indonesia, enam lagi Asia Tenggara (Bhutan dihitung dalam kawasan Asia Tenggara WHO), dan enam dari dunia yang lebih luas."],
       ["Apa itu tab Baru?", "Semua cerita di umpan, paling baru dahulu — jadi ketika kamu kembali, kabar baik paling baru ada di atas dan cerita yang lebih lama menyusul di bawahnya."],
@@ -278,7 +279,7 @@ const STR = {
     cats: { wildlife: "Wildlife", environment: "Environment", community: "Community", health: "Health", innovation: "Innovation", yours: "From you" } as Record<string, string>,
     regions: { id: "Indonesia", sea: "Southeast Asia", world: "World" } as Record<string, string>,
     like: "Like", photo: "Photo", comment: "Comment", save: "Save", share: "Share", read: "Read story", source: "Read at the source",
-    home: "Home", likedTab: "Liked", savedTab: "Saved", info: "About", add: "Add good news",
+    home: "Home", likedTab: "Liked", savedTab: "Saved", info: "About", add: "Create feed post",
     searchPh: "Search stories, places, sources…", searchLabel: "Search stories",
     count: (n: number, total: number) => `Showing ${n} of ${total} stories`,
     emptyTitle: "Nothing here yet", emptyText: "No story matches. Try another word, or go back to the full feed.", reset: "Show all 22 stories",
@@ -295,8 +296,10 @@ const STR = {
     igCopied: "Link copied — paste it into your Instagram post, story, or message.",
     cmtTitle: "Comments", cmtEmpty: "No comments yet. Say something kind.", cmtLabel: "Your comment", cmtPh: "Write a kind comment…", cmtSend: "Post comment", you: "You",
     visitor: "A visitor", owner: "Feed owner", visitorPhoto: "Visitor photo", cmtDelete: "Delete",
-    createTitle: "Share good news",
-    createText: "Add a good thing you saw. Choose its country in Place: it joins that country's story circle and feed, labelled as yours, and every visitor can see it — even after you reload, on any device. The 22 verified stories keep their named sources.",
+    deleteCommentTitle: "Delete this comment?",
+    deleteCommentText: (body: string) =>
+      `The comment “${body}” will be deleted for every visitor. This cannot be undone.`,
+    deleteCommentFailed: "The comment could not be deleted. Please try again.",
     createTitleLabel: "Headline", createTitlePh: "Something good happened…",
     createPlaceLabel: "Place", createPlacePh: "City, country", createPlaceListLabel: "Choose a country",
     createPlaceNone: "No country matches that name", createPlaceNeed: "Choose its country from the list",
@@ -307,35 +310,58 @@ const STR = {
     createBodyRequired: "This field is required — tell what happened.",
     createPhotoRequired: "Photo is required — please choose a photo.",
     createSourceRequired: "Source link is required — please fill it in.",
-    createPhotoHint: "From your phone or computer, shown on your post for every visitor.",
+    createPhotoHintFeed: "From your phone or computer, shown on your permanent feed post for every visitor.",
+    createPhotoHintReel: "From your phone or computer, shown on your reel for every visitor.",
     createPhotoBad: "That file is not a photo",
     createSourceLabel: "Source link", createSourcePh: "https://… the checker bot reads only this link",
     createSourceBad: "⚠ Add a source link with a correct address — for example https://example.com. The checker bot only reads this link.",
-    createFailedTitle: "This post was not published",
     yourPhoto: "Your photo",
-    createSend: "Post to my feed", createSending: "Checking the source link…",
-    createToast: "Posted to its country feed — every visitor can see it",
-    deletePost: "Delete my post", deleteConfirm: "Tap again to delete", deleteConfirmShort: "Delete?", deletedToast: "Post deleted",
+    createSending: "Checking the source link…",
+    deletePost: "Delete my post", deletedToast: "Post deleted",
+    deleteTitle: (title: string) => `Delete “${title}”?`,
+    deleteText: "This post, its photo, likes, and comments will be deleted for every visitor. This cannot be undone.",
+    deleteCancel: "Cancel", deleteAction: "Delete", deleting: "Deleting…",
+    deleteFailed: "The post could not be deleted. Please try again.",
     createHandle: "Drag up to open the form fully, drag down to close it",
-    createStory: "Create story", createStoryTitle: "Create your story",
-    createStoryText: "Add a photo, a headline, and choose the country it happened in. Your story joins that country's circle and feed for every visitor to open full-screen with its other stories.",
-    createStorySend: "Post my story", createStoryToast: "Posted in its country circle",
+    reelsTitle: "Visitor reels", reelsSub: "Only reels created here · separate from the home feed · visible to every visitor for 24 hours",
+    createFeedTitle: "Create a home-feed post",
+    createFeedText: "This post belongs to the permanent home feed. After the checker bot reads only the required source link and it passes, the post appears as a card in the home feed, joins its country of origin in the feed counts, and can be searched, liked, commented on, shared, and saved. It does not enter the reel circles, has no countdown, and is not deleted after 24 hours. Only its creator can delete it.",
+    createFeedSend: "Post to home feed", createFeedToast: "Feed post published — it is now in the home feed",
+    createFeedFailedTitle: "This feed post was not published",
+    createReel: "Create reel",
+    reelsEmpty: "No visitor reels are live right now. Create the first one — every visitor can see it for 24 hours.",
+    reelOpen: (title: string) => `Open visitor reel: ${title}`,
+    reelRemaining: (hours: number, minutes: number) =>
+      hours > 0 ? `${hours}h ${minutes}m left` : minutes > 0 ? `${minutes}m left` : "Less than a minute left",
+    createReelTitle: "Create a visitor reel",
+    createReelText: "This reel is separate from the feed and does not become a feed card. Every visitor can see it without an account for exactly 24 hours; after 24 hours it is deleted automatically and completely, together with its photo, likes, and comments. It joins that country of origin's reel list, and the country circle shows only while a live reel remains for that country. Choose its country of origin from the same country list used by the feed, country circles, and source-country panel. The checker bot reads only the required source link.",
+    createReelSend: "Post my reel", createReelToast: "Reel posted — every visitor can see it for 24 hours",
+    createReelFailedTitle: "This reel was not published",
+    deleteReel: "Delete my reel", deletedReelToast: "Reel deleted",
+    deleteReelTitle: (title: string) => `Delete the reel “${title}”?`,
+    deleteReelText: "This reel, its photo, likes, and comments will be deleted for every visitor now, before its 24 hours are over. This cannot be undone.",
+    deleteReelFailed: "The reel could not be deleted. Please try again.",
+    reelPhoto: "Visitor reel photo", yourReelPhoto: "Your reel photo",
+    prevReel: "Previous reel", nextReel: "Next reel",
     justNow: "Just now",
     infoHandle: "Drag up to open About fully, drag down to close it",
+    shareHandle: "Drag up to open the share panel fully, drag down to close it",
     infoTitle: "Only the good stuff",
     infoText: (total: number, visitor: number) =>
-      `A social feed with one rule: only good news. The feed is alive now — ${total} ${total === 1 ? "story" : "stories"} and counting, including ${visitor} visitor ${visitor === 1 ? "post" : "posts"}.`,
+      `A social feed with one rule: only good news. The permanent home feed holds ${total} ${total === 1 ? "story" : "stories"}, including ${visitor} visitor ${visitor === 1 ? "post" : "posts"}. The plus button in the bottom navigation creates a permanent home-feed post. Create reel in the Visitor reels panel creates a separate reel that everyone can see for 24 hours before it is deleted.`,
     infoRuleGood: "Only good news.",
-    infoRuleGoodText: "Every curated story is a real good thing happening in the world, checked against a named source you can open from its card. Visitor posts are labelled “From you” and must carry their own source link.",
-    infoRuleCountry: "Your post joins its country.",
-    infoRuleCountryText: "When you share good news, choose the country where it happened: your post enters that country's story circle and feed, and every visitor can see it — on any device, even after reloading.",
-    infoRuleReview: "A checker bot reviews visitor posts.",
-    infoRuleReviewText: "Before a visitor post appears, the checker bot reads only its source link. It opens that page and checks that the page itself is good news; the headline and story text are not examined. A missing, suspicious, unreadable, or not-good-news source is rejected. Posts whose source link passes appear right away, with no manual approval queue, so the feed stays fast.",
+    infoRuleGoodText: "Every story in the permanent home feed is a real good thing happening in the world, checked against a named source you can open from its card. A visitor feed post is labelled “From you”, appears in the home feed and its country-of-origin feed count, and stays saved. It never enters the reel circles and has no 24-hour countdown.",
+    infoRuleCountry: "Feed posts and reels join their country separately.",
+    infoRuleCountryText: "Choose the country where it happened. A home-feed post joins that country in the permanent feed and its feed counts, but not its reel circle. A reel joins that country of origin's reel list for 24 hours, but does not become a feed card or enter feed counts. Their likes and comments are also separate.",
+    infoRuleReview: "A checker bot reviews feed posts and reels.",
+    infoRuleReviewText: "Before a visitor feed post or reel appears, the checker bot reads only its source link. It opens that page and checks that the page itself is good news; the headline and story text are not examined. A missing, suspicious, unreadable, or not-good-news source is rejected. Content whose source link passes appears right away in the place it was created for, with no manual approval queue.",
+    infoRuleReels: "Visitor reels live for 24 hours.",
+    infoRuleReelsText: "Visitor reels are created only with Create reel in the Visitor reels panel. They are separate from feed posts and never become feed cards or enter feed counts. Every visitor can see and open a live reel without an account, with its source, likes, comments, and sharing; only its creator can delete it early. Exactly 24 hours after creation, the reel is deleted automatically and completely from the server, together with its photo, likes, and comments. Each reel joins its country of origin's reel list, and a country circle shows only while a live reel remains for that country. The pre-existing Indonesia and Bhutan reel lists run on their 24-hour countdown, then disappear unless a new live visitor reel remains for that country; permanent feed posts are not shown in those lists and stay saved in the home feed. Country-of-origin names match the feed, country circles, and source-country panel.",
     countLabels: ["Stories", "Countries", "Visitor posts", "Curated"],
     sourcesLabel: (n: number) => `The ${n} sources in this feed`, infoClose: "Back to the feed",
     rot: ["good", "hopeful", "kind", "bright"],
     loadError: "The shared feed could not be loaded.", retry: "Try again",
-    viewOnly: "This access can read the feed but not post.",
+    viewOnly: "This access can read the feed but not create feed posts or reels.",
     prevStory: "Previous story", nextStory: "Next story",
   },
   id: {
@@ -344,7 +370,7 @@ const STR = {
     cats: { wildlife: "Satwa liar", environment: "Lingkungan", community: "Komunitas", health: "Kesehatan", innovation: "Inovasi", yours: "Dari kamu" } as Record<string, string>,
     regions: { id: "Indonesia", sea: "Asia Tenggara", world: "Dunia" } as Record<string, string>,
     like: "Suka", photo: "Foto", comment: "Komentar", save: "Simpan", share: "Bagikan", read: "Baca cerita", source: "Baca di sumbernya",
-    home: "Beranda", likedTab: "Disukai", savedTab: "Tersimpan", info: "Tentang", add: "Tambah kabar baik",
+    home: "Beranda", likedTab: "Disukai", savedTab: "Tersimpan", info: "Tentang", add: "Buat postingan umpan",
     searchPh: "Cari cerita, tempat, sumber…", searchLabel: "Cari cerita",
     count: (n: number, total: number) => `Menampilkan ${n} dari ${total} cerita`,
     emptyTitle: "Belum ada di sini", emptyText: "Tidak ada cerita yang cocok. Coba kata lain, atau kembali ke umpan penuh.", reset: "Tampilkan 22 cerita",
@@ -361,8 +387,10 @@ const STR = {
     igCopied: "Tautan tersalin, siap ditempel ke unggahan, cerita, atau pesan Instagram kamu.",
     cmtTitle: "Komentar", cmtEmpty: "Belum ada komentar. Sampaikan sesuatu yang baik.", cmtLabel: "Komentarmu", cmtPh: "Tulis komentar yang baik…", cmtSend: "Kirim komentar", you: "Kamu",
     visitor: "Pengunjung", owner: "Pemilik umpan", visitorPhoto: "Foto pengunjung", cmtDelete: "Hapus",
-    createTitle: "Bagikan kabar baik",
-    createText: "Tambahkan hal baik yang kamu lihat. Pilih negaranya pada isian Tempat: kabar itu masuk ke lingkaran cerita dan umpan negara tersebut, berlabel dari kamu, dan terlihat semua pengunjung — juga sesudah dimuat ulang, pada perangkat mana pun. Dua puluh dua cerita terverifikasi tetap dengan sumbernya yang bernama.",
+    deleteCommentTitle: "Hapus komentar ini?",
+    deleteCommentText: (body: string) =>
+      `Komentar “${body}” akan dihapus untuk semua pengunjung. Tindakan ini tidak dapat dibatalkan.`,
+    deleteCommentFailed: "Komentar gagal dihapus. Silakan coba lagi.",
     createTitleLabel: "Judul", createTitlePh: "Ada hal baik yang terjadi…",
     createPlaceLabel: "Tempat", createPlacePh: "Kota, negara", createPlaceListLabel: "Pilih negara",
     createPlaceNone: "Tidak ada negara yang cocok dengan nama itu", createPlaceNeed: "Pilih negaranya dari daftar",
@@ -373,35 +401,58 @@ const STR = {
     createBodyRequired: "Kolom ini wajib diisi — ceritakan apa yang terjadi.",
     createPhotoRequired: "Foto wajib diisi — pilih foto.",
     createSourceRequired: "Tautan sumber wajib diisi.",
-    createPhotoHint: "Dari telepon atau komputermu, tampil pada unggahanmu untuk semua pengunjung.",
+    createPhotoHintFeed: "Dari telepon atau komputer kamu, tampil pada postingan umpan permanen kamu untuk semua pengunjung.",
+    createPhotoHintReel: "Dari telepon atau komputer kamu, tampil pada reels kamu untuk semua pengunjung.",
     createPhotoBad: "Berkas itu bukan foto",
     createSourceLabel: "Tautan sumber", createSourcePh: "https://… bot pemeriksa hanya membaca tautan ini",
     createSourceBad: "⚠ Isi tautan sumber dengan alamat yang benar, contoh https://contoh.com. Bot pemeriksa hanya membaca tautan ini.",
-    createFailedTitle: "Postingan ini gagal diterbitkan",
     yourPhoto: "Foto kamu",
-    createSend: "Unggah ke umpanku", createSending: "Memeriksa tautan sumber…",
-    createToast: "Terunggah ke umpan negaranya — terlihat semua pengunjung",
-    deletePost: "Hapus unggahanku", deleteConfirm: "Ketuk lagi untuk menghapus", deleteConfirmShort: "Hapus?", deletedToast: "Unggahan dihapus",
+    createSending: "Memeriksa tautan sumber…",
+    deletePost: "Hapus unggahanku", deletedToast: "Unggahan dihapus",
+    deleteTitle: (title: string) => `Hapus “${title}”?`,
+    deleteText: "Postingan ini beserta foto, suka, dan komentarnya akan dihapus untuk semua pengunjung. Tindakan ini tidak dapat dibatalkan.",
+    deleteCancel: "Batal", deleteAction: "Hapus", deleting: "Menghapus…",
+    deleteFailed: "Postingan gagal dihapus. Silakan coba lagi.",
     createHandle: "Seret ke atas untuk membuka formulir sepenuhnya, seret ke bawah untuk menutupnya",
-    createStory: "Buat cerita", createStoryTitle: "Buat cerita kamu",
-    createStoryText: "Tambahkan foto, judul, dan pilih negara tempat kejadiannya. Ceritamu masuk ke lingkaran dan umpan negara tersebut untuk dibuka layar penuh oleh semua pengunjung bersama cerita negara itu.",
-    createStorySend: "Unggah ceritaku", createStoryToast: "Terunggah di lingkaran negaranya",
+    reelsTitle: "Reels pengunjung", reelsSub: "Hanya reels yang dibuat di sini · terpisah dari umpan beranda · terlihat semua pengunjung selama 24 jam",
+    createFeedTitle: "Buat postingan umpan beranda",
+    createFeedText: "Postingan ini milik umpan beranda permanen. Sesudah bot pemeriksa hanya membaca tautan sumber yang wajib diisi dan tautan itu lolos, postingan langsung tampil sebagai kartu di umpan beranda, masuk hitungan umpan negara asalnya, dan dapat dicari, disukai, dikomentari, dibagikan, serta disimpan. Postingan ini tidak masuk lingkaran reels, tidak mempunyai hitung mundur, dan tidak terhapus sesudah 24 jam. Hanya pembuatnya yang dapat menghapusnya.",
+    createFeedSend: "Unggah ke umpan beranda", createFeedToast: "Postingan umpan terunggah — sekarang tampil di umpan beranda",
+    createFeedFailedTitle: "Postingan umpan ini gagal diterbitkan",
+    createReel: "Buat reels",
+    reelsEmpty: "Belum ada reels pengunjung yang masih hidup. Buat yang pertama — semua pengunjung dapat melihatnya selama 24 jam.",
+    reelOpen: (title: string) => `Buka reels pengunjung: ${title}`,
+    reelRemaining: (hours: number, minutes: number) =>
+      hours > 0 ? `${hours} jam ${minutes} menit lagi` : minutes > 0 ? `${minutes} menit lagi` : "Kurang dari satu menit lagi",
+    createReelTitle: "Buat reels pengunjung",
+    createReelText: "Reels ini terpisah dari umpan dan tidak menjadi kartu umpan. Semua pengunjung dapat melihatnya tanpa akun selama tepat 24 jam; sesudah 24 jam reels ini terhapus otomatis dan seluruhnya, beserta foto, suka, dan komentarnya. Reels ini masuk ke daftar reels negara asalnya, dan lingkaran negara hanya tampil selama masih ada reels hidup untuk negara tersebut. Pilih negara asalnya dari daftar negara yang sama dengan umpan, lingkaran negara, dan panel negara sumber. Bot pemeriksa hanya membaca tautan sumber yang wajib diisi.",
+    createReelSend: "Unggah reels saya", createReelToast: "Reels terunggah — semua pengunjung dapat melihatnya selama 24 jam",
+    createReelFailedTitle: "Reels ini gagal diterbitkan",
+    deleteReel: "Hapus reels saya", deletedReelToast: "Reels dihapus",
+    deleteReelTitle: (title: string) => `Hapus reels “${title}”?`,
+    deleteReelText: "Reels ini beserta foto, suka, dan komentarnya akan dihapus untuk semua pengunjung sekarang, sebelum masa 24 jamnya selesai. Tindakan ini tidak dapat dibatalkan.",
+    deleteReelFailed: "Reels gagal dihapus. Silakan coba lagi.",
+    reelPhoto: "Foto reels pengunjung", yourReelPhoto: "Foto reels kamu",
+    prevReel: "Reels sebelumnya", nextReel: "Reels berikutnya",
     justNow: "Baru saja",
     infoHandle: "Seret ke atas untuk membuka Tentang sepenuhnya, seret ke bawah untuk menutupnya",
+    shareHandle: "Seret ke atas untuk membuka panel bagikan sepenuhnya, seret ke bawah untuk menutupnya",
     infoTitle: "Hanya kabar baik",
     infoText: (total: number, visitor: number) =>
-      `Umpan sosial dengan satu aturan: hanya kabar baik. Umpan ini sekarang hidup — ${total} cerita dan terus bertambah, termasuk ${visitor} postingan pengunjung.`,
+      `Umpan sosial dengan satu aturan: hanya kabar baik. Umpan beranda permanen ini berisi ${total} cerita, termasuk ${visitor} postingan pengunjung. Tombol tambah pada navigasi bawah membuat postingan umpan beranda permanen. Tombol Buat reels pada panel Reels pengunjung membuat reels terpisah yang terlihat semua orang selama 24 jam sebelum terhapus.`,
     infoRuleGood: "Hanya kabar baik.",
-    infoRuleGoodText: "Setiap cerita terkurasi adalah hal baik nyata yang terjadi di dunia, diperiksa terhadap sumber bernama yang dapat dibuka dari kartunya. Postingan pengunjung berlabel “Dari kamu” dan wajib membawa tautan sumbernya sendiri.",
-    infoRuleCountry: "Postinganmu masuk negara asalnya.",
-    infoRuleCountryText: "Saat kamu membagikan kabar baik, pilih negara tempat kejadiannya: postinganmu masuk ke lingkaran cerita dan umpan negara tersebut, dan terlihat oleh semua pengunjung — pada perangkat mana pun, juga sesudah halaman dimuat ulang.",
-    infoRuleReview: "Bot pemeriksa memeriksa postingan pengunjung.",
-    infoRuleReviewText: "Sebelum postingan pengunjung tampil, bot pemeriksa hanya membaca tautan sumbernya. Bot membuka halaman itu dan memeriksa halaman tersebut benar kabar baik; judul dan isi postingan tidak diperiksa. Sumber yang kosong, mencurigakan, tidak dapat dibaca, atau bukan kabar baik akan ditolak. Postingan yang tautan sumbernya lolos langsung tampil, tanpa antrean persetujuan manual, sehingga umpan tetap cepat.",
+    infoRuleGoodText: "Setiap cerita pada umpan beranda permanen adalah hal baik nyata yang terjadi di dunia, diperiksa terhadap sumbernya yang bernama dan dapat dibuka dari kartunya. Postingan umpan pengunjung berlabel “Dari kamu”, tampil di umpan beranda dan hitungan umpan negara asalnya, serta tetap tersimpan. Postingan itu tidak pernah masuk lingkaran reels dan tidak mempunyai hitung mundur 24 jam.",
+    infoRuleCountry: "Postingan umpan dan reels masuk negaranya secara terpisah.",
+    infoRuleCountryText: "Pilih negara tempat kejadiannya. Postingan umpan beranda masuk negara itu pada umpan permanen dan hitungan umpannya, tetapi tidak masuk lingkaran reels negara tersebut. Reels masuk daftar reels negara asalnya selama 24 jam, tetapi tidak menjadi kartu umpan dan tidak masuk hitungan umpan. Suka dan komentar keduanya juga terpisah.",
+    infoRuleReview: "Bot pemeriksa memeriksa postingan umpan dan reels.",
+    infoRuleReviewText: "Sebelum postingan umpan atau reels pengunjung tampil, bot pemeriksa hanya membaca tautan sumbernya. Bot membuka halaman itu dan memeriksa halaman tersebut benar kabar baik; judul dan isi cerita tidak diperiksa. Sumber yang kosong, mencurigakan, tidak dapat dibaca, atau bukan kabar baik akan ditolak. Isi yang tautan sumbernya lolos langsung tampil di tempat isi itu dibuat, tanpa antrean persetujuan manual.",
+    infoRuleReels: "Reels pengunjung hidup selama 24 jam.",
+    infoRuleReelsText: "Reels pengunjung hanya dibuat dengan tombol Buat reels pada panel Reels pengunjung. Reels terpisah dari postingan umpan dan tidak pernah menjadi kartu umpan atau masuk hitungan umpan. Semua pengunjung dapat melihat dan membuka reels yang masih hidup tanpa akun, beserta sumber, suka, komentar, dan bagikannya; hanya pembuatnya yang dapat menghapusnya lebih awal. Tepat 24 jam sesudah dibuat, reels terhapus otomatis dan seluruhnya dari server, beserta foto, suka, dan komentarnya. Setiap reels masuk ke daftar reels negara asalnya, dan lingkaran negara hanya tampil selama masih ada reels hidup untuk negara tersebut. Daftar reels Indonesia dan Bhutan yang sudah ada berjalan dengan hitung mundur 24 jam, lalu hilang bila tidak ada reels pengunjung baru yang masih hidup untuk negara tersebut; postingan umpan permanen tidak ditampilkan pada daftar itu dan tetap tersimpan di umpan beranda. Nama negara asal selaras dengan umpan, lingkaran negara, dan panel negara sumber.",
     countLabels: ["Cerita", "Negara", "Postingan pengunjung", "Terkurasi"],
     sourcesLabel: (n: number) => `${n} sumber dalam umpan ini`, infoClose: "Kembali ke umpan",
     rot: ["baik", "hangat", "cerah", "indah"],
     loadError: "Umpan bersama tidak dapat dimuat.", retry: "Coba lagi",
-    viewOnly: "Akses ini dapat membaca umpan tetapi tidak dapat memposting.",
+    viewOnly: "Akses ini dapat membaca umpan tetapi tidak dapat membuat postingan umpan atau reels.",
     prevStory: "Cerita sebelumnya", nextStory: "Cerita berikutnya",
   },
 };
@@ -440,6 +491,12 @@ interface CountryOption {
   en: string;
   id: string;
   search: string;
+  // Only the visitor-reel form sets these: the exact country-of-origin
+  // key and names already used by the feed, country circles, and
+  // source-country panel, plus the plain country names as search
+  // variants so “France” still finds “France & Europe”.
+  key?: string;
+  variants?: string[];
 }
 
 function normName(s: string): string {
@@ -511,7 +568,7 @@ function normCountryText(s: string): string {
 }
 
 function countryVariants(c: CountryOption): string[] {
-  return [c.en, c.id, ...(CREATE_COUNTRY_ALIASES[c.code] ?? [])]
+  return [c.en, c.id, ...(c.variants ?? []), ...(CREATE_COUNTRY_ALIASES[c.code] ?? [])]
     .map(normCountryText)
     .filter(Boolean);
 }
@@ -526,7 +583,7 @@ interface CanonicalCountry {
 function canonicalCountry(c: CountryOption): CanonicalCountry {
   return {
     code: c.code,
-    key: COUNTRY_KEY_BY_CODE[c.code] ?? `country-${c.code.toLowerCase()}`,
+    key: c.key ?? COUNTRY_KEY_BY_CODE[c.code] ?? `country-${c.code.toLowerCase()}`,
     en: c.en,
     id: c.id,
   };
@@ -546,18 +603,19 @@ function regionForCountry(code: string): "id" | "sea" | "world" {
 function resolveCreateCountry(
   value: string,
   selected: CountryOption | null,
+  options: CountryOption[] = countryList(),
 ): CanonicalCountry | null {
   const raw = value.trim();
   const whole = normCountryText(raw);
   if (!whole) return null;
   if (selected) {
-    for (const name of [selected.en, selected.id].map(normCountryText)) {
+    for (const name of countryVariants(selected)) {
       if (whole === name || ` ${whole} `.indexOf(` ${name} `) !== -1) {
         return canonicalCountry(selected);
       }
     }
   }
-  const countries = countryList();
+  const countries = options;
   const segments = raw.split(/[,;|]/).map(normCountryText).filter(Boolean);
   for (let j = segments.length - 1; j >= 0; j -= 1) {
     const seg = segments[j] ?? "";
@@ -618,16 +676,38 @@ function reducedMotion(): boolean {
   );
 }
 
+// The ownership proof for a guest's posts: a random token kept only in
+// this browser. The server stores just its hash, so no other visitor can
+// see or guess it, and only this browser can delete the posts it made.
+// It is always freshly random — never a fixed value another visitor
+// could present as their own.
+function freshBrowserToken(): string {
+  if (typeof crypto.randomUUID === "function") {
+    return `${crypto.randomUUID()}-${crypto.randomUUID()}`;
+  }
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function browserToken(): string {
   const KEY = "good-news-feed-token-v1";
   try {
+    // Feed owner only: if the owner has stored the server OWNER_TOKEN in
+    // this browser (see README), present it so the server recognises the
+    // owner for comment moderation and owner-labelled posts. Visitors
+    // never have this key and simply use their random guest token.
+    const ownerToken = window.localStorage.getItem("good-news-feed-owner-token-v1");
+    if (ownerToken && ownerToken.length >= 32) return ownerToken;
     const existing = window.localStorage.getItem(KEY);
-    if (existing && existing.length >= 16) return existing;
-    const fresh = `${crypto.randomUUID()}-${crypto.randomUUID()}`;
+    if (existing && existing.length >= 32) return existing;
+    const fresh = freshBrowserToken();
     window.localStorage.setItem(KEY, fresh);
     return fresh;
   } catch {
-    return "guest-token-without-storage-0001";
+    // Without storage the token lasts only for this page view, so posts
+    // made now can still be deleted now, but not after a reload.
+    return freshBrowserToken();
   }
 }
 
@@ -635,14 +715,31 @@ async function resizePhoto(
   file: File,
 ): Promise<{ dataBase64: string; mimeType: string; preview: string }> {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("canvas unavailable");
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+  // The photo is stored as a blob in the one shared D1 database, whose
+  // row limit is 2,000,000 bytes. Compress in steps (smaller, then
+  // lower quality) until the JPEG is about 1.4 MB or less, so the
+  // stored row always stays safely below that limit. Ordinary photos
+  // pass on the first step, exactly as before.
+  const maxBase64Length = 1_866_666; // ~1.4 MB of JPEG bytes
+  const steps: { maxSide: number; quality: number }[] = [
+    { maxSide: 1280, quality: 0.82 },
+    { maxSide: 1280, quality: 0.7 },
+    { maxSide: 1024, quality: 0.62 },
+    { maxSide: 800, quality: 0.55 },
+    { maxSide: 640, quality: 0.48 },
+  ];
+  let dataUrl = "";
+  for (const step of steps) {
+    const scale = Math.min(1, step.maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("canvas unavailable");
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    dataUrl = canvas.toDataURL("image/jpeg", step.quality);
+    if ((dataUrl.split(",")[1] ?? "").length <= maxBase64Length) break;
+  }
   return {
     dataBase64: dataUrl.split(",")[1] ?? "",
     mimeType: "image/jpeg",
@@ -671,6 +768,8 @@ function curatedStory(s: (typeof CURATED)[number]): Story {
     titleId: s.tId,
     summaryEn: s.xEn,
     summaryId: s.xId,
+    contextEn: CURATED_CONTEXT[s.id]?.en ?? [],
+    contextId: CURATED_CONTEXT[s.id]?.id ?? [],
     sourceName: s.src,
     sourceUrl: s.url,
     photoUrl: s.photo,
@@ -718,6 +817,8 @@ function visitorStory(p: VisitorPost): Story {
     titleId: p.title,
     summaryEn: p.body,
     summaryId: p.body,
+    contextEn: [],
+    contextId: [],
     sourceName: p.authorName ?? "",
     sourceUrl: p.sourceUrl,
     photoUrl: p.photoUrl,
@@ -955,7 +1056,15 @@ const TICKER_COUNTRIES: ReadonlyArray<readonly [string, string]> = [
 ];
 
 /* The pastel art behind every post photo, same seeded recipe. */
-function PhotoArt({ story, big, sub }: { story: Story; big: string; sub: string }) {
+function PhotoArt({
+  story,
+  big,
+  sub,
+}: {
+  story: Story;
+  big: string;
+  sub: string;
+}) {
   const tiles = useMemo(() => {
     let seed = story.idNum * 13 + 5;
     const rnd = () => {
@@ -970,7 +1079,11 @@ function PhotoArt({ story, big, sub }: { story: Story; big: string; sub: string 
     }));
   }, [story.idNum]);
   return (
-    <div className="photo-art" aria-hidden="true" style={{ background: story.color }}>
+    <div
+      className="photo-art"
+      aria-hidden="true"
+      style={{ background: story.color }}
+    >
       {tiles.map((tile, i) => (
         <div
           key={i}
@@ -981,7 +1094,12 @@ function PhotoArt({ story, big, sub }: { story: Story; big: string; sub: string 
         </div>
       ))}
       <span className="art-hand">{sub}</span>
-      <span className="big-no">{big}</span>
+      <span
+        className="big-no"
+        style={{ "--big-chars": Math.max(big.length, 1) } as CSSProperties}
+      >
+        {big}
+      </span>
     </div>
   );
 }
@@ -1042,6 +1160,10 @@ const CREATE_ERROR_EN: Record<string, string> = {
   "Foto harus berupa gambar JPG, PNG, atau WebP.": "The photo must be a JPG, PNG, or WebP image.",
   "Foto terlalu besar.": "The photo is too large.",
   "Akses ini hanya untuk melihat, tidak dapat menulis.": "This access is view-only and cannot post.",
+  "Bot pemeriksa belum dapat dipakai di server ini, jadi postingan tidak diterbitkan. Pemilik umpan harus memeriksa pengaturan bot pemeriksa di server terlebih dahulu.":
+    "The checker bot cannot be used on this server yet, so the post was not published. The feed owner must check the checker bot settings on the server first.",
+  "Bot pemeriksa tidak dapat menilai tautan sumber saat ini, jadi postingan tidak diterbitkan. Coba lagi nanti.":
+    "The checker bot cannot judge the source link right now, so the post was not published. Try again later.",
 };
 
 function createErrorReason(message: string, lang: Lang): string {
@@ -1050,7 +1172,6 @@ function createErrorReason(message: string, lang: Lang): string {
 
 export function App() {
   const queryClient = useQueryClient();
-  const spaceViewer = useSpaceViewer();
   const [token] = useState(browserToken);
   // The old version always opens in English; the toggle switches in place.
   const [lang, setLang] = useState<Lang>("en");
@@ -1076,16 +1197,75 @@ export function App() {
       return new Set();
     }
   });
+  // Saved reels are a personal browser preference, kept apart from
+  // saved feed stories so the two never mix.
+  const [savedReels, setSavedReels] = useState<Set<number>>(() => {
+    try {
+      const raw = window.localStorage.getItem("good-news-feed-saved-reels-v1");
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      return new Set(
+        Array.isArray(parsed)
+          ? parsed.filter((x): x is number => typeof x === "number")
+          : [],
+      );
+    } catch {
+      return new Set();
+    }
+  });
   const [toast, setToast] = useState("");
   const toastTimer = useRef<number | undefined>(undefined);
   const [detail, setDetail] = useState<Story | null>(null);
   const [shareStoryState, setShareStoryState] = useState<Story | null>(null);
   const [shareNote, setShareNote] = useState("");
   const [shareCopied, setShareCopied] = useState(false);
+  // The share sheet's drag handle, working like the About sheet's:
+  // drag up to open it fully, drag down to shrink and close it, with
+  // the page behind it and the sheet's own contents moving at
+  // different depths (parallax scroll).
+  const [shareExpanded, setShareExpanded] = useState(false);
+  const [shareDragging, setShareDragging] = useState(false);
+  const shareSheetRef = useRef<HTMLDivElement>(null);
+  const shareDragRef = useRef<{
+    startY: number;
+    dy: number;
+    expanded: boolean;
+    normalHeight: number;
+    fullHeight: number;
+    lastY: number;
+    lastT: number;
+    velocity: number;
+  } | null>(null);
+  const shareTargetExpandedRef = useRef(false);
+  // The share contents are shorter than the screen, so once the sheet
+  // is fully open its scroll height no longer says how tall it rests;
+  // remember the resting height measured before it grew.
+  const shareNormalHeightRef = useRef<number | null>(null);
+  const shareClosingRef = useRef(false);
+  const shareSettleTimer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!shareStoryState) return;
+    document.body.classList.add("share-sheet-active");
+    document.body.style.setProperty("--share-parallax", "-12px");
+    document.body.style.setProperty("--share-dim", "0.55");
+    return () => {
+      document.body.classList.remove("share-sheet-active", "share-sheet-dragging");
+      document.body.style.removeProperty("--share-parallax");
+      document.body.style.removeProperty("--share-dim");
+    };
+  }, [shareStoryState]);
+  useEffect(
+    () => () => {
+      window.clearTimeout(shareSettleTimer.current);
+    },
+    [],
+  );
   const [commentStory, setCommentStory] = useState<Story | null>(null);
   const [commentDraft, setCommentDraft] = useState("");
-  const [createMode, setCreateMode] = useState<"feed" | "story">("feed");
+  // Two separate creation paths share the form fields but never the
+  // destination: the bottom plus creates a permanent home-feed post,
+  // while Create reel in the reels panel creates a 24-hour reel.
   const [createOpen, setCreateOpen] = useState(false);
+  const [createKind, setCreateKind] = useState<"feed" | "reel">("feed");
   const [infoOpen, setInfoOpen] = useState(false);
   // The About sheet's drag handle: drag up to open it fully, drag down
   // to close it, with the page behind it moving slower (parallax).
@@ -1125,14 +1305,50 @@ export function App() {
     },
     [],
   );
-  const [viewer, setViewer] = useState<{ countryKey: string; index: number } | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const pendingDeleteTimer = useRef<number | undefined>(undefined);
+  // Visitor reels: the open reel is tracked by id and always read from
+  // the shared server list, so every visitor sees the same live reels
+  // and an expired or deleted reel closes instead of lingering.
+  const [reelViewerState, setReelViewerState] = useState<{ countryKey: string; index: number } | null>(null);
+  const [reelCommentOpen, setReelCommentOpen] = useState(false);
+  const [reelCommentDraft, setReelCommentDraft] = useState("");
+  const [reelDeleteTarget, setReelDeleteTarget] = useState<VisitorReel | null>(null);
+  const [reelDeleteFailed, setReelDeleteFailed] = useState(false);
+  const reelDeleteTargetRef = useRef<VisitorReel | null>(null);
+  useEffect(() => {
+    reelDeleteTargetRef.current = reelDeleteTarget;
+  }, [reelDeleteTarget]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  // The visitor post whose creator pressed delete, waiting for the
+  // confirmation that names its title before anything is removed.
+  const [deleteTarget, setDeleteTarget] = useState<Story | null>(null);
+  const [deleteFailed, setDeleteFailed] = useState(false);
+  const deleteTargetRef = useRef<Story | null>(null);
+  useEffect(() => {
+    deleteTargetRef.current = deleteTarget;
+  }, [deleteTarget]);
+  // The comment whose Delete/Hapus was pressed, waiting for the
+  // confirmation that names it. One target serves all three comment
+  // panels: permanent feed cards, visitor reels, and the pre-existing
+  // Indonesia/Bhutan reel lists. Pressing Delete never deletes at once.
+  const [commentDeleteTarget, setCommentDeleteTarget] = useState<{
+    kind: "feed" | "reel" | "legacy";
+    id: number;
+    body: string;
+  } | null>(null);
+  const [commentDeleteFailed, setCommentDeleteFailed] = useState(false);
+  const commentDeleteTargetRef = useRef<typeof commentDeleteTarget>(null);
+  useEffect(() => {
+    commentDeleteTargetRef.current = commentDeleteTarget;
+  }, [commentDeleteTarget]);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [rotIndex, setRotIndex] = useState(0);
   const [burstKey, setBurstKey] = useState<string | null>(null);
   const [loadedPhotos, setLoadedPhotos] = useState<Set<string>>(new Set());
-  const [viewerLoaded, setViewerLoaded] = useState(false);
+  const [failedPhotos, setFailedPhotos] = useState<Set<string>>(new Set());
 
   // Create-post form state.
   const [formTitle, setFormTitle] = useState("");
@@ -1168,6 +1384,13 @@ export function App() {
   } | null>(null);
 
   const progressRef = useRef<HTMLElement>(null);
+  const navShellRef = useRef<HTMLDivElement>(null);
+  const navIslandStateRef = useRef<"expanded" | "compact" | "hidden">(
+    "expanded",
+  );
+  const navIslandLastYRef = useRef<number | null>(null);
+  const navIslandUpRef = useRef(0);
+  const navIslandDownRef = useRef(0);
   const feedListRef = useRef<HTMLDivElement>(null);
   const likedListRef = useRef<HTMLDivElement>(null);
   const savedListRef = useRef<HTMLDivElement>(null);
@@ -1179,17 +1402,57 @@ export function App() {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const photoPickRef = useRef<HTMLLabelElement>(null);
   const sourceInputRef = useRef<HTMLInputElement>(null);
-  const viewerBarRef = useRef<HTMLElement>(null);
   const createSheetRef = useRef<HTMLFormElement>(null);
 
   const feed = useQuery({
     queryKey: ["feed", token],
     queryFn: () => api.listFeed({ token }),
+    // One shared database: poll so a post another visitor creates or
+    // deletes reaches this open page without a manual reload.
+    refetchInterval: 30_000,
   });
   const data = feed.data;
-  const canWrite = data?.viewer.canWrite ?? true;
+  // Live visitor reels are shared with every visitor, account or not.
+  // The periodic refetch also lets the server delete a reel the moment
+  // its 24 hours are over, even while this page stays open.
+  const reelsQuery = useQuery({
+    queryKey: ["reels", token],
+    queryFn: () => api.listReels({ token }),
+    refetchInterval: 30_000,
+  });
+  const reelData = reelsQuery.data;
+  const liveReels = useMemo(
+    () =>
+      (reelData?.reels ?? []).filter(
+        (reel) => new Date(reel.expiresAt).getTime() > nowMs,
+      ),
+    [reelData, nowMs],
+  );
+  // Wake exactly when the next reel (or legacy list) reaches zero, so
+  // an open viewer moves off the expired reel or closes at once and
+  // its country circle disappears, instead of showing ghost content
+  // until the next periodic refetch. The server purge deletes the
+  // expired reel itself; this only keeps the open page in step.
+  useEffect(() => {
+    if (!reelData) return;
+    const now = Date.now();
+    const expiries = [
+      ...reelData.reels.map((reel) => new Date(reel.expiresAt).getTime()),
+      ...reelData.legacyCountries.map((legacy) =>
+        new Date(legacy.expiresAt).getTime(),
+      ),
+    ].filter((expiresAt) => expiresAt > now);
+    if (expiries.length === 0) return;
+    const delay = Math.min(...expiries) - now + 250;
+    const timer = window.setTimeout(() => {
+      setNowMs(Date.now());
+      void queryClient.invalidateQueries({ queryKey: ["reels"] });
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [reelData, queryClient]);
+  const canWrite = data?.viewer.canWrite ?? reelData?.viewer.canWrite ?? true;
   const isOwnerViewer = data?.viewer.isOwner ?? false;
-  const hostName = spaceViewer?.host?.name ?? null;
+  const hostName = data?.viewer.name ?? null;
 
   const stories = useMemo<Story[]>(() => {
     const visitor = (data?.posts ?? []).map(visitorStory);
@@ -1221,6 +1484,101 @@ export function App() {
       return (lang === "id" ? a.id : a.en).localeCompare(lang === "id" ? b.id : b.en);
     });
   }, [stories, lang]);
+
+  // The create forms' country list: every country already in the feed
+  // carries the exact
+  // country-of-origin key and names the feed, country circles, and
+  // source-country panel use (for example “France & Europe” /
+  // “Prancis dan Eropa”), in the active language. The chosen country
+  // is stored as that same origin country, never as free place text.
+  const reelCountryOptions = useMemo<CountryOption[]>(() => {
+    const codeByKey = new Map<string, string>();
+    for (const [code, key] of Object.entries(COUNTRY_KEY_BY_CODE)) {
+      codeByKey.set(key, code);
+    }
+    const originByCode = new Map<string, { key: string; en: string; id: string }>();
+    for (const country of countries) {
+      const code =
+        codeByKey.get(country.key) ??
+        (country.key.startsWith("country-")
+          ? country.key.slice("country-".length).toUpperCase()
+          : null);
+      if (code) originByCode.set(code, country);
+    }
+    return countryList().map((option) => {
+      const origin = originByCode.get(option.code);
+      if (!origin) return option;
+      const variants = [option.en, option.id, origin.en, origin.id];
+      return {
+        ...option,
+        en: origin.en,
+        id: origin.id,
+        key: origin.key,
+        variants,
+        search: [
+          ...variants.map(normName),
+          normName(COUNTRY_ALIASES[option.code] ?? ""),
+        ].join("|"),
+      };
+    });
+  }, [countries]);
+
+  // Country circles are the 24-hour reel lists by country of origin.
+  // A circle shows only while a live visitor reel remains for that
+  // country — plus, during their own 24-hour countdown from this
+  // change, the pre-existing Indonesia and Bhutan lists. Feed stories
+  // are permanent and never expire with a reel list.
+  // There is deliberately no country-level expiry: every visitor reel
+  // carries its own expiresAt from its own creation time and is deleted
+  // on its own, and only the pre-existing Indonesia/Bhutan lists share
+  // their legacyExpiresAt. The countdown therefore lives inside each
+  // reel in the viewer, never under the country circle.
+  interface ReelCountry {
+    key: string;
+    en: string;
+    id: string;
+    reels: VisitorReel[];
+    legacyStories: Story[];
+    legacyExpiresAt: number | null;
+  }
+  const reelCountries = useMemo<ReelCountry[]>(() => {
+    const byKey = new Map<string, ReelCountry>();
+    for (const legacy of reelData?.legacyCountries ?? []) {
+      const expiresAt = new Date(legacy.expiresAt).getTime();
+      if (expiresAt <= nowMs) continue;
+      const country = countries.find((item) => item.key === legacy.countryKey);
+      byKey.set(legacy.countryKey, {
+        key: legacy.countryKey,
+        en: legacy.countryEn,
+        id: legacy.countryId,
+        reels: [],
+        legacyStories: (country?.stories ?? []).filter(
+          (story) => story.kind === "curated",
+        ),
+        legacyExpiresAt: expiresAt,
+      });
+    }
+    for (const reel of liveReels) {
+      const existing = byKey.get(reel.countryKey);
+      if (existing) {
+        existing.reels.push(reel);
+      } else {
+        byKey.set(reel.countryKey, {
+          key: reel.countryKey,
+          en: reel.countryEn,
+          id: reel.countryId,
+          reels: [reel],
+          legacyStories: [],
+          legacyExpiresAt: null,
+        });
+      }
+    }
+    return [...byKey.values()].sort((a, b) => {
+      if (a.key === "indonesia") return -1;
+      if (b.key === "indonesia") return 1;
+      return (lang === "id" ? a.id : a.en).localeCompare(lang === "id" ? b.id : b.en);
+    });
+  }, [countries, liveReels, reelData, nowMs, lang]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -1320,6 +1678,10 @@ export function App() {
     () => queryClient.invalidateQueries({ queryKey: ["feed"] }),
     [queryClient],
   );
+  const invalidateReels = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: ["reels"] }),
+    [queryClient],
+  );
 
   const likeMutation = useMutation({
     mutationFn: (storyKey: string) => api.toggleLike({ token, storyKey }),
@@ -1332,13 +1694,47 @@ export function App() {
 
   const deletePostMutation = useMutation({
     mutationFn: (id: number) => api.deletePost({ token, id }),
-    onSuccess: () => {
-      setPendingDelete(null);
+    onSuccess: (_result, id) => {
+      const key = `post:${id}`;
+      setDeleteTarget(null);
+      setDeleteFailed(false);
+      // The story viewer closes with its post; any other panel still
+      // showing the deleted post closes too.
+      setReelViewerState(null);
+      if (detail?.key === key) setDetail(null);
+      if (commentStory?.key === key) setCommentStory(null);
+      if (shareStoryState?.key === key) setShareStoryState(null);
+      setSaved((previous) => {
+        if (!previous.has(key)) return previous;
+        const next = new Set(previous);
+        next.delete(key);
+        try {
+          window.localStorage.setItem(
+            "good-news-feed-saved-v2",
+            JSON.stringify([...next]),
+          );
+        } catch {
+          // Saved stories are a browser preference; failing to persist
+          // the removal only leaves a key no story matches any more.
+        }
+        return next;
+      });
       showToast(t.deletedToast);
       void invalidate();
     },
-    onError: (error) => showToast(error instanceof Error ? error.message : t.loadError),
+    onError: () => setDeleteFailed(true),
   });
+
+  function openDelete(story: Story) {
+    setDeleteFailed(false);
+    setDeleteTarget(story);
+  }
+
+  function cancelDelete() {
+    if (deletePostMutation.isPending) return;
+    setDeleteFailed(false);
+    setDeleteTarget(null);
+  }
 
   const commentMutation = useMutation({
     mutationFn: (args: { storyKey: string; body: string }) =>
@@ -1352,14 +1748,17 @@ export function App() {
 
   const deleteCommentMutation = useMutation({
     mutationFn: (id: number) => api.deleteComment({ token, id }),
-    onSuccess: () => void invalidate(),
-    onError: (error) => showToast(error instanceof Error ? error.message : t.loadError),
+    onSuccess: () => {
+      setCommentDeleteTarget(null);
+      setCommentDeleteFailed(false);
+      void invalidate();
+    },
+    onError: () => setCommentDeleteFailed(true),
   });
 
-  const createMutation = useMutation({
+  const createPostMutation = useMutation({
     mutationFn: (args: Parameters<typeof api.createPost>[0]) => api.createPost(args),
-    onSuccess: (_result, args) => {
-      const mode = createMode;
+    onSuccess: async () => {
       setCreateOpen(false);
       setFormTitle("");
       setFormPlace("");
@@ -1371,32 +1770,165 @@ export function App() {
       setCreateError("");
       setFormPhoto(null);
       setQuery("");
-      // The new story sits inside its country's circle, with that
-      // country's feed underneath.
-      setPage("home");
-      if (args.countryKey === "indonesia") {
-        setFilter("indonesia");
-        setWorldCountry(null);
-      } else {
-        setFilter("world");
-        setWorldCountry(args.countryKey);
-      }
+      setFilter("all");
+      setWorldCountry(null);
       setWorldOpen(false);
-      showToast(mode === "story" ? t.createStoryToast : t.createToast);
-      void invalidate();
+      setPage("home");
+      showToast(t.createFeedToast);
+      await invalidate();
       window.setTimeout(() => {
-        if (mode === "story") {
-          const btn = storiesRowRef.current?.querySelector(
-            `[data-story-country="${args.countryKey}"]`,
-          );
-          btn?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-        }
-        revealCountryFeed();
-      }, 350);
+        scrollToCountryFeedStart();
+      }, 60);
     },
     onError: (error) =>
       setCreateError(error instanceof Error ? error.message : t.loadError),
   });
+
+  const createReelMutation = useMutation({
+    mutationFn: (args: Parameters<typeof api.createReel>[0]) => api.createReel(args),
+    onSuccess: async (_result, args) => {
+      setCreateOpen(false);
+      setFormTitle("");
+      setFormPlace("");
+      setSelectedCountry(null);
+      setFormBody("");
+      setFormSource("");
+      setSourceErrorShown(false);
+      setCreateAttempted(false);
+      setCreateError("");
+      setFormPhoto(null);
+      showToast(t.createReelToast);
+      await invalidateReels();
+      setReelViewerState({ countryKey: args.countryKey, index: 0 });
+    },
+    onError: (error) =>
+      setCreateError(error instanceof Error ? error.message : t.loadError),
+  });
+
+  const deleteReelMutation = useMutation({
+    mutationFn: (id: number) => api.deleteReel({ token, id }),
+    onSuccess: (_result, id) => {
+      setReelDeleteTarget(null);
+      setReelDeleteFailed(false);
+      setReelViewerState(null);
+      setReelCommentOpen(false);
+      setSavedReels((previous) => {
+        if (!previous.has(id)) return previous;
+        const next = new Set(previous);
+        next.delete(id);
+        try {
+          window.localStorage.setItem(
+            "good-news-feed-saved-reels-v1",
+            JSON.stringify([...next]),
+          );
+        } catch {
+          // Saved reels are a browser preference only.
+        }
+        return next;
+      });
+      showToast(t.deletedReelToast);
+      void invalidateReels();
+    },
+    onError: () => setReelDeleteFailed(true),
+  });
+
+  function openReelDelete(reel: VisitorReel) {
+    setReelDeleteFailed(false);
+    setReelDeleteTarget(reel);
+  }
+
+  function cancelReelDelete() {
+    if (deleteReelMutation.isPending) return;
+    setReelDeleteFailed(false);
+    setReelDeleteTarget(null);
+  }
+
+  const reelLikeMutation = useMutation({
+    mutationFn: (reelId: number) => api.toggleReelLike({ token, reelId }),
+    onSuccess: (result) => {
+      showToast(result.liked ? t.likedToast : t.unlikedToast);
+      void invalidateReels();
+    },
+    onError: (error) => showToast(error instanceof Error ? error.message : t.loadError),
+  });
+
+  const reelCommentMutation = useMutation({
+    mutationFn: (args: { reelId: number; body: string }) =>
+      api.addReelComment({ token, reelId: args.reelId, body: args.body }),
+    onSuccess: () => {
+      setReelCommentDraft("");
+      void invalidateReels();
+    },
+    onError: (error) => showToast(error instanceof Error ? error.message : t.loadError),
+  });
+
+  const deleteReelCommentMutation = useMutation({
+    mutationFn: (id: number) => api.deleteReelComment({ token, id }),
+    onSuccess: () => {
+      setCommentDeleteTarget(null);
+      setCommentDeleteFailed(false);
+      void invalidateReels();
+    },
+    onError: () => setCommentDeleteFailed(true),
+  });
+
+  // Comments on the pre-existing Indonesia/Bhutan reel-list items use
+  // their own server table, separate from permanent feed card comments.
+  const legacyReelCommentMutation = useMutation({
+    mutationFn: (args: { countryKey: string; storyKey: string; body: string }) =>
+      api.addLegacyReelComment({
+        token,
+        countryKey: args.countryKey,
+        storyKey: args.storyKey,
+        body: args.body,
+      }),
+    onSuccess: () => {
+      setReelCommentDraft("");
+      void invalidateReels();
+    },
+    onError: (error) => showToast(error instanceof Error ? error.message : t.loadError),
+  });
+
+  const deleteLegacyReelCommentMutation = useMutation({
+    mutationFn: (id: number) => api.deleteLegacyReelComment({ token, id }),
+    onSuccess: () => {
+      setCommentDeleteTarget(null);
+      setCommentDeleteFailed(false);
+      void invalidateReels();
+    },
+    onError: () => setCommentDeleteFailed(true),
+  });
+
+  const commentDeletePending =
+    deleteCommentMutation.isPending ||
+    deleteReelCommentMutation.isPending ||
+    deleteLegacyReelCommentMutation.isPending;
+
+  function openCommentDelete(
+    kind: "feed" | "reel" | "legacy",
+    comment: { id: number; body: string },
+  ) {
+    setCommentDeleteFailed(false);
+    setCommentDeleteTarget({ kind, id: comment.id, body: comment.body });
+  }
+
+  function cancelCommentDelete() {
+    if (commentDeletePending) return;
+    setCommentDeleteFailed(false);
+    setCommentDeleteTarget(null);
+  }
+
+  function confirmCommentDelete() {
+    if (!commentDeleteTarget || commentDeletePending) return;
+    setCommentDeleteFailed(false);
+    if (commentDeleteTarget.kind === "feed") {
+      deleteCommentMutation.mutate(commentDeleteTarget.id);
+    } else if (commentDeleteTarget.kind === "reel") {
+      deleteReelCommentMutation.mutate(commentDeleteTarget.id);
+    } else {
+      deleteLegacyReelCommentMutation.mutate(commentDeleteTarget.id);
+    }
+  }
 
   function isMine(story: Story): boolean {
     return story.kind === "post" && story.canDelete && !isOwnerViewer;
@@ -1415,6 +1947,15 @@ export function App() {
   }
   function storySummary(story: Story): string {
     return lang === "id" ? story.summaryId : story.summaryEn;
+  }
+  function storyContext(story: Story): string[] {
+    return lang === "id" ? story.contextId : story.contextEn;
+  }
+  function storyBodyParagraphs(story: Story): string[] {
+    return storySummary(story)
+      .split(/\n\s*\n/)
+      .map((paragraph) => paragraph.trim())
+      .filter(Boolean);
   }
   function storyPlace(story: Story): string {
     return story.kind === "post"
@@ -1467,6 +2008,88 @@ export function App() {
       }
       return next;
     });
+  }
+
+  function reelAuthorLabel(reel: VisitorReel): string {
+    if (reel.canDelete && !isOwnerViewer) return t.you;
+    if (reel.authorName) return reel.authorName;
+    if (reel.authorKind === "owner") return hostName ?? t.owner;
+    return t.visitor;
+  }
+
+  function reelCountryLabel(reel: VisitorReel): string {
+    return lang === "id" ? reel.countryId : reel.countryEn;
+  }
+
+  function remainingLabel(expiresAtMs: number): string {
+    const remainingMs = Math.max(0, expiresAtMs - nowMs);
+    const totalMinutes = Math.floor(remainingMs / 60_000);
+    return t.reelRemaining(Math.floor(totalMinutes / 60), totalMinutes % 60);
+  }
+
+  function reelRemainingLabel(reel: VisitorReel): string {
+    return remainingLabel(new Date(reel.expiresAt).getTime());
+  }
+
+  function toggleSavedReel(reel: VisitorReel) {
+    setSavedReels((previous) => {
+      const next = new Set(previous);
+      if (next.has(reel.id)) {
+        next.delete(reel.id);
+        showToast(t.unsavedToast);
+      } else {
+        next.add(reel.id);
+        showToast(t.savedToast);
+      }
+      try {
+        window.localStorage.setItem(
+          "good-news-feed-saved-reels-v1",
+          JSON.stringify([...next]),
+        );
+      } catch {
+        /* saves simply will not persist */
+      }
+      return next;
+    });
+  }
+
+  // Sharing a reel reuses the existing share sheet; the reel itself
+  // stays separate from feed stories and their counts.
+  function reelAsStory(reel: VisitorReel): Story {
+    return {
+      key: `reel:${reel.id}`,
+      kind: "post",
+      idNum: reel.id,
+      postId: null,
+      region: reel.region,
+      cat: "yours",
+      color: "#e0f661",
+      sortMs: new Date(reel.createdAt).getTime(),
+      dateEn: "",
+      dateId: "",
+      placeEn: reel.place,
+      placeId: reel.place,
+      titleEn: reel.title,
+      titleId: reel.title,
+      summaryEn: reel.body,
+      summaryId: reel.body,
+      contextEn: [],
+      contextId: [],
+      sourceName: reel.authorName ?? "",
+      sourceUrl: reel.sourceUrl,
+      photoUrl: reel.photoUrl,
+      photoCredit: "",
+      posterBig: "",
+      posterSubEn: "",
+      posterSubId: "",
+      countryKey: reel.countryKey,
+      countryEn: reel.countryEn,
+      countryId: reel.countryId,
+      countryCode: reel.countryCode,
+      authorName: reel.authorName,
+      authorKind: reel.authorKind,
+      canDelete: false,
+    };
   }
 
   function legacyCopy(text: string): boolean {
@@ -1543,19 +2166,55 @@ export function App() {
     showPage("home");
   }
 
-  function revealCountryFeed() {
-    const first = feedListRef.current?.querySelector(".post");
-    if (!first) return;
-    const top = first.getBoundingClientRect().top;
-    if (top > window.innerHeight - 170 || top < 76) {
-      const count = document.getElementById("count-label");
-      if (count) {
-        window.scrollTo({
-          top: window.scrollY + count.getBoundingClientRect().top - 88,
-          behavior: reducedMotion() ? "auto" : "smooth",
-        });
+  // Pressing a source-country choice goes straight to that choice's
+  // feed: once the panel has closed and the filtered list is in its
+  // final place, scroll the element that actually scrolls (the
+  // generated space root, not the window) so the first resulting card
+  // starts just below the floating header. The feed container's
+  // natural position is measured through the offset chain, so neither
+  // the first card's sticky pin nor its rise-in transform can throw
+  // the destination off, and the stack is re-measured in the same
+  // moment so no covered card can linger as a ghost during the move.
+  function scrollToCountryFeedStart() {
+    const feed = feedListRef.current;
+    if (!feed?.querySelector(".post, .empty-card")) return;
+    layoutStackRef.current();
+    const scroller = resolveScroller(feed);
+    let feedTop = 0;
+    let reachedScroller = false;
+    let node: HTMLElement | null = feed;
+    while (node) {
+      feedTop += node.offsetTop;
+      const parent = node.offsetParent as HTMLElement | null;
+      if (scroller && parent === scroller) {
+        reachedScroller = true;
+        break;
       }
+      node = parent;
     }
+    if (scroller && !reachedScroller) {
+      // The offset chain skipped the scroller (it is not positioned),
+      // so feedTop is in document coordinates; convert it into the
+      // scroller's own content coordinates.
+      let scrollerTop = 0;
+      let ancestor: HTMLElement | null = scroller;
+      while (ancestor) {
+        scrollerTop += ancestor.offsetTop;
+        ancestor = ancestor.offsetParent as HTMLElement | null;
+      }
+      feedTop -= scrollerTop + scroller.clientTop;
+    }
+    const nav = document.querySelector(".nav");
+    const clearTop =
+      (nav ? nav.getBoundingClientRect().bottom + 14 : 96) -
+      (scroller ? scroller.getBoundingClientRect().top : 0);
+    const maxScroll = scroller
+      ? scroller.scrollHeight - scroller.clientHeight
+      : document.documentElement.scrollHeight - window.innerHeight;
+    const target = Math.max(0, Math.min(feedTop - clearTop, Math.max(0, maxScroll)));
+    const behavior = reducedMotion() ? "auto" : "smooth";
+    if (scroller) scroller.scrollTo({ top: target, behavior });
+    else window.scrollTo({ top: target, behavior });
   }
 
   function chooseWorldCountry(chosen: string | null) {
@@ -1564,126 +2223,209 @@ export function App() {
       setFilter("indonesia");
       setWorldCountry(null);
     } else {
+      setFilter("world");
       setWorldCountry(chosen);
     }
     if (reducedMotion()) {
       setWorldOpen(false);
-      window.setTimeout(revealCountryFeed, 40);
+      requestAnimationFrame(() => requestAnimationFrame(scrollToCountryFeedStart));
       return;
     }
     // Light the chosen country, swap the feed underneath, then shrink
-    // and fade the panel away over it while the cards rise in.
+    // and fade the panel away over it while the cards rise in; as soon
+    // as the panel is gone, glide to the first card of the chosen feed.
     setWorldClosing(true);
     setCountryAnim(true);
     window.setTimeout(() => {
       setWorldClosing(false);
       setWorldOpen(false);
-      revealCountryFeed();
+      requestAnimationFrame(() => requestAnimationFrame(scrollToCountryFeedStart));
     }, 440);
     window.setTimeout(() => setCountryAnim(false), 360 + 5 * 95 + 620);
   }
 
-  function openCreate(mode: "feed" | "story") {
+  // The two entrances are deliberately separate. The plus button in
+  // the bottom navigation creates a permanent home-feed post; only
+  // Create reel in the Visitor reels panel creates a 24-hour reel.
+  function openCreate(kind: "feed" | "reel") {
     if (!canWrite) {
       showToast(t.viewOnly);
       return;
     }
-    setCreateMode(mode);
+    setCreateKind(kind);
     setCreateAttempted(false);
+    setCreateError("");
     setCreateOpen(true);
   }
 
   // ---- stacked cards, like the old version ----
-  // Scroll mechanism: each card's covering progress is worked out from
-  // the scroll position and the card positions measured once in
-  // layoutStack, so a scroll frame never reads layout back from the
-  // browser and only ever writes to the one card being covered. Cards
-  // already covered stay hidden and untouched, and the card being
-  // covered is promoted to its own compositor layer (the .stacking
-  // class) while it shrinks and dims, so the phone does not repaint the
-  // whole card — photo, shadow, dim overlay — on every scroll frame,
-  // slow or fast. The stack look itself is unchanged: sticky pin, the
-  // next card rising over it, shrink, dim, hide once fully covered.
+  // The page does not scroll the window: the generated space root is
+  // a fixed, overflow:auto element, so window.scrollY stays 0 and
+  // window scroll events never fire while the feed moves inside that
+  // root. Reading the window was the root cause of the ghost cards —
+  // covering progress was always computed for scroll position 0, so
+  // covered cards were never shrunk, dimmed, hidden, or made
+  // untappable. The stack therefore reads and listens to the element
+  // that actually scrolls.
+  // Scroll mechanism: one source of truth. layoutStack measures each
+  // card's natural position and height once; updateStack then derives
+  // every card's state purely from the current scroll position and
+  // those measurements — no remembered progress that can go stale when
+  // a fast fling, a sudden stop, a direction reversal, or a resize
+  // skips intermediate frames. The derived state is diffed against the
+  // card's actual inline style, so anything that cleared or changed a
+  // card behind the stack's back is corrected on the next update
+  // instead of leaving a ghost fragment of an old card on screen.
+  // A card the next card has (almost) fully covered is hidden and
+  // removed from hit testing, so its buttons can neither show through
+  // nor be tapped; until that point the visible stack edge, shrink,
+  // and dim are exactly the old look. The card being covered is
+  // promoted to its own compositor layer (the .stacking class) while
+  // it shrinks and dims, so the phone does not repaint the whole
+  // card — photo, shadow, dim overlay — on every scroll frame.
   interface StackCard {
     el: HTMLElement;
     top: number;
     h: number;
     docTop: number;
-    lastP: number;
-    lastDim: number;
   }
   const stackMeta = useRef<StackCard[]>([]);
   const stackEndTop = useRef<number | null>(null);
   const stackObserver = useRef<ResizeObserver | null>(null);
   const stackContainerH = useRef(0);
   const layoutStackRef = useRef<() => void>(() => undefined);
+  // The element that actually scrolls the page, or null when the
+  // window itself scrolls. Resolved in layoutStack from the feed's
+  // ancestors; undefined until the first layout.
+  const stackScroller = useRef<HTMLElement | null | undefined>(undefined);
+
+  const resolveScroller = useCallback(
+    (from: HTMLElement | null): HTMLElement | null => {
+      let node: HTMLElement | null = from;
+      while (node && node !== document.body) {
+        const overflowY = getComputedStyle(node).overflowY;
+        if (overflowY === "auto" || overflowY === "scroll") return node;
+        node = node.parentElement;
+      }
+      const root = document.querySelector<HTMLElement>(
+        "[data-generated-space-root]",
+      );
+      if (root) {
+        const overflowY = getComputedStyle(root).overflowY;
+        if (overflowY === "auto" || overflowY === "scroll") return root;
+      }
+      return null;
+    },
+    [],
+  );
+
+  const scrollPosition = useCallback((): number => {
+    if (stackScroller.current === undefined) {
+      stackScroller.current = resolveScroller(null);
+    }
+    return stackScroller.current
+      ? stackScroller.current.scrollTop
+      : window.scrollY;
+  }, [resolveScroller]);
+
+  // Dynamic Island header: only the floating capsule changes shape.
+  // At the top it is wide. Scrolling down first springs it into a
+  // narrower centered capsule, then continued downward travel shrinks
+  // it away completely. A deliberate upward scroll brings it back as
+  // the compact capsule; further upward travel or reaching the top
+  // expands it again. Accumulated direction thresholds prevent flicker
+  // during slow scrolling, sudden stops, and direction reversals.
+  const updateIsland = useCallback(
+    (y = scrollPosition()) => {
+      const lastY = navIslandLastYRef.current;
+      navIslandLastYRef.current = y;
+      let state = navIslandStateRef.current;
+
+      if (lastY === null) {
+        state = y > 96 ? "compact" : "expanded";
+      } else if (y <= 32) {
+        state = "expanded";
+        navIslandUpRef.current = 0;
+        navIslandDownRef.current = 0;
+      } else {
+        const delta = y - lastY;
+        if (delta > 0) {
+          navIslandDownRef.current += delta;
+          navIslandUpRef.current = 0;
+          if (y > 96 && state === "expanded") state = "compact";
+          if (y > 180 && navIslandDownRef.current > 90) state = "hidden";
+        } else if (delta < 0) {
+          navIslandUpRef.current += -delta;
+          navIslandDownRef.current = 0;
+          if (state === "hidden" && navIslandUpRef.current > 18) {
+            state = "compact";
+          } else if (
+            state === "compact" &&
+            (y < 180 || navIslandUpRef.current > 150)
+          ) {
+            state = "expanded";
+            navIslandUpRef.current = 0;
+          }
+        }
+      }
+
+      if (state === navIslandStateRef.current && lastY !== null) return;
+      navIslandStateRef.current = state;
+      navShellRef.current?.classList.toggle(
+        "island-compact",
+        state === "compact",
+      );
+      navShellRef.current?.classList.toggle(
+        "island-hidden",
+        state === "hidden",
+      );
+    },
+    [scrollPosition],
+  );
 
   const updateStack = useCallback(() => {
     const meta = stackMeta.current;
     if (!meta.length) return;
-    const y = window.scrollY;
+    const y = scrollPosition();
     for (let i = 0; i < meta.length; i += 1) {
       const m = meta[i];
       if (!m) continue;
       const next = meta[i + 1];
       const nextDocTop = next ? next.docTop : stackEndTop.current;
-      if (nextDocTop === null) {
-        if (m.lastP !== 0) {
-          m.el.style.transform = "";
-          m.el.style.visibility = "";
-          m.el.style.removeProperty("--stack-dim");
-          m.el.classList.remove("stacking");
-          m.lastP = 0;
-          m.lastDim = 0;
-        }
-        continue;
+      // Covering progress of this card, from the scroll position
+      // alone. The next card rises until it pins at the same top; the
+      // end card is not sticky and keeps rising over the last card.
+      let p = 0;
+      if (nextDocTop !== null && m.h > 0) {
+        const nextTop = next ? Math.max(m.top, nextDocTop - y) : nextDocTop - y;
+        p = Math.max(0, Math.min(1, (m.top + m.h - nextTop) / m.h));
       }
-      // The next card rises until it pins at the same top; the end card
-      // is not sticky and keeps rising over the last card.
-      const nextTop = next ? Math.max(m.top, nextDocTop - y) : nextDocTop - y;
-      let p = (m.top + m.h - nextTop) / m.h;
-      p = Math.max(0, Math.min(1, p));
-      if (p <= 0) {
-        if (m.lastP !== 0) {
-          m.el.style.transform = "";
-          m.el.style.visibility = "";
-          m.el.style.removeProperty("--stack-dim");
-          m.el.classList.remove("stacking");
-          m.lastP = 0;
-          m.lastDim = 0;
-        }
-        continue;
+      // At 98.5% covered only a sliver of the stack edge remains;
+      // hiding there keeps the edge visible for the whole rise while
+      // guaranteeing a covered card never lingers into the next frame.
+      const covered = p >= 0.985;
+      const transform =
+        p <= 0 ? "" : `scale(${Number((1 - 0.055 * p).toFixed(4))})`;
+      const visibility = covered ? "hidden" : "";
+      const pointerEvents = covered ? "none" : "";
+      const dim =
+        p <= 0 ? "" : String(Number((Math.round(0.42 * p * 200) / 200).toFixed(3)));
+      const stacking = p > 0 && !covered;
+      const style = m.el.style;
+      if (style.transform !== transform) style.transform = transform;
+      if (style.visibility !== visibility) style.visibility = visibility;
+      if (style.pointerEvents !== pointerEvents) {
+        style.pointerEvents = pointerEvents;
       }
-      if (p >= 0.999) {
-        if (m.lastP < 0.999) {
-          m.el.style.transform = "scale(0.945)";
-          m.el.style.setProperty("--stack-dim", "0.42");
-          m.el.style.visibility = "hidden";
-          m.el.classList.remove("stacking");
-          m.lastP = 1;
-          m.lastDim = 0.42;
-        }
-        continue;
+      if (style.getPropertyValue("--stack-dim") !== dim) {
+        if (dim) style.setProperty("--stack-dim", dim);
+        else style.removeProperty("--stack-dim");
       }
-      if (
-        Math.abs(p - m.lastP) < 0.0004 &&
-        m.el.classList.contains("stacking")
-      ) {
-        continue;
+      if (m.el.classList.contains("stacking") !== stacking) {
+        m.el.classList.toggle("stacking", stacking);
       }
-      if (!m.el.classList.contains("stacking")) {
-        m.el.classList.add("stacking");
-      }
-      m.el.style.transform = `scale(${(1 - 0.055 * p).toFixed(4)})`;
-      m.el.style.visibility = "";
-      const dim = Math.round(0.42 * p * 200) / 200;
-      if (dim !== m.lastDim) {
-        m.el.style.setProperty("--stack-dim", dim.toFixed(3));
-        m.lastDim = dim;
-      }
-      m.lastP = p;
     }
-  }, []);
+  }, [scrollPosition]);
 
   const layoutStack = useCallback(() => {
     const container =
@@ -1695,6 +2437,7 @@ export function App() {
     const cards = container
       ? Array.from(container.querySelectorAll<HTMLElement>(".post"))
       : [];
+    stackScroller.current = resolveScroller(container);
     stackMeta.current = [];
     stackEndTop.current = null;
     if (reducedMotion()) {
@@ -1704,6 +2447,7 @@ export function App() {
         card.style.top = "";
         card.style.transform = "";
         card.style.visibility = "";
+        card.style.pointerEvents = "";
         card.style.removeProperty("--stack-dim");
         card.classList.remove("stacking");
       }
@@ -1717,57 +2461,67 @@ export function App() {
     const botClear = bottomNav
       ? Math.round(window.innerHeight - bottomNav.getBoundingClientRect().top) + 36
       : 116;
-    // Clear every card first, then measure: no read/write interleaving.
+    // Clear every card first, then measure: no read/write interleaving,
+    // and no paint can slip in between because this runs in one task.
     for (const card of cards) {
       card.style.transform = "";
       card.style.visibility = "";
+      card.style.pointerEvents = "";
       card.style.removeProperty("--stack-dim");
       card.classList.remove("stacking");
     }
-    const heights = cards.map((card) => card.offsetHeight);
-    const margins = cards.map(
-      (card) => parseFloat(getComputedStyle(card).marginBottom) || 0,
+    // Fractional used heights, not rounded offsetHeight: rounding each
+    // card would accumulate into a stale position for the later cards.
+    // Computed height is also unaffected by the shrink transform or
+    // the country-in animation, unlike a bounding rect.
+    const computed = cards.map((card) => getComputedStyle(card));
+    const heights = cards.map(
+      (card, i) => parseFloat(computed[i]?.height ?? "") || card.offsetHeight,
+    );
+    const margins = computed.map(
+      (style) => parseFloat(style.marginBottom) || 0,
     );
     const tallest = heights.reduce((max, h) => Math.max(max, h), 0);
     const top = Math.min(topClear, window.innerHeight - tallest - botClear);
-    let docTop = container
-      ? container.getBoundingClientRect().top + window.scrollY
-      : 0;
+    // Natural document position of the feed from the offset chain.
+    // Unlike a bounding rect this is not shifted by an ancestor's
+    // transform (page-in or sheet parallax) or by how far the page
+    // happens to be scrolled while measuring.
+    let docTop = 0;
+    let node: HTMLElement | null = container;
+    while (node) {
+      docTop += node.offsetTop;
+      node = node.offsetParent as HTMLElement | null;
+    }
     cards.forEach((card, i) => {
       card.style.top = `${top}px`;
       const h = heights[i] ?? 0;
-      stackMeta.current.push({
-        el: card,
-        top,
-        h,
-        docTop,
-        lastP: -1,
-        lastDim: -1,
-      });
+      stackMeta.current.push({ el: card, top, h, docTop });
       docTop += h + (margins[i] ?? 0);
     });
+    // After the loop docTop is the end card's natural position.
     const end =
       container?.querySelector(".end-card:not(.empty-card)") ?? null;
-    stackEndTop.current = end
-      ? end.getBoundingClientRect().top + window.scrollY
-      : null;
+    stackEndTop.current = end ? docTop : null;
     // Real height changes (comments opening inside a card, fonts
     // arriving) re-measure the stack so the positions above never go
     // stale. Scrolling alone never changes the container height, so
     // this stays quiet while scrolling, slow or fast.
     if (container && "ResizeObserver" in window) {
-      stackContainerH.current = container.clientHeight;
+      stackContainerH.current = container.getBoundingClientRect().height;
       stackObserver.current?.disconnect();
       const observer = new ResizeObserver((entries) => {
         const h = entries[0]?.contentRect.height ?? 0;
-        if (Math.abs(h - stackContainerH.current) < 0.5) return;
-        requestAnimationFrame(() => layoutStackRef.current());
+        if (Math.abs(h - stackContainerH.current) <= 0.5) return;
+        // Re-measure in the observer callback itself, before the next
+        // paint, so no frame is drawn from stale card positions.
+        layoutStackRef.current();
       });
       observer.observe(container);
       stackObserver.current = observer;
     }
     updateStack();
-  }, [page, updateStack]);
+  }, [page, resolveScroller, updateStack]);
   layoutStackRef.current = layoutStack;
 
   useEffect(
@@ -1778,110 +2532,219 @@ export function App() {
   );
 
   useEffect(() => {
-    const raf = requestAnimationFrame(layoutStack);
+    // Measure and apply right away, in the same task as the commit, so
+    // the first frame after a filter/page/language change already has
+    // the correct card states; the timer re-measures once fonts and
+    // photos have settled.
+    layoutStack();
     const timer = window.setTimeout(layoutStack, 350);
     return () => {
-      cancelAnimationFrame(raf);
       window.clearTimeout(timer);
     };
   }, [layoutStack, visible, likedStories, savedStories, lang, countryAnim]);
 
   useEffect(() => {
-    let ticking = false;
+    // The stack state is applied synchronously inside the scroll
+    // event, before the browser paints that scroll position, so a
+    // fast fling can never paint a frame where a covered card is
+    // still visible. An animation-frame loop then keeps deriving the
+    // state from the live scroll position on every frame while the
+    // position is still moving (momentum included, where scroll
+    // events can be throttled), and stops a few frames after the
+    // position settles. scrollend settles the final state.
+    let raf = 0;
+    let lastY = scrollPosition();
+    let stillFrames = 0;
+    const scheduleUpdate = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const y = scrollPosition();
+        updateIsland(y);
+        updateStack();
+        if (y !== lastY) {
+          lastY = y;
+          stillFrames = 0;
+        } else {
+          stillFrames += 1;
+        }
+        if (stillFrames < 4) scheduleUpdate();
+      });
+    };
     const onScroll = () => {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const scroller = stackScroller.current;
+      const max = scroller
+        ? scroller.scrollHeight - scroller.clientHeight
+        : document.documentElement.scrollHeight - window.innerHeight;
       if (progressRef.current) {
         progressRef.current.style.width = `${
-          max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0
+          max > 0 ? Math.min(100, (scrollPosition() / max) * 100) : 0
         }%`;
       }
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        ticking = false;
-        updateStack();
-      });
+      updateIsland();
+      updateStack();
+      lastY = scrollPosition();
+      stillFrames = 0;
+      scheduleUpdate();
     };
-    let resizeTicking = false;
+    const onScrollEnd = () => {
+      updateIsland();
+      updateStack();
+      lastY = scrollPosition();
+      stillFrames = 0;
+      scheduleUpdate();
+    };
+    // Size or orientation changes re-measure synchronously, before
+    // the resized frame paints, instead of one frame later.
+    let lastW = window.innerWidth;
+    let lastH = window.innerHeight;
     const onResize = () => {
-      if (resizeTicking) return;
-      resizeTicking = true;
-      requestAnimationFrame(() => {
-        resizeTicking = false;
-        layoutStack();
-      });
+      if (window.innerWidth === lastW && window.innerHeight === lastH) return;
+      lastW = window.innerWidth;
+      lastH = window.innerHeight;
+      layoutStack();
     };
+    const onOrientation = () => {
+      // Dimensions may not have settled yet; the resize that follows
+      // must not be skipped as "unchanged".
+      lastW = 0;
+      lastH = 0;
+      layoutStack();
+    };
+    const motionQuery =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+    const onMotionChange = () => {
+      layoutStack();
+    };
+    // Listen to the element that actually scrolls (the generated
+    // space root), and to the window as a fallback for environments
+    // where the window scrolls instead. Both handlers are idempotent:
+    // the state is derived from the current position and diffed
+    // against the DOM, so a duplicate event writes nothing.
+    if (stackScroller.current === undefined) {
+      stackScroller.current = resolveScroller(null);
+    }
+    const scroller = stackScroller.current;
+    updateIsland();
+    scroller?.addEventListener("scroll", onScroll, { passive: true });
+    scroller?.addEventListener("scrollend", onScrollEnd, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scrollend", onScrollEnd, { passive: true });
     window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onOrientation);
+    window.visualViewport?.addEventListener("resize", onResize);
+    motionQuery?.addEventListener?.("change", onMotionChange);
     if (document.fonts?.ready) void document.fonts.ready.then(layoutStack);
     return () => {
+      if (raf) cancelAnimationFrame(raf);
+      scroller?.removeEventListener("scroll", onScroll);
+      scroller?.removeEventListener("scrollend", onScrollEnd);
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scrollend", onScrollEnd);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onOrientation);
+      window.visualViewport?.removeEventListener("resize", onResize);
+      motionQuery?.removeEventListener?.("change", onMotionChange);
     };
-  }, [layoutStack, updateStack]);
+  }, [layoutStack, resolveScroller, scrollPosition, updateIsland, updateStack]);
 
-  // ---- full-screen story viewer ----
-  const viewerCountry = viewer
-    ? countries.find((country) => country.key === viewer.countryKey)
+  // ---- full-screen visitor-reel viewer ----
+  // One country's reel list: live visitor reels first, then — only
+  // during their 24-hour countdown — the pre-existing Indonesia or
+  // Bhutan list. Those legacy items are permanent feed stories shown
+  // in the reel list until the countdown ends; expiry removes them
+  // from this list only, never from the feed.
+  type ReelSequenceItem =
+    | { kind: "reel"; reel: VisitorReel }
+    | { kind: "legacy"; story: Story };
+  const reelViewerCountry = reelViewerState
+    ? reelCountries.find((country) => country.key === reelViewerState.countryKey)
     : undefined;
-  const viewerStory = viewerCountry?.stories[viewer?.index ?? 0];
-  const viewerPausedAt = useRef(0);
-  const viewerStart = useRef(0);
+  const reelSequence: ReelSequenceItem[] = reelViewerCountry
+    ? [
+        ...reelViewerCountry.reels.map((reel) => ({ kind: "reel" as const, reel })),
+        ...(reelViewerCountry.legacyExpiresAt !== null
+          ? reelViewerCountry.legacyStories.map((story) => ({
+              kind: "legacy" as const,
+              story,
+            }))
+          : []),
+      ]
+    : [];
+  const reelViewerIndex = reelViewerState?.index ?? -1;
+  const reelSequenceItem =
+    reelViewerIndex >= 0 ? reelSequence[reelViewerIndex] : undefined;
+  const reelViewer =
+    reelSequenceItem?.kind === "reel" ? reelSequenceItem.reel : undefined;
+  const legacyViewerStory =
+    reelSequenceItem?.kind === "legacy" ? reelSequenceItem.story : undefined;
 
-  const viewerGo = useCallback(
+  const reelViewerGo = useCallback(
     (dir: number) => {
-      setViewer((current) => {
-        if (!current || !viewerCountry) return current;
+      setReelCommentOpen(false);
+      setReelCommentDraft("");
+      setReelViewerState((current) => {
+        if (!current) return current;
         const next = current.index + dir;
-        if (next < 0) return { ...current };
-        if (next >= viewerCountry.stories.length) return null;
+        if (next < 0) return current;
+        if (next >= reelSequence.length) return null;
         return { ...current, index: next };
       });
-      setViewerLoaded(false);
     },
-    [viewerCountry],
+    [reelSequence.length],
   );
 
+  // A reel list that expires while open closes at once; the server
+  // has already removed the expired reels completely. Permanent feed
+  // stories behind a legacy list are untouched.
   useEffect(() => {
-    if (!viewer || reducedMotion()) return;
-    viewerStart.current = Date.now();
-    viewerPausedAt.current = 0;
-    const timer = window.setInterval(() => {
-      if (viewerPausedAt.current) return;
-      const pct = Math.min(100, ((Date.now() - viewerStart.current) / 6000) * 100);
-      if (viewerBarRef.current) viewerBarRef.current.style.width = `${pct}%`;
-      if (pct >= 100) viewerGo(1);
-    }, 50);
-    return () => window.clearInterval(timer);
-  }, [viewer, viewerGo]);
+    if (!reelViewerState || !reelData) return;
+    if (reelSequence.length === 0) {
+      setReelViewerState(null);
+      setReelCommentOpen(false);
+    } else if (reelViewerState.index >= reelSequence.length) {
+      setReelViewerState({
+        countryKey: reelViewerState.countryKey,
+        index: reelSequence.length - 1,
+      });
+    }
+  }, [reelViewerState, reelData, reelSequence.length]);
 
   useEffect(() => {
-    document.body.style.overflow = viewer ? "hidden" : "";
+    if (!reelSequenceItem) return;
+    document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = "";
     };
-  }, [viewer]);
+  }, [reelSequenceItem]);
 
   useEffect(() => {
-    if (!viewer) return;
+    if (!reelSequenceItem) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setViewer(null);
-      else if (event.key === "ArrowRight") viewerGo(1);
-      else if (event.key === "ArrowLeft") viewerGo(-1);
-    };
-    const onUp = () => {
-      if (viewerPausedAt.current) {
-        viewerStart.current += Date.now() - viewerPausedAt.current;
-        viewerPausedAt.current = 0;
+      // While the share sheet is open, its drag handle owns the arrow
+      // keys and Escape; the reel behind it must not move or close.
+      if (shareStoryState) return;
+      if (commentDeleteTargetRef.current) {
+        if (event.key === "Escape") cancelCommentDelete();
+        return;
       }
+      if (reelDeleteTargetRef.current) {
+        if (event.key === "Escape") cancelReelDelete();
+        return;
+      }
+      if (deleteTargetRef.current) {
+        if (event.key === "Escape") cancelDelete();
+        return;
+      }
+      if (event.key === "Escape") setReelViewerState(null);
+      else if (event.key === "ArrowRight" || event.key === "ArrowDown") reelViewerGo(1);
+      else if (event.key === "ArrowLeft" || event.key === "ArrowUp") reelViewerGo(-1);
     };
     document.addEventListener("keydown", onKey);
-    window.addEventListener("pointerup", onUp);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerup", onUp);
-    };
-  }, [viewer, viewerGo]);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [reelSequenceItem, reelViewerGo, shareStoryState]);
 
   // ---- create form: place suggestions ----
   function refreshPlaceMatches(value: string) {
@@ -1892,7 +2755,7 @@ export function App() {
       setPlaceActive(-1);
       return;
     }
-    const matches = countryList()
+    const matches = reelCountryOptions
       .map((c) => ({ c, rank: placeRank(c, q) }))
       .filter((m) => m.rank !== -1)
       .sort((a, b) => {
@@ -1952,7 +2815,11 @@ export function App() {
   const placeMissing = !formPlace.trim();
   const createCountry = placeMissing
     ? null
-    : resolveCreateCountry(formPlace.trim(), selectedCountry);
+    : resolveCreateCountry(
+        formPlace.trim(),
+        selectedCountry,
+        reelCountryOptions,
+      );
   const placeCountryMissing = !placeMissing && !createCountry;
   const bodyMissing = !formBody.trim();
   const photoMissing = !formPhoto;
@@ -1977,7 +2844,7 @@ export function App() {
 
   function submitPost(event: FormEvent) {
     event.preventDefault();
-    if (createMutation.isPending) return;
+    if (createPostMutation.isPending || createReelMutation.isPending) return;
     // All fields are required: pressing post with any field empty shows
     // the red "required" note under each empty field and moves to the
     // first one, instead of posting.
@@ -2012,7 +2879,7 @@ export function App() {
       return;
     }
     setCreateError("");
-    createMutation.mutate({
+    const args = {
       token,
       title: formTitle.trim(),
       body: formBody.trim(),
@@ -2024,7 +2891,9 @@ export function App() {
       region: regionForCountry(createCountry.code),
       sourceUrl: sourceParsed,
       photo: { dataBase64: formPhoto.dataBase64, mimeType: formPhoto.mimeType },
-    });
+    };
+    if (createKind === "feed") createPostMutation.mutate(args);
+    else createReelMutation.mutate(args);
   }
 
   // Drag the create sheet's handle down to close it, like the old form.
@@ -2061,10 +2930,10 @@ export function App() {
     document.body.style.setProperty("--info-dim", `${dim}`);
   }
   // Places the sheet for a drag of dy px from the given resting state.
-  // The sheet hangs from the top of the screen: dragging up grows its
-  // height downward until it fills the screen, dragging down from full
-  // shrinks it back, and dragging down further slides the whole sheet
-  // down under the finger.
+  // The sheet's bottom edge stays anchored to the bottom of the
+  // screen: dragging up grows its height until it fills the screen,
+  // dragging down from full shrinks it back, and dragging down
+  // further slides the whole sheet down under the finger.
   function applyInfoDrag(
     dy: number,
     expanded: boolean,
@@ -2097,8 +2966,12 @@ export function App() {
       translate = Math.max(dy * 0.25, -12);
       offset = -grow + translate;
     }
+    // The upward rubber-band past full height stretches the sheet by
+    // the same amount it lifts it, so its bottom edge never leaves
+    // the bottom of the screen and nothing peeks out below it.
+    if (translate < 0) height -= translate;
     sheet.style.height = `${height}px`;
-    sheet.style.maxHeight = `${fullHeight}px`;
+    sheet.style.maxHeight = `${Math.max(fullHeight, height)}px`;
     sheet.style.transform = `translateY(${translate}px)`;
     setInfoParallax(offset);
   }
@@ -2252,6 +3125,228 @@ export function App() {
     }
   }
 
+  // The share sheet's circled handle, with the same behaviour as the
+  // About sheet's: dragging up grows the sheet to the full height of
+  // the screen, dragging down from there shrinks it back, and dragging
+  // down further slides it away and closes it. Three depths move
+  // together while it is dragged (parallax scroll): the sheet itself
+  // follows the finger, its contents lag behind it, and the page
+  // behind moves in the same direction at about a third of the
+  // sheet's travel while the dim lightens or deepens with the sheet.
+  function setShareParallax(offset: number) {
+    const parallax = Math.max(-36, Math.min(48, -12 + offset * 0.35));
+    const dim = Math.max(0.12, Math.min(0.7, 0.55 - offset * 0.0012));
+    document.body.style.setProperty("--share-parallax", `${parallax}px`);
+    document.body.style.setProperty("--share-dim", `${dim}`);
+  }
+  // Places the sheet for a drag of dy px from the given resting state,
+  // exactly like the About sheet: dragging up grows its height until
+  // it fills the screen, dragging down from full shrinks it back, and
+  // dragging down further slides the whole sheet down under the
+  // finger. The contents move against the sheet's travel, so they
+  // seem to sit deeper inside it.
+  function applyShareDrag(
+    dy: number,
+    expanded: boolean,
+    normalHeight: number,
+    fullHeight: number,
+  ) {
+    const sheet = shareSheetRef.current;
+    if (!sheet) return;
+    const grow = fullHeight - normalHeight;
+    let height = expanded ? fullHeight : normalHeight;
+    let translate = 0;
+    let offset = expanded ? -grow : 0;
+    if (!expanded) {
+      if (dy < 0) {
+        const g = Math.min(-dy, grow);
+        const extra = Math.max(0, -dy - grow);
+        height = normalHeight + g;
+        translate = Math.max(-extra * 0.25, -12);
+        offset = -g + translate;
+      } else {
+        translate = dy;
+        offset = dy;
+      }
+    } else if (dy > 0) {
+      const s = Math.min(dy, grow);
+      height = fullHeight - s;
+      translate = Math.max(0, dy - grow);
+      offset = -grow + dy;
+    } else {
+      translate = Math.max(dy * 0.25, -12);
+      offset = -grow + translate;
+    }
+    sheet.style.height = `${height}px`;
+    sheet.style.maxHeight = `${fullHeight}px`;
+    sheet.style.transform = `translateY(${translate}px)`;
+    const content = Math.max(-30, Math.min(30, -offset * 0.16));
+    sheet.style.setProperty("--share-content-parallax", `${content}px`);
+    setShareParallax(offset);
+  }
+  // Animates the sheet to its resting state (normal or fully open),
+  // brings its contents back into place, then hands its size back to
+  // the stylesheet.
+  function settleShare(expanded: boolean, normalHeight: number, fullHeight: number) {
+    const sheet = shareSheetRef.current;
+    if (!sheet) return;
+    shareTargetExpandedRef.current = expanded;
+    shareNormalHeightRef.current = normalHeight;
+    window.clearTimeout(shareSettleTimer.current);
+    requestAnimationFrame(() => {
+      applyShareDrag(
+        expanded ? -(fullHeight - normalHeight) : 0,
+        false,
+        normalHeight,
+        fullHeight,
+      );
+      sheet.style.setProperty("--share-content-parallax", "0px");
+      setShareExpanded(expanded);
+      shareSettleTimer.current = window.setTimeout(() => {
+        sheet.style.height = "";
+        sheet.style.maxHeight = "";
+        sheet.style.transform = "";
+        sheet.style.removeProperty("--share-content-parallax");
+      }, 430);
+    });
+  }
+  function finishShareClose() {
+    shareClosingRef.current = false;
+    shareTargetExpandedRef.current = false;
+    setShareExpanded(false);
+    setShareDragging(false);
+    setShareStoryState(null);
+    const sheet = shareSheetRef.current;
+    if (sheet) {
+      sheet.style.height = "";
+      sheet.style.maxHeight = "";
+      sheet.style.transform = "";
+      sheet.style.removeProperty("--share-content-parallax");
+    }
+  }
+  function animateShareClose() {
+    if (!shareStoryState || shareClosingRef.current) return;
+    shareClosingRef.current = true;
+    const sheet = shareSheetRef.current;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!sheet || reduced) {
+      finishShareClose();
+      return;
+    }
+    setShareDragging(false);
+    document.body.classList.remove("share-sheet-dragging");
+    window.clearTimeout(shareSettleTimer.current);
+    requestAnimationFrame(() => {
+      sheet.style.transform = `translateY(${infoViewportHeight()}px)`;
+      sheet.style.setProperty("--share-content-parallax", "-30px");
+      document.body.style.setProperty("--share-parallax", "0px");
+      document.body.style.setProperty("--share-dim", "0");
+    });
+    shareSettleTimer.current = window.setTimeout(finishShareClose, 360);
+  }
+  function openShare(story: Story) {
+    window.clearTimeout(shareSettleTimer.current);
+    shareClosingRef.current = false;
+    shareTargetExpandedRef.current = false;
+    setShareExpanded(false);
+    setShareDragging(false);
+    const sheet = shareSheetRef.current;
+    if (sheet) {
+      sheet.style.height = "";
+      sheet.style.maxHeight = "";
+      sheet.style.transform = "";
+      sheet.style.removeProperty("--share-content-parallax");
+    }
+    setShareStoryState(story);
+    setShareNote("");
+    setShareCopied(false);
+  }
+  function onShareGrabPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    const sheet = shareSheetRef.current;
+    if (!sheet || shareClosingRef.current) return;
+    window.clearTimeout(shareSettleTimer.current);
+    const fullHeight = infoViewportHeight();
+    const expanded = shareTargetExpandedRef.current;
+    const normalHeight = expanded
+      ? (shareNormalHeightRef.current ??
+        Math.min(sheet.scrollHeight, fullHeight * 0.88))
+      : sheet.getBoundingClientRect().height;
+    if (!expanded) shareNormalHeightRef.current = normalHeight;
+    shareDragRef.current = {
+      startY: event.clientY,
+      dy: 0,
+      expanded,
+      normalHeight,
+      fullHeight,
+      lastY: event.clientY,
+      lastT: event.timeStamp,
+      velocity: 0,
+    };
+    setShareDragging(true);
+    document.body.classList.add("share-sheet-dragging");
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function onShareGrabPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = shareDragRef.current;
+    if (!drag) return;
+    const dt = Math.max(1, event.timeStamp - drag.lastT);
+    drag.velocity = (event.clientY - drag.lastY) / dt;
+    drag.lastY = event.clientY;
+    drag.lastT = event.timeStamp;
+    drag.dy = event.clientY - drag.startY;
+    applyShareDrag(drag.dy, drag.expanded, drag.normalHeight, drag.fullHeight);
+  }
+  function onShareGrabPointerEnd(
+    cancelled: boolean,
+    event: ReactPointerEvent<HTMLDivElement>,
+  ) {
+    const drag = shareDragRef.current;
+    shareDragRef.current = null;
+    setShareDragging(false);
+    document.body.classList.remove("share-sheet-dragging");
+    if (!drag) return;
+    const { dy, expanded, normalHeight, fullHeight } = drag;
+    // A finger that paused before lifting is not a flick.
+    const velocity = event.timeStamp - drag.lastT > 80 ? 0 : drag.velocity;
+    const grow = fullHeight - normalHeight;
+    if (cancelled) {
+      settleShare(expanded, normalHeight, fullHeight);
+    } else if (!expanded) {
+      if (dy > 110 || (dy > 40 && velocity > 0.6)) animateShareClose();
+      else if (dy < -70 || (dy < -30 && velocity < -0.5)) {
+        settleShare(true, normalHeight, fullHeight);
+      } else settleShare(false, normalHeight, fullHeight);
+    } else if (dy > grow + 110 || (dy > grow + 40 && velocity > 0.6)) {
+      animateShareClose();
+    } else if (dy > 70 || (dy > 30 && velocity > 0.5)) {
+      settleShare(false, normalHeight, fullHeight);
+    } else {
+      settleShare(true, normalHeight, fullHeight);
+    }
+  }
+  function onShareGrabKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const sheet = shareSheetRef.current;
+    if (!sheet) return;
+    const fullHeight = infoViewportHeight();
+    const expanded = shareTargetExpandedRef.current;
+    const normalHeight = expanded
+      ? (shareNormalHeightRef.current ??
+        Math.min(sheet.scrollHeight, fullHeight * 0.88))
+      : sheet.getBoundingClientRect().height;
+    if (!expanded) shareNormalHeightRef.current = normalHeight;
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!expanded) settleShare(true, normalHeight, fullHeight);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      if (expanded) settleShare(false, normalHeight, fullHeight);
+      else animateShareClose();
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      settleShare(!expanded, normalHeight, fullHeight);
+    }
+  }
+
   const commentCount = (key: string) =>
     (data?.comments ?? []).filter((comment) => comment.storyKey === key).length;
   const storyComments: FeedComment[] = commentStory
@@ -2265,14 +3360,68 @@ export function App() {
     return t.visitor;
   }
 
-  function renderPost(story: Story, index: number, total: number, listName: string) {
+  const reelComments: ReelComment[] = reelViewer
+    ? (reelData?.comments ?? []).filter((comment) => comment.reelId === reelViewer.id)
+    : [];
+
+  const legacyReelComments: LegacyReelComment[] =
+    legacyViewerStory && reelViewerCountry
+      ? (reelData?.legacyComments ?? []).filter(
+          (comment) =>
+            comment.countryKey === reelViewerCountry.key &&
+            comment.storyKey === legacyViewerStory.key,
+        )
+      : [];
+
+  function reelCommentAuthor(comment: ReelComment | LegacyReelComment): string {
+    if (comment.canDelete && !isOwnerViewer) return t.you;
+    if (comment.authorName) return comment.authorName;
+    if (comment.authorKind === "owner") return hostName ?? t.owner;
+    return t.visitor;
+  }
+
+  // Parallax press for the Comment and Share buttons only: the point
+  // where the finger or mouse lands sets the direction, and the CSS
+  // moves each layer a different distance (icon furthest, label and
+  // badge less, back plate the opposite way). Releasing clears the
+  // offset so every layer settles back into place.
+  function parallaxPress(event: ReactPointerEvent<HTMLButtonElement>) {
+    const button = event.currentTarget;
+    const rect = button.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const clamp = (value: number) => Math.max(-1, Math.min(1, value));
+    button.style.setProperty(
+      "--parallax-x",
+      String(clamp(((event.clientX - rect.left) / rect.width) * 2 - 1)),
+    );
+    button.style.setProperty(
+      "--parallax-y",
+      String(clamp(((event.clientY - rect.top) / rect.height) * 2 - 1)),
+    );
+    button.classList.add("is-parallax-pressed");
+  }
+
+  function parallaxRelease(event: ReactPointerEvent<HTMLButtonElement>) {
+    const button = event.currentTarget;
+    button.classList.remove("is-parallax-pressed");
+    button.style.removeProperty("--parallax-x");
+    button.style.removeProperty("--parallax-y");
+  }
+
+  function renderPost(
+    story: Story,
+    index: number,
+    listName: string,
+    position: number,
+  ) {
     const liked = (data?.myLikes ?? []).includes(story.key);
+    const likes = data?.likeCounts[story.key] ?? 0;
     const comments = commentCount(story.key);
     const label = countryLabel(story);
     const author = authorLabel(story);
     const poster = posterFor(story);
-    const loaded = loadedPhotos.has(story.key);
-    const pending = pendingDelete === story.key;
+    const photoFailed = failedPhotos.has(story.key);
+    const loaded = loadedPhotos.has(story.key) && !photoFailed;
     return (
       <article
         className={countryAnim && listName === "home" ? "post country-in" : "post"}
@@ -2282,7 +3431,10 @@ export function App() {
           {
             "--c": story.color,
             "--country-i": Math.min(index, 5),
-            zIndex: index + 1,
+            // Paint order strictly by feed position, visitor posts
+            // included, so a later card always covers the earlier
+            // ones in the stack and never the other way round.
+            zIndex: position + 1,
           } as CSSProperties
         }
       >
@@ -2299,16 +3451,12 @@ export function App() {
               {storyDate(story)} · {storyPlace(story)}
             </div>
           </div>
-          {story.kind === "post" ? (
+          {story.kind === "post" && (
             <span className="count-pill">{label}</span>
-          ) : (
-            <span className="count-pill">
-              {index + 1} / {total}
-            </span>
           )}
         </div>
         <div
-          className={loaded ? "photo loaded" : "photo"}
+          className={loaded ? "photo loaded" : photoFailed ? "photo failed" : "photo"}
           onDoubleClick={() => {
             setBurstKey(story.key);
             window.setTimeout(() => setBurstKey(null), 700);
@@ -2316,24 +3464,46 @@ export function App() {
           }}
         >
           <PhotoArt story={story} big={poster.big} sub={poster.sub} />
-          {story.photoUrl && (
+          {story.photoUrl && !photoFailed && (
             <>
               <img
                 className="photo-img"
                 src={story.photoUrl}
                 alt={storyTitle(story)}
-                loading={index < 2 ? "eager" : "lazy"}
+                loading={position < 2 ? "eager" : "lazy"}
+                fetchPriority={listName === "home" && position === 0 ? "high" : "auto"}
                 decoding="async"
+                ref={(node) => {
+                  if (!node || loaded || photoFailed || !node.complete) return;
+                  if (node.naturalWidth > 0) {
+                    setLoadedPhotos((previous) =>
+                      previous.has(story.key)
+                        ? previous
+                        : new Set(previous).add(story.key),
+                    );
+                  } else {
+                    setFailedPhotos((previous) =>
+                      previous.has(story.key)
+                        ? previous
+                        : new Set(previous).add(story.key),
+                    );
+                  }
+                }}
                 onLoad={() =>
-                  setLoadedPhotos((previous) => new Set(previous).add(story.key))
+                  setLoadedPhotos((previous) =>
+                    previous.has(story.key) ? previous : new Set(previous).add(story.key),
+                  )
                 }
-                onError={(event) => {
-                  event.currentTarget.remove();
+                onError={() => {
                   setLoadedPhotos((previous) => {
+                    if (!previous.has(story.key)) return previous;
                     const next = new Set(previous);
                     next.delete(story.key);
                     return next;
                   });
+                  setFailedPhotos((previous) =>
+                    previous.has(story.key) ? previous : new Set(previous).add(story.key),
+                  );
                 }}
               />
               <div className="photo-shade img-only" aria-hidden="true" />
@@ -2343,7 +3513,7 @@ export function App() {
             <span className="pchip">{t.cats[story.cat] ?? story.cat}</span>
             <span className="pchip dark">{label}</span>
           </div>
-          {story.photoUrl && (
+          {story.photoUrl && !photoFailed && (
             <p className="photo-credit img-only">
               {story.kind === "post"
                 ? isMine(story)
@@ -2351,11 +3521,6 @@ export function App() {
                   : t.visitorPhoto
                 : `${t.photo}: ${story.photoCredit}`}
             </p>
-          )}
-          {story.kind === "curated" && (
-            <span className="photo-no" aria-hidden="true">
-              {index + 1}
-            </span>
           )}
           <div className={burstKey === story.key ? "burst go" : "burst"} aria-hidden="true">
             <Motif name="heart" />
@@ -2383,57 +3548,63 @@ export function App() {
           <button
             type="button"
             className={liked ? "liked" : ""}
+            aria-label={`${t.like}: ${likes}`}
             aria-pressed={liked}
             disabled={!canWrite || likeMutation.isPending}
             onClick={() => likeMutation.mutate(story.key)}
           >
             <Icon name="heart" />
             {t.like}
+            <span className="cbadge">{likes}</span>
           </button>
           <button
             type="button"
+            className="parallax-btn parallax-comment"
+            onPointerDown={parallaxPress}
+            onPointerMove={(event) => {
+              if (event.buttons > 0) parallaxPress(event);
+            }}
+            onPointerUp={parallaxRelease}
+            onPointerCancel={parallaxRelease}
+            onPointerLeave={parallaxRelease}
             onClick={() => {
               setCommentStory(story);
               setCommentDraft("");
             }}
           >
-            <Icon name="comment" />
-            {t.comment}
+            <span className="parallax-icon" aria-hidden="true">
+              <Icon name="comment" />
+            </span>
+            <span className="parallax-label">{t.comment}</span>
             {comments > 0 && <span className="cbadge">{comments}</span>}
           </button>
           <button
             type="button"
-            onClick={() => {
-              setShareStoryState(story);
-              setShareNote("");
-              setShareCopied(false);
+            className="parallax-btn parallax-share"
+            onPointerDown={parallaxPress}
+            onPointerMove={(event) => {
+              if (event.buttons > 0) parallaxPress(event);
             }}
+            onPointerUp={parallaxRelease}
+            onPointerCancel={parallaxRelease}
+            onPointerLeave={parallaxRelease}
+            onClick={() => openShare(story)}
           >
-            <Icon name="share" />
-            {t.share}
+            <span className="parallax-icon" aria-hidden="true">
+              <Icon name="share" />
+            </span>
+            <span className="parallax-label">{t.share}</span>
           </button>
           <span className="spacer" />
           {story.canDelete && story.postId !== null && (
             <button
               type="button"
-              className={pending ? "delete-confirm" : ""}
-              aria-label={pending ? t.deleteConfirm : t.deletePost}
+              aria-label={t.deletePost}
+              title={t.deletePost}
               disabled={deletePostMutation.isPending}
-              onClick={() => {
-                if (pending) {
-                  if (story.postId !== null) deletePostMutation.mutate(story.postId);
-                } else {
-                  setPendingDelete(story.key);
-                  window.clearTimeout(pendingDeleteTimer.current);
-                  pendingDeleteTimer.current = window.setTimeout(
-                    () => setPendingDelete(null),
-                    3500,
-                  );
-                }
-              }}
+              onClick={() => openDelete(story)}
             >
               <Icon name="trash" />
-              {pending ? t.deleteConfirmShort : ""}
             </button>
           )}
           <button
@@ -2466,15 +3637,9 @@ export function App() {
   }
 
   function renderFeedList(list: Story[], listName: string) {
-    const verified = list.filter((s) => s.kind === "curated");
     let idx = 0;
-    return list.map((story) =>
-      renderPost(
-        story,
-        story.kind === "post" ? 0 : idx++,
-        verified.length,
-        listName,
-      ),
+    return list.map((story, position) =>
+      renderPost(story, story.kind === "post" ? 0 : idx++, listName, position),
     );
   }
 
@@ -2580,6 +3745,7 @@ export function App() {
     (lang === "id" ? a.id : a.en).localeCompare(lang === "id" ? b.id : b.en),
   );
   const showWorldPanel = (filter === "world" && worldOpen) || worldClosing;
+  const createPending = createPostMutation.isPending || createReelMutation.isPending;
 
   function feedAnchor(event: React.MouseEvent) {
     if (page === "home") return;
@@ -2597,7 +3763,7 @@ export function App() {
         <i ref={progressRef} />
       </div>
 
-      <div className="nav-shell">
+      <div className="nav-shell" ref={navShellRef}>
         <nav className="nav" aria-label="Main">
           <a
             className="brand"
@@ -2653,6 +3819,16 @@ export function App() {
             <div className="wrap">
               <div className="hero-grid">
                 <div>
+                  <a
+                    className="hand poidh-link"
+                    href="https://poidh.xyz/base/bounty/1627"
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="built for poidh Base Bounty 1627"
+                  >
+                    built for poidh bounty 1627
+                    <span aria-hidden="true">↗</span>
+                  </a>
                   <span className="hand hero-note">{pageText.heroNote}</span>
                   <h1>
                     <span>{pageText.heroH1a}</span>
@@ -2754,54 +3930,79 @@ export function App() {
 
                 <div className="feed-shell">
                   <div className="app-panel">
-                    <div className="stories" ref={storiesRowRef} aria-label="Stories">
-                      <button
-                        type="button"
-                        className="story story-add"
-                        aria-label={t.createStory}
-                        onClick={() => openCreate("story")}
-                      >
-                        <span className="ring">
-                          <span className="face">
-                            <Icon name="plus" />
-                          </span>
-                        </span>
-                        <span>{t.createStory}</span>
-                      </button>
-                      {countries.map((country) => {
-                        const face =
-                          country.stories.find((s) => s.kind === "curated") ??
-                          country.stories[0];
-                        const name = lang === "id" ? country.id : country.en;
-                        return (
-                          <button
-                            key={country.key}
-                            type="button"
-                            className="story"
-                            data-story-country={country.key}
-                            aria-label={`${name}: ${t.pageCount(country.stories.length)}`}
-                            onClick={() => {
-                              setViewer({ countryKey: country.key, index: 0 });
-                              setViewerLoaded(false);
-                            }}
-                          >
-                            <span className="ring">
-                              <span
-                                className="face"
-                                style={{ "--c": face?.color } as CSSProperties}
-                              >
-                                {face?.photoUrl ? (
-                                  <img src={face.photoUrl} alt="" loading="lazy" decoding="async" />
-                                ) : (
-                                  <Motif name={CAT_MOTIF[face?.cat ?? "yours"] ?? "heart"} />
-                                )}
+                    <section className="reels-panel" aria-label={t.reelsTitle}>
+                      <div className="reels-head">
+                        <div>
+                          <h3>{t.reelsTitle}</h3>
+                          <p>{t.reelsSub}</p>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn reels-create"
+                          onClick={() => openCreate("reel")}
+                        >
+                          <Icon name="plus" />
+                          {t.createReel}
+                        </button>
+                      </div>
+                      <div className="stories reels-stories" ref={storiesRowRef} aria-label={t.reelsTitle}>
+                        {reelCountries.map((country) => {
+                          const latestReel = country.reels[0];
+                          const legacyFace =
+                            country.legacyStories.find((story) => story.kind === "curated") ??
+                            country.legacyStories[0];
+                          const name = lang === "id" ? country.id : country.en;
+                          const count =
+                            country.reels.length +
+                            (country.legacyExpiresAt !== null
+                              ? country.legacyStories.length
+                              : 0);
+                          return (
+                            <button
+                              key={country.key}
+                              type="button"
+                              className="story"
+                              data-story-country={country.key}
+                              aria-label={`${name}: ${t.pageCount(count)}`}
+                              onClick={() =>
+                                setReelViewerState({ countryKey: country.key, index: 0 })
+                              }
+                            >
+                              <span className="ring">
+                                <span
+                                  className="face"
+                                  style={{ "--c": legacyFace?.color ?? "#e0f661" } as CSSProperties}
+                                >
+                                  {latestReel ? (
+                                    <img src={latestReel.photoUrl} alt="" loading="lazy" decoding="async" />
+                                  ) : legacyFace?.photoUrl ? (
+                                    <img src={legacyFace.photoUrl} alt="" loading="lazy" decoding="async" />
+                                  ) : (
+                                    <Motif name={CAT_MOTIF[legacyFace?.cat ?? "yours"] ?? "heart"} />
+                                  )}
+                                </span>
                               </span>
-                            </span>
-                            <span>{name}</span>
+                              <span>{name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {reelCountries.length === 0 && (
+                        <p className="reels-empty">{t.reelsEmpty}</p>
+                      )}
+                      {reelsQuery.isError && (
+                        <p className="field-hint">
+                          {t.loadError}{" "}
+                          <button
+                            type="button"
+                            className="comment-delete"
+                            onClick={() => void reelsQuery.refetch()}
+                          >
+                            {t.retry}
                           </button>
-                        );
-                      })}
-                    </div>
+                        </p>
+                      )}
+                    </section>
 
                     <nav className="tabs" aria-label="Feed filters">
                       {t.tabs.map(([key, label]) => (
@@ -3121,17 +4322,26 @@ export function App() {
         label={detail ? storyTitle(detail) : t.read}
       >
         {detail && (
-          <div className="sheet">
+          <div className="sheet detail-sheet">
             <div className="grab" aria-hidden="true" />
-            <span className="pchip">
-              {t.cats[detail.cat] ?? detail.cat} · {countryLabel(detail)}
-            </span>
-            <h3>{storyTitle(detail)}</h3>
-            <p>{storySummary(detail)}</p>
-            <p className="meta">
-              {storyPlace(detail)} · {storyDate(detail)} · {authorLabel(detail)}
-            </p>
-            <div className="sheet-actions">
+            <div className="detail-scroll" tabIndex={0}>
+              <span className="pchip">
+                {t.cats[detail.cat] ?? detail.cat} · {countryLabel(detail)}
+              </span>
+              <h3>{storyTitle(detail)}</h3>
+              <div className="detail-body">
+                {storyBodyParagraphs(detail).map((paragraph, index) => (
+                  <p key={`summary-${index}`}>{paragraph}</p>
+                ))}
+                {storyContext(detail).map((paragraph, index) => (
+                  <p key={`context-${index}`}>{paragraph}</p>
+                ))}
+              </div>
+              <p className="meta">
+                {storyPlace(detail)} · {storyDate(detail)} · {authorLabel(detail)}
+              </p>
+            </div>
+            <div className="sheet-actions detail-actions">
               {detail.sourceUrl && (
                 <a
                   className="btn"
@@ -3165,7 +4375,7 @@ export function App() {
       <SheetDialog
         id="share-dialog"
         open={shareStoryState !== null}
-        onClose={() => setShareStoryState(null)}
+        onClose={animateShareClose}
         label={t.shareTitle}
       >
         {shareStoryState &&
@@ -3196,8 +4406,25 @@ export function App() {
               { key: "copy", name: shareCopied ? t.copiedBtn : t.dlgCopy, bg: "#333" },
             ];
             return (
-              <div className="sheet">
-                <div className="grab" aria-hidden="true" />
+              <div
+                className={`sheet share-sheet${shareExpanded ? " share-sheet-full" : ""}${
+                  shareDragging ? " share-sheet-dragging" : ""
+                }`}
+                ref={shareSheetRef}
+              >
+                <div
+                  className="grab share-grab"
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={shareExpanded}
+                  aria-label={t.shareHandle}
+                  onPointerDown={onShareGrabPointerDown}
+                  onPointerMove={onShareGrabPointerMove}
+                  onPointerUp={(event) => onShareGrabPointerEnd(false, event)}
+                  onPointerCancel={(event) => onShareGrabPointerEnd(true, event)}
+                  onKeyDown={onShareGrabKeyDown}
+                />
+                <div className="share-sheet-content">
                 <h3>{t.shareTitle}</h3>
                 <p className="share-story">{text}</p>
                 <div className="share-grid">
@@ -3216,7 +4443,7 @@ export function App() {
                         href={option.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        onClick={() => setShareStoryState(null)}
+                        onClick={animateShareClose}
                       >
                         {inner}
                       </a>
@@ -3252,10 +4479,11 @@ export function App() {
                   <button
                     type="button"
                     className="btn ghost"
-                    onClick={() => setShareStoryState(null)}
+                    onClick={animateShareClose}
                   >
                     {t.dlgClose}
                   </button>
+                </div>
                 </div>
               </div>
             );
@@ -3289,7 +4517,7 @@ export function App() {
                             type="button"
                             className="comment-delete"
                             disabled={deleteCommentMutation.isPending}
-                            onClick={() => deleteCommentMutation.mutate(comment.id)}
+                            onClick={() => openCommentDelete("feed", comment)}
                           >
                             {t.cmtDelete}
                           </button>
@@ -3312,7 +4540,7 @@ export function App() {
               <div className="field">
                 <label htmlFor="cmt-input">{t.cmtLabel}</label>
                 <textarea
-                  {...FIELDS.addComment.body}
+                  maxLength={500} required
                   id="cmt-input"
                   rows={2}
                   placeholder={t.cmtPh}
@@ -3338,10 +4566,120 @@ export function App() {
       </SheetDialog>
 
       <SheetDialog
+        open={
+          reelCommentOpen &&
+          (reelViewer !== undefined || legacyViewerStory !== undefined)
+        }
+        onClose={() => setReelCommentOpen(false)}
+        label={t.cmtTitle}
+      >
+        {(reelViewer || legacyViewerStory) &&
+          (() => {
+            // One panel for every reel item: a visitor reel's own
+            // comments, or a pre-existing Indonesia/Bhutan list item's
+            // reel comments (never the permanent feed card comments).
+            const comments: (ReelComment | LegacyReelComment)[] = reelViewer
+              ? reelComments
+              : legacyReelComments;
+            const deletePending = reelViewer
+              ? deleteReelCommentMutation.isPending
+              : deleteLegacyReelCommentMutation.isPending;
+            const sendPending = reelViewer
+              ? reelCommentMutation.isPending
+              : legacyReelCommentMutation.isPending;
+            return (
+              <div className="sheet">
+                <div className="grab" aria-hidden="true" />
+                <h3>{t.cmtTitle}</h3>
+                <ul className="comment-list">
+                  {comments.map((comment) => {
+                    const author = reelCommentAuthor(comment);
+                    return (
+                      <li key={comment.id}>
+                        <span className="avatar" aria-hidden="true">
+                          {author.charAt(0)}
+                        </span>
+                        <span className="bubble">
+                          <b>{author}</b>
+                          {comment.body}
+                          {comment.canDelete && (
+                            <>
+                              <br />
+                              <button
+                                type="button"
+                                className="comment-delete"
+                                disabled={deletePending}
+                                onClick={() =>
+                                  openCommentDelete(
+                                    reelViewer ? "reel" : "legacy",
+                                    comment,
+                                  )
+                                }
+                              >
+                                {t.cmtDelete}
+                              </button>
+                            </>
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {comments.length === 0 && <p className="comment-empty">{t.cmtEmpty}</p>}
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const value = reelCommentDraft.trim();
+                    if (!value || !canWrite) return;
+                    if (reelViewer) {
+                      reelCommentMutation.mutate({ reelId: reelViewer.id, body: value });
+                    } else if (legacyViewerStory && reelViewerCountry) {
+                      legacyReelCommentMutation.mutate({
+                        countryKey: reelViewerCountry.key,
+                        storyKey: legacyViewerStory.key,
+                        body: value,
+                      });
+                    }
+                  }}
+                >
+                  <div className="field">
+                    <label htmlFor="reel-cmt-input">{t.cmtLabel}</label>
+                    <textarea
+                      maxLength={500} required
+                      id="reel-cmt-input"
+                      rows={2}
+                      placeholder={t.cmtPh}
+                      value={reelCommentDraft}
+                      onChange={(event) => setReelCommentDraft(event.target.value)}
+                    />
+                  </div>
+                  <div className="sheet-actions">
+                    <button
+                      type="submit"
+                      className="btn"
+                      disabled={!canWrite || sendPending}
+                    >
+                      {t.cmtSend}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      onClick={() => setReelCommentOpen(false)}
+                    >
+                      {t.dlgClose}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            );
+          })()}
+      </SheetDialog>
+
+      <SheetDialog
         id="create-dialog"
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        label={createMode === "story" ? t.createStoryTitle : t.createTitle}
+        label={createKind === "feed" ? t.createFeedTitle : t.createReelTitle}
       >
         <form className="sheet" ref={createSheetRef} onSubmit={submitPost} noValidate>
           <div
@@ -3355,12 +4693,13 @@ export function App() {
             onPointerUp={onGrabPointerUp}
             onPointerCancel={onGrabPointerUp}
           />
-          <h3>{createMode === "story" ? t.createStoryTitle : t.createTitle}</h3>
-          <p>{createMode === "story" ? t.createStoryText : t.createText}</p>
+          <h3>{createKind === "feed" ? t.createFeedTitle : t.createReelTitle}</h3>
+          <p>{createKind === "feed" ? t.createFeedText : t.createReelText}</p>
+          {/* createPost and createReel share identical field limits. */}
           <div className="field">
             <label htmlFor="create-input-title">{t.createTitleLabel}</label>
             <input
-              {...FIELDS.createPost.title}
+              maxLength={110} required
               id="create-input-title"
               ref={titleInputRef}
               type="text"
@@ -3380,7 +4719,7 @@ export function App() {
             <label htmlFor="create-input-place">{t.createPlaceLabel}</label>
             <div className="place-wrap">
               <input
-                {...FIELDS.createPost.place}
+                maxLength={60} required
                 id="create-input-place"
                 ref={placeInputRef}
                 type="text"
@@ -3463,7 +4802,7 @@ export function App() {
           <div className="field">
             <label htmlFor="create-input-body">{t.createBodyLabel}</label>
             <textarea
-              {...FIELDS.createPost.body}
+              maxLength={320} required
               id="create-input-body"
               ref={bodyInputRef}
               placeholder={t.createBodyPh}
@@ -3524,12 +4863,12 @@ export function App() {
                 {t.createPhotoRequired}
               </p>
             )}
-            <p className="field-hint">{t.createPhotoHint}</p>
+            <p className="field-hint">{createKind === "feed" ? t.createPhotoHintFeed : t.createPhotoHintReel}</p>
           </div>
           <div className="field">
             <label htmlFor="create-input-source">{t.createSourceLabel}</label>
             <input
-              {...FIELDS.createPost.sourceUrl}
+              maxLength={500} required
               id="create-input-source"
               ref={sourceInputRef}
               type="url"
@@ -3551,26 +4890,26 @@ export function App() {
           </div>
           {createError && (
             <div className="create-error" role="alert" ref={createErrorRef}>
-              <b>{t.createFailedTitle}</b>
+              <b>{createKind === "feed" ? t.createFeedFailedTitle : t.createReelFailedTitle}</b>
               <span>{createErrorReason(createError, lang)}</span>
             </div>
           )}
           <div className="sheet-actions">
             <button
               type="submit"
-              className={createMutation.isPending ? "btn is-loading" : "btn"}
-              disabled={createMutation.isPending}
-              aria-busy={createMutation.isPending || undefined}
+              className={createPending ? "btn is-loading" : "btn"}
+              disabled={createPending}
+              aria-busy={createPending || undefined}
             >
-              {createMutation.isPending ? (
+              {createPending ? (
                 <>
                   <span className="btn-spinner" aria-hidden="true" />
                   {t.createSending}
                 </>
-              ) : createMode === "story" ? (
-                t.createStorySend
+              ) : createKind === "feed" ? (
+                t.createFeedSend
               ) : (
-                t.createSend
+                t.createReelSend
               )}
             </button>
             <button
@@ -3629,6 +4968,9 @@ export function App() {
           <p>
             <b style={{ color: "var(--ink)" }}>{t.infoRuleReview}</b> {t.infoRuleReviewText}
           </p>
+          <p>
+            <b style={{ color: "var(--ink)" }}>{t.infoRuleReels}</b> {t.infoRuleReelsText}
+          </p>
           <p className="meta" style={{ marginTop: 16 }}>
             {t.sourcesLabel(stories.length)}
           </p>
@@ -3661,138 +5003,479 @@ export function App() {
         </div>
       </SheetDialog>
 
-      {viewer && viewerCountry && viewerStory && (
+      {legacyViewerStory && reelViewerCountry && (
         <div
-          className="viewer open"
+          className="viewer open reel-viewer"
           role="dialog"
           aria-modal="true"
-          aria-label={lang === "id" ? viewerCountry.id : viewerCountry.en}
+          aria-label={storyTitle(legacyViewerStory)}
         >
           <div
-            className={viewerLoaded ? "viewer-card loaded" : "viewer-card"}
-            style={{ "--c": viewerStory.color } as CSSProperties}
-            onPointerDown={() => {
-              viewerPausedAt.current = Date.now();
-            }}
+            className="viewer-card reel-card"
+            style={{ "--c": legacyViewerStory.color } as CSSProperties}
           >
-            {viewerStory.photoUrl && (
-              <>
+            <div className="reel-photo">
+              {legacyViewerStory.photoUrl && (
                 <img
-                  className="viewer-img"
-                  src={viewerStory.photoUrl}
-                  alt={storyTitle(viewerStory)}
-                  onLoad={() => setViewerLoaded(true)}
-                  onError={(event) => event.currentTarget.remove()}
+                  className="reel-img"
+                  src={legacyViewerStory.photoUrl}
+                  alt={storyTitle(legacyViewerStory)}
                 />
-                <div className="viewer-shade" aria-hidden="true" />
-              </>
-            )}
-            <div className="segments">
-              {viewerCountry.stories.map((story, i) => (
-                <i key={story.key} className={i === viewer.index ? "on" : ""}>
-                  <b
-                    ref={i === viewer.index ? viewerBarRef : undefined}
-                    style={{ width: i < viewer.index ? "100%" : "0%" }}
-                  />
-                </i>
-              ))}
-            </div>
-            <div className="viewer-head">
-              <span className="avatar" aria-hidden="true">
-                {authorLabel(viewerStory).charAt(0)}
-              </span>
-              <div className="who">
-                <div className="name-row">
-                  <span className="name">{authorLabel(viewerStory)}</span>
-                  <span className="cat-label">{t.cats[viewerStory.cat] ?? viewerStory.cat}</span>
+              )}
+              <div className="viewer-shade" aria-hidden="true" />
+              <div className="segments">
+                {reelSequence.map((item, i) => (
+                  <i
+                    key={item.kind === "reel" ? `reel-${item.reel.id}` : item.story.key}
+                    className={i === reelViewerIndex ? "on" : ""}
+                  >
+                    <b style={{ width: i <= reelViewerIndex ? "100%" : "0%" }} />
+                  </i>
+                ))}
+              </div>
+              <div className="viewer-head">
+                <span className="avatar" aria-hidden="true">
+                  {authorLabel(legacyViewerStory).charAt(0)}
+                </span>
+                <div className="who">
+                  <div className="name-row">
+                    <span className="name">{authorLabel(legacyViewerStory)}</span>
+                    <span className="cat-label">
+                      {t.cats[legacyViewerStory.cat] ?? legacyViewerStory.cat}
+                    </span>
+                  </div>
+                  {/* Inside the reel viewer every item shows its own
+                      remaining time: a legacy Indonesia/Bhutan item
+                      shows its list's countdown (those lists started
+                      together, so they end together), while a visitor
+                      reel shows the countdown from its own creation.
+                      The same story in the permanent home feed carries
+                      no countdown. */}
+                  <div className="meta">
+                    {lang === "id" ? reelViewerCountry.id : reelViewerCountry.en}
+                    {reelViewerCountry.legacyExpiresAt !== null &&
+                      ` · ${remainingLabel(reelViewerCountry.legacyExpiresAt)}`}
+                  </div>
                 </div>
-                <div className="meta">
-                  {storyDate(viewerStory)} · {storyPlace(viewerStory)}
-                </div>
+                {legacyViewerStory.kind === "post" &&
+                  legacyViewerStory.canDelete &&
+                  legacyViewerStory.postId !== null && (
+                    <button
+                      type="button"
+                      className="viewer-delete"
+                      aria-label={t.deletePost}
+                      title={t.deletePost}
+                      disabled={deletePostMutation.isPending}
+                      onClick={() => openDelete(legacyViewerStory)}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  )}
+                <button
+                  type="button"
+                  className="viewer-close"
+                  aria-label={t.dlgClose}
+                  onClick={() => setReelViewerState(null)}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
               </div>
               <button
                 type="button"
-                className="viewer-close"
-                aria-label={t.dlgClose}
-                onClick={() => setViewer(null)}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.6"
-                  strokeLinecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-              </button>
+                className="tap-zone prev"
+                aria-label={t.prevReel}
+                disabled={reelViewerIndex <= 0}
+                onClick={() => reelViewerGo(-1)}
+              />
+              <button
+                type="button"
+                className="tap-zone next"
+                aria-label={t.nextReel}
+                onClick={() => reelViewerGo(1)}
+              />
             </div>
-            <div className="viewer-poster">
-              <div className="motif">
-                <Motif name={CAT_MOTIF[viewerStory.cat] ?? "heart"} />
-              </div>
-              <p className="big">{posterFor(viewerStory).big}</p>
-              <p className="big-sub">{posterFor(viewerStory).sub}</p>
-            </div>
-            <button
-              type="button"
-              className="tap-zone prev"
-              aria-label={t.prevStory}
-              onClick={() => viewerGo(-1)}
-            />
-            <button
-              type="button"
-              className="tap-zone next"
-              aria-label={t.nextStory}
-              onClick={() => viewerGo(1)}
-            />
-            <div className="viewer-caption">
-              {viewerStory.photoUrl && (
+            <div className="viewer-caption reel-caption">
+              {legacyViewerStory.photoUrl && (
                 <p className="viewer-credit">
-                  {viewerStory.kind === "post"
-                    ? isMine(viewerStory)
+                  {legacyViewerStory.kind === "post"
+                    ? isMine(legacyViewerStory)
                       ? t.yourPhoto
                       : t.visitorPhoto
-                    : `${t.photo}: ${viewerStory.photoCredit}`}
+                    : `${t.photo}: ${legacyViewerStory.photoCredit}`}
                 </p>
               )}
-              <h3>{storyTitle(viewerStory)}</h3>
-              <p>{storySummary(viewerStory)}</p>
-              <div className="viewer-actions">
-                {viewerStory.sourceUrl ? (
+              <h3>{storyTitle(legacyViewerStory)}</h3>
+              <p>{storySummary(legacyViewerStory)}</p>
+              <p className="reel-meta">
+                {storyDate(legacyViewerStory)} · {storyPlace(legacyViewerStory)}
+                {reelViewerCountry.legacyExpiresAt !== null &&
+                  ` · ${remainingLabel(reelViewerCountry.legacyExpiresAt)}`}
+              </p>
+              <div className="viewer-actions reel-actions">
+                {legacyViewerStory.sourceUrl ? (
                   <a
                     className="btn"
-                    href={viewerStory.sourceUrl}
+                    href={legacyViewerStory.sourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
                     {t.source} ↗
                   </a>
                 ) : (
-                  <button type="button" className="btn" onClick={() => setViewer(null)}>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setReelViewerState(null)}
+                  >
                     {t.dlgClose}
                   </button>
                 )}
                 <button
                   type="button"
                   className={
-                    (data?.myLikes ?? []).includes(viewerStory.key)
+                    (data?.myLikes ?? []).includes(legacyViewerStory.key)
                       ? "viewer-like liked"
                       : "viewer-like"
                   }
-                  aria-label={t.like}
-                  aria-pressed={(data?.myLikes ?? []).includes(viewerStory.key)}
+                  aria-label={`${t.like}: ${data?.likeCounts[legacyViewerStory.key] ?? 0}`}
+                  aria-pressed={(data?.myLikes ?? []).includes(legacyViewerStory.key)}
                   disabled={!canWrite || likeMutation.isPending}
-                  onClick={() => likeMutation.mutate(viewerStory.key)}
+                  onClick={() => likeMutation.mutate(legacyViewerStory.key)}
                 >
                   <Icon name="heart" />
+                  <span>{data?.likeCounts[legacyViewerStory.key] ?? 0}</span>
+                </button>
+              </div>
+              <div className="reel-action-row">
+                <button
+                  type="button"
+                  aria-label={`${t.comment}: ${legacyReelComments.length}`}
+                  onClick={() => setReelCommentOpen(true)}
+                >
+                  <Icon name="comment" />
+                  {t.comment} {legacyReelComments.length}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t.share}
+                  onClick={() => openShare(legacyViewerStory)}
+                >
+                  <Icon name="share" />
+                  {t.share}
                 </button>
               </div>
             </div>
           </div>
         </div>
       )}
+
+      {reelViewer && (
+        <div
+          className="viewer open reel-viewer"
+          role="dialog"
+          aria-modal="true"
+          aria-label={reelViewer.title}
+        >
+          <div className="viewer-card reel-card" style={{ "--c": "#e0f661" } as CSSProperties}>
+            <div className="reel-photo">
+              <img
+                className="reel-img"
+                src={reelViewer.photoUrl}
+                alt={reelViewer.title}
+              />
+              <div className="viewer-shade" aria-hidden="true" />
+              <div className="segments">
+                {reelSequence.map((item, i) => (
+                  <i
+                    key={item.kind === "reel" ? `reel-${item.reel.id}` : item.story.key}
+                    className={i === reelViewerIndex ? "on" : ""}
+                  >
+                    <b style={{ width: i <= reelViewerIndex ? "100%" : "0%" }} />
+                  </i>
+                ))}
+              </div>
+              <div className="viewer-head">
+                <span className="avatar" aria-hidden="true">
+                  {reelAuthorLabel(reelViewer).charAt(0)}
+                </span>
+                <div className="who">
+                  <div className="name-row">
+                    <span className="name">{reelAuthorLabel(reelViewer)}</span>
+                    <span className="cat-label">{t.reelsTitle}</span>
+                  </div>
+                  <div className="meta">
+                    {reelCountryLabel(reelViewer)} · {reelRemainingLabel(reelViewer)}
+                  </div>
+                </div>
+                {reelViewer.canDelete && (
+                  <button
+                    type="button"
+                    className="viewer-delete"
+                    aria-label={t.deleteReel}
+                    title={t.deleteReel}
+                    disabled={deleteReelMutation.isPending}
+                    onClick={() => openReelDelete(reelViewer)}
+                  >
+                    <Icon name="trash" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="viewer-close"
+                  aria-label={t.dlgClose}
+                  onClick={() => setReelViewerState(null)}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              </div>
+              <button
+                type="button"
+                className="tap-zone prev"
+                aria-label={t.prevReel}
+                disabled={reelViewerIndex <= 0}
+                onClick={() => reelViewerGo(-1)}
+              />
+              <button
+                type="button"
+                className="tap-zone next"
+                aria-label={t.nextReel}
+                onClick={() => reelViewerGo(1)}
+              />
+            </div>
+            <div className="viewer-caption reel-caption">
+              <p className="viewer-credit">
+                {reelViewer.canDelete && !isOwnerViewer ? t.yourReelPhoto : t.reelPhoto}
+              </p>
+              <h3>{reelViewer.title}</h3>
+              <p>{reelViewer.body}</p>
+              <p className="reel-meta">
+                {reelViewer.place} · {reelCountryLabel(reelViewer)} ·{" "}
+                {reelRemainingLabel(reelViewer)}
+              </p>
+              <div className="viewer-actions reel-actions">
+                <a
+                  className="btn"
+                  href={reelViewer.sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t.source} ↗
+                </a>
+                <button
+                  type="button"
+                  className={
+                    (reelData?.myLikes ?? []).includes(reelViewer.id)
+                      ? "viewer-like liked"
+                      : "viewer-like"
+                  }
+                  aria-label={`${t.like}: ${reelData?.likeCounts[String(reelViewer.id)] ?? 0}`}
+                  aria-pressed={(reelData?.myLikes ?? []).includes(reelViewer.id)}
+                  disabled={!canWrite || reelLikeMutation.isPending}
+                  onClick={() => reelLikeMutation.mutate(reelViewer.id)}
+                >
+                  <Icon name="heart" />
+                  <span>{reelData?.likeCounts[String(reelViewer.id)] ?? 0}</span>
+                </button>
+              </div>
+              <div className="reel-action-row">
+                <button
+                  type="button"
+                  aria-label={`${t.comment}: ${reelComments.length}`}
+                  onClick={() => setReelCommentOpen(true)}
+                >
+                  <Icon name="comment" />
+                  {t.comment} {reelComments.length}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t.share}
+                  onClick={() => openShare(reelAsStory(reelViewer))}
+                >
+                  <Icon name="share" />
+                  {t.share}
+                </button>
+                <button
+                  type="button"
+                  className={savedReels.has(reelViewer.id) ? "on" : ""}
+                  aria-label={t.save}
+                  aria-pressed={savedReels.has(reelViewer.id)}
+                  onClick={() => toggleSavedReel(reelViewer)}
+                >
+                  <Icon name="bookmark" />
+                  {t.save}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {reelDeleteTarget && (
+        <div
+          className="delete-dialog-backdrop"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) cancelReelDelete();
+          }}
+        >
+          <div
+            className="delete-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="reel-delete-dialog-title"
+            aria-describedby="reel-delete-dialog-text"
+          >
+            <h3 id="reel-delete-dialog-title">{t.deleteReelTitle(reelDeleteTarget.title)}</h3>
+            <p id="reel-delete-dialog-text">{t.deleteReelText}</p>
+            {reelDeleteFailed && (
+              <p className="delete-dialog-error" role="alert">
+                {t.deleteReelFailed}
+              </p>
+            )}
+            <div className="delete-dialog-actions">
+              <button
+                type="button"
+                className="btn white"
+                autoFocus
+                disabled={deleteReelMutation.isPending}
+                onClick={cancelReelDelete}
+              >
+                {t.deleteCancel}
+              </button>
+              <button
+                type="button"
+                className="btn delete-dialog-confirm"
+                disabled={deleteReelMutation.isPending}
+                aria-busy={deleteReelMutation.isPending}
+                onClick={() => {
+                  setReelDeleteFailed(false);
+                  deleteReelMutation.mutate(reelDeleteTarget.id);
+                }}
+              >
+                {deleteReelMutation.isPending ? t.deleting : t.deleteAction}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && deleteTarget.postId !== null && (
+        <div
+          className="delete-dialog-backdrop"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) cancelDelete();
+          }}
+        >
+          <div
+            className="delete-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-dialog-title"
+            aria-describedby="delete-dialog-text"
+          >
+            <h3 id="delete-dialog-title">{t.deleteTitle(storyTitle(deleteTarget))}</h3>
+            <p id="delete-dialog-text">{t.deleteText}</p>
+            {deleteFailed && (
+              <p className="delete-dialog-error" role="alert">
+                {t.deleteFailed}
+              </p>
+            )}
+            <div className="delete-dialog-actions">
+              <button
+                type="button"
+                className="btn white"
+                autoFocus
+                disabled={deletePostMutation.isPending}
+                onClick={cancelDelete}
+              >
+                {t.deleteCancel}
+              </button>
+              <button
+                type="button"
+                className="btn delete-dialog-confirm"
+                disabled={deletePostMutation.isPending}
+                aria-busy={deletePostMutation.isPending}
+                onClick={() => {
+                  if (deleteTarget.postId !== null) {
+                    setDeleteFailed(false);
+                    deletePostMutation.mutate(deleteTarget.postId);
+                  }
+                }}
+              >
+                {deletePostMutation.isPending ? t.deleting : t.deleteAction}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Comment deletion confirmation. It is its own modal dialog so it
+          stacks above the comment sheet (also a modal dialog) instead of
+          hiding behind it; Cancel keeps the comment and returns to the
+          panel, Delete is what actually removes it. */}
+      <SheetDialog
+        id="comment-delete-dialog"
+        open={commentDeleteTarget !== null}
+        onClose={cancelCommentDelete}
+        label={t.deleteCommentTitle}
+      >
+        {commentDeleteTarget && (
+          <div
+            className="delete-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="comment-delete-dialog-title"
+            aria-describedby="comment-delete-dialog-text"
+          >
+            <h3 id="comment-delete-dialog-title">{t.deleteCommentTitle}</h3>
+            <p id="comment-delete-dialog-text">
+              {t.deleteCommentText(commentDeleteTarget.body)}
+            </p>
+            {commentDeleteFailed && (
+              <p className="delete-dialog-error" role="alert">
+                {t.deleteCommentFailed}
+              </p>
+            )}
+            <div className="delete-dialog-actions">
+              <button
+                type="button"
+                className="btn white"
+                autoFocus
+                disabled={commentDeletePending}
+                onClick={cancelCommentDelete}
+              >
+                {t.deleteCancel}
+              </button>
+              <button
+                type="button"
+                className="btn delete-dialog-confirm"
+                disabled={commentDeletePending}
+                aria-busy={commentDeletePending}
+                onClick={confirmCommentDelete}
+              >
+                {commentDeletePending ? t.deleting : t.deleteAction}
+              </button>
+            </div>
+          </div>
+        )}
+      </SheetDialog>
 
       <div className={toast ? "toast show" : "toast"} role="status">
         {toast}

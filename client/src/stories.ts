@@ -55,3 +55,256 @@ export const CURATED: CuratedStory[] = [
   {"id": 21, "region": "world", "cat": "health", "color": "#e0f661", "d": 20261209, "dateEn": "Dec 2026", "dateId": "Des 2026", "placeEn": "Worldwide", "placeId": "Seluruh dunia", "src": "UN News", "url": "https://news.un.org/en/story/2026/12/1168965", "tEn": "Malaria efforts have saved 15 million lives", "tId": "Upaya malaria menyelamatkan 15 juta jiwa", "xEn": "WHO estimates global efforts since 2000 have prevented 2.5 billion cases and saved 15 million lives, with vaccines now in 25 countries.", "xId": "WHO memperkirakan upaya global sejak 2000 mencegah 2,5 miliar kasus dan menyelamatkan 15 juta jiwa, dengan vaksin kini di 25 negara.", "countryKey": "worldwide", "countryEn": "Worldwide", "countryId": "Seluruh dunia", "posterBig": "15M", "posterSubEn": "lives saved from malaria", "posterSubId": "jiwa diselamatkan dari malaria", "photo": story21},
   {"id": 22, "region": "sea", "cat": "wildlife", "color": "#aac2aa", "d": 20261130, "dateEn": "Nov 2026", "dateId": "Nov 2026", "placeEn": "Salak Phra, Thailand", "placeId": "Salak Phra, Thailand", "src": "Humanitarian Explorer (Mongabay)", "url": "https://humanitarianexplorer.org/stories/tigers-cubs-return-salak-phra-thailand-sanctuary-2026-11-30", "tEn": "Five tigers return to Thailand's oldest sanctuary", "tId": "Lima harimau kembali ke suaka tertua Thailand", "xEn": "Camera traps recorded five tigers, including two cubs, in Salak Phra after prey populations were restored since 2011.", "xId": "Kamera jebak merekam lima harimau termasuk dua anak di Salak Phra setelah mangsa dipulihkan sejak 2011.", "countryKey": "thailand", "countryEn": "Thailand", "countryId": "Thailand", "posterBig": "5", "posterSubEn": "tigers back in Salak Phra", "posterSubId": "harimau kembali ke Salak Phra", "photo": story22},
 ];
+
+// Longer Read story context, written from each story's named source page.
+// These paragraphs add source context only; card titles and summaries above
+// remain unchanged.
+export interface CuratedContext {
+  en: string[];
+  id: string[];
+}
+
+export const CURATED_CONTEXT: Record<number, CuratedContext> = {
+  1: {
+    en: [
+      "Fangsheng 2026 Surabaya brought together hundreds of participants from different Buddhist traditions on 20 December 2026. Before the release, Ecological Observation and Wetlands Conservation tested the water at three sampling points and found conditions suitable for the animals. A morning prayer followed Mahayana, Vajrayana, and Theravada traditions, and Surabaya deputy mayor Armuji also attended.",
+      "The animals had been rescued from the food supply chain, where they faced slaughter. Participants released them by boat under ecological guidance, while seven turtles were taken separately to a freshwater river that better matched their habitat. Donations from 307 people also supported a planned tree-planting programme around a spring catchment in Malang.",
+      "For the organizers, freeing animals was also a practice in releasing hatred, greed, and selfishness. The event therefore linked compassion for individual creatures with longer-term care for water, habitat, and the wider ecosystem.",
+    ],
+    id: [
+      "Fangsheng 2026 Surabaya mempertemukan ratusan peserta dari berbagai tradisi Buddha pada 20 Desember 2026. Sebelum pelepasan, Ecological Observation and Wetlands Conservation menguji air di tiga titik pengambilan sampel dan menilai kondisinya sesuai bagi hewan. Doa pagi dilaksanakan mengikuti tradisi Mahayana, Vajrayana, dan Theravada, sedangkan Wakil Wali Kota Surabaya Armuji turut hadir.",
+      "Hewan-hewan itu diselamatkan dari rantai pasokan pangan ketika terancam disembelih. Peserta melepaskannya dengan perahu di bawah panduan ekologis, sedangkan tujuh kura-kura dibawa terpisah ke sungai air tawar yang lebih sesuai dengan habitatnya. Donasi dari 307 orang juga mendukung rencana penanaman pohon di kawasan tangkapan mata air di Malang.",
+      "Bagi penyelenggara, membebaskan hewan juga merupakan latihan melepaskan kebencian, keserakahan, dan keegoisan. Karena itu, acara ini menghubungkan welas asih kepada makhluk hidup dengan perawatan jangka panjang terhadap air, habitat, dan ekosistem yang lebih luas.",
+    ],
+  },
+  2: {
+    en: [
+      "The latest release returned six orangutans to Mentatai Resort in Melawi District on 14–15 December 2026. Three had completed rehabilitation after experiences that included confinement in a bird cage, isolation in an oil palm plantation, and illegal captivity. The other three had been rescued from areas affected by forest fires in Ketapang and Kayong Utara.",
+      "Before release, the rehabilitated orangutans were assessed for health and behaviour. Monitoring showed that they could build nests, find food, travel through the forest, and generally avoid people. Park managers also assessed vegetation, food, water, and human disturbance when selecting the release area within the roughly 234,624-hectare national park.",
+      "The eight wild-born infants matter because release alone does not prove long-term survival. Continued monitoring, patrols, and habitat protection are needed to show that rehabilitated orangutans can feed themselves, establish home ranges, avoid threats, and reproduce. Their survival also helps tropical forests regenerate because orangutans disperse seeds.",
+    ],
+    id: [
+      "Pelepasan terbaru mengembalikan enam orangutan ke Resort Mentatai, Kabupaten Melawi, pada 14–15 Desember 2026. Tiga di antaranya telah menyelesaikan rehabilitasi setelah mengalami pengalaman berupa dikurung dalam sangkar burung, ditemukan sendirian di perkebunan kelapa sawit, dan dipelihara secara ilegal. Tiga lainnya diselamatkan dari wilayah terdampak kebakaran hutan di Ketapang dan Kayong Utara.",
+      "Sebelum dilepas, kesehatan dan perilaku orangutan hasil rehabilitasi dinilai. Pemantauan menunjukkan bahwa mereka mampu membuat sarang, mencari makanan, bergerak melalui hutan, dan umumnya menghindari manusia. Pengelola taman juga menilai tumbuhan, makanan, air, dan gangguan manusia ketika memilih lokasi pelepasan di taman nasional seluas sekitar 234.624 hektare itu.",
+      "Delapan bayi yang lahir di alam liar penting karena pelepasan saja tidak membuktikan kelangsungan hidup jangka panjang. Pemantauan, patroli, dan perlindungan habitat tetap diperlukan untuk memastikan orangutan hasil rehabilitasi dapat mencari makanan, membentuk wilayah jelajah, menghindari ancaman, dan berkembang biak. Kelangsungan hidup mereka juga membantu hutan tropis beregenerasi karena orangutan menyebarkan biji.",
+    ],
+  },
+  3: {
+    en: [
+      "The awards were presented at Balai Sudirman in Jakarta on 1 December 2026, marking twenty years since Adiwiyata began with ten schools. Of the 2,018 recipients, 1,724 received the National level and 294 reached the Mandiri level. SLB Negeri Banyuasin in South Sumatra was the only special school proposed that year and passed every stage of assessment.",
+      "At the same time, 3,054 schools joined the thirty-day Tobat Ekologis behaviour-change programme, about 15 percent above the original target. Participation included eight schools in Highland Papua and 1,028 education units under the Ministry of Religious Affairs. The distribution remained uneven, however, with Java receiving 1,306 awards and East Java recording the highest provincial total.",
+      "The ministry asked schools to place the activities in duty rosters, rules, and budgets, mentor nearby schools, expand beyond Java, and measure reductions in waste, water, and electricity use. A one-participant-one-tree campaign could produce more than 50,000 trees, while environmental learning was also linked to future green jobs.",
+    ],
+    id: [
+      "Penghargaan diserahkan di Balai Sudirman, Jakarta, pada 1 Desember 2026, menandai dua puluh tahun sejak Adiwiyata dimulai dengan sepuluh sekolah. Dari 2.018 penerima, 1.724 sekolah meraih tingkat Nasional dan 294 sekolah mencapai tingkat Mandiri. SLB Negeri Banyuasin di Sumatera Selatan menjadi satu-satunya sekolah luar biasa yang diusulkan pada tahun itu dan berhasil melewati seluruh tahap penilaian.",
+      "Pada saat yang sama, 3.054 sekolah mengikuti program perubahan perilaku Tobat Ekologis selama tiga puluh hari, atau sekitar 15 persen di atas target awal. Peserta mencakup delapan sekolah di Papua Pegunungan dan 1.028 satuan pendidikan di bawah Kementerian Agama. Namun, persebarannya masih belum merata karena Pulau Jawa menerima 1.306 penghargaan dan Jawa Timur mencatat jumlah tertinggi di tingkat provinsi.",
+      "Kementerian meminta sekolah memasukkan kegiatan tersebut ke jadwal piket, tata tertib, dan anggaran; membina sekolah di sekitarnya; memperluas gerakan ke luar Jawa; serta mengukur penurunan sampah, penggunaan air, dan listrik. Gerakan satu peserta satu pohon dapat menghasilkan lebih dari 50.000 pohon, sedangkan pembelajaran lingkungan juga dikaitkan dengan pekerjaan hijau pada masa depan.",
+    ],
+  },
+  4: {
+    en: [
+      "Cimahi presented the awards during its 2026 Environmental Awards night on 16 December at the Public Service Mall ballroom. Mayor Ngatiyana recognised fourteen neighbourhood units in the Climate Village Programme, six schools at the national Adiwiyata level, one recipient of the Raksa Prasada Award, and fifteen schools in the Tobat Ekologis programme.",
+      "Waste-management worker Suryana received the special Kahuripan Hero Award for his dedication to cleanliness and waste services. Four business partners were also recognised for supporting the climate-village work. Two neighbourhoods reached the Lestari level, one reached Utama, and eleven received Madya.",
+      "City environment chief Chanifah Listyarini said the recognition should encourage other neighbourhoods and schools to adopt waste reduction, reuse and recycling, greening, water conservation, and productive land use. The awards therefore treated residents, schools, public workers, government, and businesses as parts of one local climate-resilience effort.",
+    ],
+    id: [
+      "Pemerintah Kota Cimahi menyerahkan penghargaan tersebut dalam Malam Puncak Anugerah Lingkungan Hidup Tahun 2026 pada 16 Desember di Ballroom Mal Pelayanan Publik. Wali Kota Ngatiyana memberikan apresiasi kepada empat belas rukun warga dalam Program Kampung Iklim, enam sekolah penerima Adiwiyata Nasional, satu penerima Anugerah Raksa Prasada, dan lima belas sekolah peserta Tobat Ekologis.",
+      "Petugas pengelola sampah Suryana menerima penghargaan khusus Anugerah Pahlawan Kahuripan atas pengabdiannya dalam kebersihan dan pengelolaan sampah. Empat mitra usaha juga diapresiasi karena mendukung kegiatan kampung iklim. Dua rukun warga mencapai predikat Lestari, satu rukun warga mencapai predikat Utama, dan sebelas rukun warga menerima predikat Madya.",
+      "Kepala Dinas Lingkungan Hidup Chanifah Listyarini menyatakan penghargaan tersebut diharapkan mendorong rukun warga dan sekolah lain menerapkan pengurangan, penggunaan kembali, dan daur ulang sampah; penghijauan; konservasi air; serta pemanfaatan lahan. Karena itu, penghargaan ini memandang warga, sekolah, petugas publik, pemerintah, dan dunia usaha sebagai bagian dari satu upaya ketahanan iklim setempat.",
+    ],
+  },
+  5: {
+    en: [
+      "Surabaya’s thirty-five Adiwiyata awards comprised twenty-six schools at the National level and nine at the Mandiri level. They were presented in Jakarta on 1 December 2026. Mandiri schools must already hold the National award and mentor at least two other schools in developing an environmentally caring culture.",
+      "The city also received two Climate Village Programme trophies. RW 09 in Rungkut Kidul reached the Lestari level, while RW 05 in Menanggal received the Utama trophy. Mayor Eri Cahyadi was recognised as a programme mentor for the city government’s policies, guidance, facilitation, and cross-sector collaboration.",
+      "Assessment covers climate adaptation, mitigation, and continuing community support. Lestari is the highest category and requires a location to spread good practice to at least ten other places. Surabaya has accumulated seventy-nine Climate Village Programme awards since 2017, and officials said the real measure is whether waste management, greening, and water conservation continue after the ceremonies.",
+    ],
+    id: [
+      "Sebanyak tiga puluh lima penghargaan Adiwiyata untuk Surabaya terdiri atas dua puluh enam sekolah tingkat Nasional dan sembilan sekolah tingkat Mandiri. Penghargaan tersebut diserahkan di Jakarta pada 1 Desember 2026. Sekolah Mandiri harus sudah menerima Adiwiyata Nasional dan membina sekurang-kurangnya dua sekolah lain dalam mengembangkan budaya peduli lingkungan.",
+      "Kota Surabaya juga menerima dua piala Program Kampung Iklim. RW 09 Kelurahan Rungkut Kidul mencapai predikat Lestari, sedangkan RW 05 Kelurahan Menanggal menerima piala Utama. Wali Kota Eri Cahyadi diapresiasi sebagai pembina program atas kebijakan, pembinaan, fasilitasi, dan kolaborasi lintas sektor yang dilakukan pemerintah kota.",
+      "Penilaian mencakup adaptasi perubahan iklim, mitigasi, dan dukungan keberlanjutan masyarakat. Lestari merupakan kategori tertinggi dan mengharuskan suatu lokasi menyebarkan praktik baik ke sekurang-kurangnya sepuluh lokasi lain. Surabaya telah mengumpulkan tujuh puluh sembilan penghargaan Program Kampung Iklim sejak 2017, dan pejabat setempat menyatakan ukuran sebenarnya adalah keberlanjutan pengelolaan sampah, penghijauan, dan konservasi air setelah upacara selesai.",
+    ],
+  },
+  6: {
+    en: [
+      "The five students competed in Shenzhen on 12–13 December 2026 at the fourteenth International Youth Robot Competition, which involved more than twenty countries. Gretha Gratia Tameno and Prince Jaden Alexandre Hia, both from SNT 10 Kupang, each won gold, silver, and bronze. Their events included an autonomous line-tracing robot and a remote-controlled robot completing timed missions.",
+      "Nahjul Tazkiyyah from Tidore Islands, Bunga Rachelia Marcely from East Tanjung Jabung, and Sabiq Khoir from Central Buton added the remaining medals through robotics and Creative Design work. Their project included the Karhutla Bot, designed to detect forest and land fires and spray water automatically.",
+      "The result came during the first semester of the Integrated National Schools programme. Its first seventeen campuses began operating in the 2026/2027 academic year with 1,360 students selected from 2,068 applicants. The medals also showed students from Kupang, Tidore, Central Buton, and East Tanjung Jabung succeeding in a field often associated with Indonesia’s largest cities.",
+    ],
+    id: [
+      "Lima pelajar tersebut bertanding di Shenzhen pada 12–13 Desember 2026 dalam International Youth Robot Competition keempat belas, yang diikuti lebih dari dua puluh negara. Gretha Gratia Tameno dan Prince Jaden Alexandre Hia, keduanya dari SNT 10 Kupang, masing-masing meraih emas, perak, dan perunggu. Nomor yang mereka ikuti meliputi robot penelusur garis yang bergerak sendiri dan robot kendali jarak jauh yang menyelesaikan misi berwaktu.",
+      "Nahjul Tazkiyyah dari Tidore Kepulauan, Bunga Rachelia Marcely dari Tanjung Jabung Timur, dan Sabiq Khoir dari Buton Tengah menambah medali lainnya melalui robotika dan karya Creative Design. Proyek mereka mencakup Karhutla Bot, yang dirancang untuk mendeteksi kebakaran hutan dan lahan lalu menyemprotkan air secara otomatis.",
+      "Hasil tersebut diraih pada semester pertama program Sekolah Nasional Terintegrasi. Tujuh belas kampus pertamanya mulai beroperasi pada tahun ajaran 2026/2027 dengan 1.360 pelajar terpilih dari 2.068 pendaftar. Medali itu juga menunjukkan pelajar dari Kupang, Tidore, Buton Tengah, dan Tanjung Jabung Timur berhasil dalam bidang yang sering dikaitkan dengan kota-kota terbesar di Indonesia.",
+    ],
+  },
+  7: {
+    en: [
+      "Three students from Institut Teknologi Sepuluh Nopember won first place at GECo UI 2026 with a plasma reactor designed to turn two environmental problems into useful resources. Their system combines a dielectric barrier discharge reactor with iron-oxide nanocatalysts made from red-mud waste from Tayan.",
+      "The technology is intended to convert methane emissions from ageing oil wells in Kawengan into turquoise hydrogen with much lower carbon emissions. Beyond producing a valuable form of hydrogen, the idea also gives industrial waste a new purpose and could reduce risks for communities living near old wells, while supporting Indonesia’s goal of reaching net-zero emissions by 2060.",
+    ],
+    id: [
+      "Tiga mahasiswa Institut Teknologi Sepuluh Nopember meraih juara pertama GECo UI 2026 melalui reaktor plasma yang dirancang untuk mengubah dua persoalan lingkungan menjadi sumber daya yang bermanfaat. Sistem mereka menggabungkan reaktor dielectric barrier discharge dengan nanokatalis oksida besi yang dibuat dari limbah red mud asal Tayan.",
+      "Teknologi tersebut ditujukan untuk mengubah emisi metana dari sumur minyak tua di Kawengan menjadi hidrogen turkuois dengan emisi karbon yang jauh lebih rendah. Selain menghasilkan hidrogen bernilai tinggi, gagasan ini juga memberi fungsi baru bagi limbah industri dan dapat mengurangi risiko bagi masyarakat di sekitar sumur tua, sekaligus mendukung target Indonesia mencapai emisi nol bersih pada 2060.",
+    ],
+  },
+  8: {
+    en: [
+      "Team Fraipontite from Institut Teknologi Bandung began OlympiAR 2026 on the reserve list after finishing 21st in the first round. When another team withdrew, Fraipontite advanced and eventually rose above 209 other teams to win the national geoscience competition, while fellow ITB team Fayalite finished second.",
+      "The record-breaking edition brought together 210 teams from 45 universities. Participants had to look beyond finding and estimating ore reserves by considering environmental risks and ecosystem resilience throughout a mine’s life, from exploration to closure. Fraipontite’s victory also earned its members prize money, a tablet, and an internship at the Martabe Gold Mine.",
+    ],
+    id: [
+      "Tim Fraipontite dari Institut Teknologi Bandung memulai OlympiAR 2026 sebagai tim cadangan setelah menempati peringkat ke-21 pada babak pertama. Ketika tim lain mengundurkan diri, Fraipontite memperoleh kesempatan maju dan akhirnya mengungguli 209 tim lain untuk memenangi kompetisi geosains nasional tersebut, sedangkan tim ITB lainnya, Fayalite, menjadi juara kedua.",
+      "Edisi pemecah rekor ini diikuti 210 tim dari 45 universitas. Peserta tidak hanya ditantang menemukan dan memperkirakan cadangan bijih, tetapi juga mempertimbangkan risiko lingkungan serta ketahanan ekosistem sepanjang umur tambang, dari eksplorasi sampai penutupan. Kemenangan Fraipontite juga menghadiahkan uang tunai, tablet, dan kesempatan magang di Tambang Emas Martabe bagi para anggotanya.",
+    ],
+  },
+  9: {
+    en: [
+      "A female Bali myna chick has fledged at Chester Zoo, marking the zoo’s first successful breeding of the critically endangered songbird in a decade. Keepers encouraged the first-time parents by installing specially made nest boxes, reflecting the species’ preference for nesting in tree cavities. The chick weighed just 35 grams when first checked and has since developed the white plumage, crest, vivid blue skin, and black underwings of an adult.",
+      "The hatch offers hope for a species driven close to extinction by trapping for the illegal songbird trade. Conservation work supported by Chester Zoo in Bali has helped wild numbers recover from about 50 a decade ago to roughly 600 today, although the Bali myna remains at serious risk.",
+    ],
+    id: [
+      "Seekor anak jalak Bali betina telah berhasil terbang dari sarangnya di Chester Zoo, menandai keberhasilan pertama kebun binatang tersebut dalam mengembangbiakkan burung penyanyi yang sangat terancam punah itu setelah satu dekade. Para petugas membantu pasangan induk yang baru pertama kali beranak dengan memasang kotak sarang khusus, menyesuaikan kebiasaan spesies ini bersarang di rongga pohon. Anak burung tersebut hanya berbobot 35 gram ketika pertama kali diperiksa dan kini telah memiliki bulu putih, jambul, kulit biru terang, serta bagian bawah sayap hitam seperti burung dewasa.",
+      "Kelahiran ini memberi harapan bagi spesies yang hampir punah akibat penangkapan untuk perdagangan burung penyanyi ilegal. Upaya konservasi di Bali yang didukung Chester Zoo telah membantu jumlah jalak Bali di alam meningkat dari sekitar 50 ekor satu dekade lalu menjadi kurang lebih 600 ekor saat ini, meskipun spesies tersebut masih menghadapi risiko besar.",
+    ],
+  },
+  10: {
+    en: [
+      "Indonesia’s Team BryotechAlpha won first prize in its country at Samsung Solve for Tomorrow 2026 with AeroSpora, a smart moss wall created to help improve polluted urban air. The regional programme received more than 9,700 entries from seven countries across Southeast Asia and Oceania.",
+      "AeroSpora combines the natural air-filtering ability of moss with sensors and artificial intelligence. The system monitors growing conditions, predicts when the moss may dry out, and activates automatic misting using water collected from air-conditioner condensation. A repurposed tablet displays environmental data and provides an educational AI chatbot for users.",
+    ],
+    id: [
+      "Tim BryotechAlpha dari Indonesia meraih hadiah pertama untuk negaranya dalam Samsung Solve for Tomorrow 2026 melalui AeroSpora, dinding lumut pintar yang dibuat untuk membantu memperbaiki kualitas udara perkotaan yang tercemar. Program regional tersebut menerima lebih dari 9.700 kiriman dari tujuh negara di Asia Tenggara dan Oseania.",
+      "AeroSpora menggabungkan kemampuan alami lumut dalam menyaring udara dengan sensor dan kecerdasan buatan. Sistem ini memantau kondisi pertumbuhan, memperkirakan kapan lumut dapat mengering, lalu mengaktifkan pengabutan otomatis menggunakan air yang dikumpulkan dari kondensasi pendingin udara. Tablet bekas dipakai untuk menampilkan data lingkungan dan menyediakan chatbot edukasi berbasis kecerdasan buatan bagi pengguna.",
+    ],
+  },
+  11: {
+    en: [
+      "A camera trap photographed a young male tiger in a community forest in Doi Saket, Chiang Mai, on 6 December. Researchers matched its distinctive stripe pattern to HKT337M, a wild tiger born in Huai Kha Khaeng Wildlife Sanctuary, hundreds of kilometres away in western Thailand. The identification was strengthened after a nearby tiger facility confirmed that none of its animals had escaped.",
+      "HKT337M was probably born in early 2023 and may have travelled north while searching for territory of his own, although his exact route remains unknown. Officials temporarily closed selected trails and activity areas, installed additional cameras, and asked residents to avoid affected forests and secure pets and livestock while monitoring continues.",
+    ],
+    id: [
+      "Kamera jebakan memotret seekor harimau jantan muda di hutan masyarakat Doi Saket, Chiang Mai, pada 6 Desember. Peneliti mencocokkan pola belang khasnya dengan HKT337M, harimau liar yang lahir di Suaka Margasatwa Huai Kha Khaeng, ratusan kilometer jauhnya di Thailand bagian barat. Identifikasi tersebut diperkuat setelah fasilitas harimau terdekat memastikan tidak ada hewan mereka yang lepas.",
+      "HKT337M kemungkinan lahir pada awal 2023 dan mungkin bergerak ke utara untuk mencari wilayahnya sendiri, meskipun rute pastinya belum diketahui. Pejabat menutup sementara jalur dan kawasan kegiatan tertentu, memasang kamera tambahan, serta meminta warga menghindari hutan terdampak dan mengamankan hewan peliharaan maupun ternak selama pemantauan berlanjut.",
+    ],
+  },
+  12: {
+    en: [
+      "Forty Royal Turtle hatchlings emerged during Cambodia’s 2026 breeding season, bringing renewed hope for the critically endangered Southern River Terrapin. They came from 50 eggs in three nests discovered in February along the Sre Ambel River System in Koh Kong and Preah Sihanouk provinces. The discovery was especially encouraging because conservation teams found no wild nests in 2025.",
+      "All the hatchlings were taken to the Koh Kong Reptile Conservation Centre, where they will be cared for before being released to improve their chances of survival. Their hatching reflects cooperation among fisheries authorities, conservationists, local officials, and fishing communities to protect nesting beaches and prevent illegal sand dredging and fishing.",
+    ],
+    id: [
+      "Empat puluh tukik kura-kura kerajaan menetas selama musim berkembang biak 2026 di Kamboja dan menghadirkan harapan baru bagi Southern River Terrapin yang sangat terancam punah. Tukik-tukik tersebut berasal dari 50 telur dalam tiga sarang yang ditemukan pada Februari di sepanjang sistem Sungai Sre Ambel, Provinsi Koh Kong dan Preah Sihanouk. Penemuan ini sangat menggembirakan karena tim konservasi tidak menemukan sarang di alam pada 2025.",
+      "Seluruh tukik dibawa ke Koh Kong Reptile Conservation Centre untuk dirawat sebelum dilepas kembali, sehingga peluang hidup mereka di alam menjadi lebih besar. Keberhasilan penetasan ini mencerminkan kerja sama otoritas perikanan, pegiat konservasi, pejabat setempat, dan komunitas nelayan dalam melindungi pantai peneluran serta mencegah pengerukan pasir dan penangkapan ikan ilegal.",
+    ],
+  },
+  13: {
+    en: [
+      "On Malaysia’s Kemaman River, 13 villagers who once collected turtle eggs for food now spend nesting-season nights guarding the banks. Known as the Terrapin Guardians, they patrol from 10 p.m. until dawn between January and March, when the critically endangered southern river terrapin comes ashore to lay its eggs.",
+      "The community programme began in 2011 under the Turtle Conservation Society of Malaysia. Since then, 13,224 eggs have been collected and incubated, and more than 8,200 hatchlings have been returned to the wild. The recovery remains fragile because sand mining is damaging nesting banks, the animals take 15 to 20 years to mature, and the six monitored sandbanks still lack formal legal protection.",
+    ],
+    id: [
+      "Di Sungai Kemaman, Malaysia, tiga belas warga yang dahulu mengumpulkan telur kura-kura untuk dimakan kini menjaga tepian sungai pada malam hari selama musim bertelur. Kelompok yang dikenal sebagai Terrapin Guardians ini berpatroli dari pukul 22.00 sampai fajar pada bulan Januari sampai Maret, ketika kura-kura sungai selatan yang sangat terancam punah naik ke daratan untuk bertelur.",
+      "Program masyarakat ini dimulai pada tahun 2011 oleh Turtle Conservation Society of Malaysia. Sejak saat itu, sebanyak 13.224 telur telah dikumpulkan dan diinkubasi, sedangkan lebih dari 8.200 anak kura-kura telah dilepaskan kembali ke alam. Pemulihan ini masih rapuh karena penambangan pasir merusak gundukan pasir tempat bertelur, kura-kura membutuhkan waktu 15 sampai 20 tahun untuk menjadi dewasa, dan enam gundukan pasir yang dipantau belum mempunyai perlindungan hukum resmi.",
+    ],
+  },
+  14: {
+    en: [
+      "A new forest project in Viet Nam’s Ba River Basin will work across Gia Lai and Dak Lak provinces, where forests support water security, disaster prevention, and local livelihoods. The initiative is led by the Ministry of Agriculture and Environment with the United Nations Development Programme and funding from the Global Environment Facility.",
+      "The project aims to improve management across 71,106 hectares of protected areas and 74,485 hectares of surrounding landscapes, while restoring 500 hectares of forest and forest land. It is expected to benefit at least 3,000 forest-dependent people, half of them women and at least 30 percent from ethnic minority communities. Planned work includes restoring habitat connections with native trees, protecting priority species, strengthening forest law enforcement, and developing nature-friendly livelihoods between 2026 and 2030.",
+    ],
+    id: [
+      "Proyek hutan baru di daerah aliran Sungai Ba, Viet Nam, akan bekerja di Provinsi Gia Lai dan Provinsi Dak Lak, tempat hutan mendukung keamanan air, pencegahan bencana, dan mata pencaharian masyarakat setempat. Inisiatif ini dipimpin oleh Kementerian Pertanian dan Lingkungan bersama Program Pembangunan Perserikatan Bangsa-Bangsa, dengan pendanaan dari Global Environment Facility.",
+      "Proyek ini bertujuan meningkatkan pengelolaan 71.106 hektare kawasan lindung dan 74.485 hektare lanskap di sekitarnya, serta memulihkan 500 hektare hutan dan lahan hutan. Proyek ini diharapkan memberikan manfaat kepada sekurang-kurangnya 3.000 orang yang bergantung pada hutan, dengan separuhnya perempuan dan sekurang-kurangnya 30 persen berasal dari masyarakat etnis minoritas. Kegiatan yang direncanakan mencakup pemulihan hubungan antarhabitat dengan pohon asli, perlindungan spesies prioritas, penguatan penegakan hukum kehutanan, dan pengembangan mata pencaharian yang ramah alam dari tahun 2026 sampai tahun 2030.",
+    ],
+  },
+  15: {
+    en: [
+      "Bhutan has been certified malaria-free by the World Health Organization after decades of work against the disease. The country recorded nearly 40,000 malaria cases at the peak in 1994, but its last locally transmitted case was reported in November 2021. Cases had already fallen by more than 95 percent between 2006 and 2012.",
+      "Bhutan is the fourth country in the World Health Organization’s South-East Asia region to reach this status, joining the Maldives, Sri Lanka, and Timor-Leste. Its progress depended on rapid detection and treatment, community involvement, and close cooperation with India along their 699-kilometre border. Health authorities now plan to maintain surveillance and respond quickly to imported cases so that malaria does not become established again.",
+    ],
+    id: [
+      "Bhutan telah memperoleh sertifikasi bebas malaria dari Organisasi Kesehatan Dunia setelah puluhan tahun berupaya melawan penyakit tersebut. Negara ini mencatat hampir 40.000 kasus malaria pada puncak wabah tahun 1994, tetapi kasus penularan setempat terakhir tercatat pada bulan November 2021. Jumlah kasus sebelumnya telah turun lebih dari 95 persen dari tahun 2006 sampai tahun 2012.",
+      "Bhutan menjadi negara keempat di kawasan Asia Tenggara Organisasi Kesehatan Dunia yang mencapai status tersebut, menyusul Maldives, Sri Lanka, dan Timor-Leste. Kemajuan ini ditopang oleh penemuan dan pengobatan kasus secara cepat, keterlibatan masyarakat, serta kerja sama erat dengan India di sepanjang perbatasan kedua negara yang panjangnya 699 kilometer. Pihak berwenang bidang kesehatan kini berencana mempertahankan pengawasan dan menanggapi kasus dari luar negeri secara cepat agar malaria tidak kembali menetap di Bhutan.",
+    ],
+  },
+  16: {
+    en: [
+      "New Zealand’s smallest and rarest parakeet is increasing at Brook Waimārama Sanctuary in Nelson. During this year’s survey, rangers and volunteers counted more than 285 kākāriki karaka on one day and 229 on the next, almost 100 more than in the previous year’s count.",
+      "Only around 450 of the critically endangered birds remain, mainly in predator-free sanctuaries and on islands. Brook Waimārama now holds the world’s largest population, five years after the species was first introduced there in 2021. Conservation workers hope that continued predator control, monitoring, and suitable habitat will eventually allow much larger numbers to live in the wild.",
+    ],
+    id: [
+      "Burung parkit terkecil dan terlangka di Selandia Baru jumlahnya meningkat di Brook Waimārama Sanctuary, Nelson. Dalam penghitungan tahun ini, para petugas dan sukarelawan mencatat lebih dari 285 ekor kākāriki karaka dalam satu hari dan 229 ekor pada hari berikutnya, atau hampir 100 ekor lebih banyak daripada penghitungan tahun sebelumnya.",
+      "Hanya sekitar 450 ekor burung yang sangat terancam punah ini yang masih tersisa, terutama di suaka bebas pemangsa dan di pulau-pulau. Brook Waimārama kini menampung populasi terbesar di dunia, lima tahun setelah spesies ini pertama kali dilepaskan di tempat tersebut pada tahun 2021. Para petugas konservasi berharap pengendalian pemangsa, pemantauan, dan habitat yang sesuai secara berkelanjutan pada akhirnya memungkinkan jumlah yang jauh lebih besar untuk hidup di alam liar.",
+    ],
+  },
+  17: {
+    en: [
+      "In landscapes including Botswana’s Okavango Delta and Greater iSimangaliso, communities share land with elephants, predators, and other wildlife. That coexistence can bring livestock losses and crop damage, so Wild Impact’s Harmony with Wildlife programme is designed to turn verified wildlife presence into a community benefit rather than only a cost.",
+      "Community and conservation rangers recruited from partner communities place motion-sensor camera traps at wildlife hotspots. Across three active landscapes, 47 cameras have captured more than 30,307 images, documenting 64 mammal species and 82 bird species. In the Okavango Delta alone, monitoring recorded 3,134 observations of 30 mammal species during the first quarter of 2026. Each observation receives a value, and the totals are calculated every three months for allocation to a community development fund.",
+    ],
+    id: [
+      "Di lanskap yang mencakup Delta Okavango di Botswana dan Greater iSimangaliso, masyarakat berbagi lahan dengan gajah, hewan pemangsa, dan satwa liar lainnya. Hidup berdampingan tersebut dapat menimbulkan kehilangan ternak dan kerusakan tanaman, sehingga program Harmony with Wildlife dari Wild Impact dirancang untuk mengubah keberadaan satwa liar yang telah dipastikan kebenarannya menjadi manfaat bagi masyarakat, bukan hanya menjadi beban.",
+      "Petugas masyarakat dan konservasi yang direkrut dari masyarakat mitra memasang kamera jebak yang peka terhadap gerakan di titik-titik kegiatan satwa liar. Di tiga lanskap yang aktif, sebanyak 47 kamera telah menghasilkan lebih dari 30.307 gambar dan mencatat 64 spesies mamalia serta 82 spesies burung. Di Delta Okavango saja, pemantauan mencatat 3.134 pengamatan dari 30 spesies mamalia selama kuartal pertama tahun 2026. Setiap pengamatan diberi nilai, kemudian jumlahnya dihitung setiap tiga bulan untuk dialokasikan kepada dana pengembangan masyarakat.",
+    ],
+  },
+  18: {
+    en: [
+      "In Gunjiya village in Garissa County, a borehole drilled in 2024 stood unused while families walked as far as five kilometres in search of water. The sources they found were not always safe, and water trucking was too expensive for many households. Women and children carried much of this burden, while livestock also depended on the same scarce supplies.",
+      "Funding from the Government of Japan, together with support from UNICEF, Peace Winds Japan, and the county water department, turned the idle borehole into a solar-powered system. It now includes storage tanks, pipelines to community water points, and troughs for animals, bringing water closer to more than 3,000 people in Gunjiya and nearby villages.",
+      "Residents say the change has reduced long journeys, improved safety for women and girls, and given children more time for education. Ten local water-user representatives have been trained to manage the system, although the water remains slightly salty and further investment is still needed to reach other vulnerable communities.",
+    ],
+    id: [
+      "Di Desa Gunjiya, Kabupaten Garissa, sebuah sumur bor yang dibor pada tahun 2024 sempat tidak dapat digunakan, sementara keluarga-keluarga berjalan hingga lima kilometer untuk mencari air. Sumber yang mereka temukan tidak selalu aman, sedangkan pengiriman air dengan truk terlalu mahal bagi banyak rumah tangga. Perempuan dan anak menanggung sebagian besar beban tersebut, dan ternak juga bergantung pada persediaan air yang langka.",
+      "Pendanaan dari Pemerintah Jepang, disertai dukungan UNICEF, Peace Winds Japan, dan dinas air kabupaten, mengubah sumur yang menganggur itu menjadi sistem bertenaga surya. Sistem tersebut kini dilengkapi tangki penyimpanan, pipa menuju titik air masyarakat, dan palung untuk hewan, sehingga air menjadi lebih dekat bagi lebih dari 3.000 orang di Gunjiya dan desa-desa terdekat.",
+      "Warga mengatakan perubahan ini mengurangi perjalanan jauh, meningkatkan keselamatan perempuan dan anak perempuan, serta memberi anak lebih banyak waktu untuk belajar. Sepuluh perwakilan pengguna air setempat telah dilatih mengelola sistem tersebut, meskipun airnya masih sedikit asin dan investasi lanjutan tetap diperlukan untuk menjangkau masyarakat rentan lainnya.",
+    ],
+  },
+  19: {
+    en: [
+      "Leber congenital amaurosis type 1, or LCA1, is a rare inherited condition that can cause severe vision loss from infancy. It is linked to mutations in the GUCY2D gene and is estimated to affect about 20,000 people worldwide. A gene therapy called ATSN-101 delivers a healthy copy of that gene beneath the retina.",
+      "In an extended phase 1/2 trial involving 15 participants, most people who received the highest dose maintained an average improvement of about 100 times in low-light sensitivity three years after one injection in one eye. In practical terms, people who previously needed bright daylight could function in twilight or dimmer conditions. No serious side effects linked to the therapy were reported.",
+      "The treatment is not yet approved. A randomized phase 3 trial with 30 participants is planned, comparing one injection in each eye with a control group. Only if those results confirm the benefit do the developers plan to seek clinical approval.",
+    ],
+    id: [
+      "Leber congenital amaurosis tipe 1, atau LCA1, adalah penyakit keturunan langka yang dapat menyebabkan kehilangan penglihatan berat sejak bayi. Penyakit ini berkaitan dengan mutasi gen GUCY2D dan diperkirakan dialami sekitar 20.000 orang di seluruh dunia. Terapi gen bernama ATSN-101 memasukkan salinan gen yang sehat ke bawah retina.",
+      "Dalam uji fase 1/2 lanjutan yang melibatkan 15 peserta, sebagian besar penerima dosis tertinggi mempertahankan peningkatan rata-rata sekitar 100 kali dalam kepekaan terhadap cahaya redup tiga tahun setelah satu suntikan pada satu mata. Secara praktis, orang yang sebelumnya memerlukan cahaya siang yang terang dapat beraktivitas pada cahaya senja atau kondisi yang lebih redup. Tidak ada efek samping serius yang dikaitkan dengan terapi tersebut.",
+      "Pengobatan ini belum disetujui. Uji fase 3 acak dengan 30 peserta direncanakan untuk membandingkan satu suntikan pada masing-masing mata dengan kelompok kontrol. Pengembang baru berencana mengajukan persetujuan klinis apabila hasil uji tersebut mengonfirmasi manfaatnya.",
+    ],
+  },
+  20: {
+    en: [
+      "Advanced atrophic age-related macular degeneration destroys the central part of the retina, taking away the detailed vision needed for reading and recognising faces while leaving peripheral vision in place. The Prima system was designed to bypass the damaged light-sensing cells. A camera in augmented-reality glasses captures images, enlarges and enhances them, and sends them as infrared signals to a tiny implant beneath the retina.",
+      "The European trial enrolled 38 patients at 17 centres in five countries, and 32 completed the study. After one year, 81% of those 32 participants could read at least 10 more letters on a vision chart with Prima than with their natural vision. In addition, 84.4% reported reading letters, numbers, and words at home, while peripheral vision remained unchanged.",
+      "The implant was not free of risk. Twenty-six serious events occurred among 19 participants, most often raised pressure in the eye, although 95% resolved quickly. Follow-up is planned for up to 36 months to assess longer-term safety and benefit.",
+    ],
+    id: [
+      "Degenerasi makula terkait usia bentuk atrofik lanjut merusak bagian tengah retina dan menghilangkan penglihatan terperinci yang diperlukan untuk membaca serta mengenali wajah, sementara penglihatan tepi tetap ada. Sistem Prima dirancang untuk melewati sel penangkap cahaya yang rusak. Kamera pada kacamata realitas tertambah menangkap gambar, memperbesar dan memperjelasnya, lalu mengirimkannya sebagai sinyal inframerah ke implan kecil di bawah retina.",
+      "Uji di Eropa tersebut melibatkan 38 pasien dari 17 pusat di lima negara, dan 32 orang menyelesaikan studi. Setelah satu tahun, 81% dari 32 peserta tersebut dapat membaca sekurang-kurangnya 10 huruf lebih banyak pada bagan penglihatan dengan Prima dibandingkan penglihatan alami mereka. Selain itu, 84,4% melaporkan dapat membaca huruf, angka, dan kata di rumah, sedangkan penglihatan tepi mereka tidak berubah.",
+      "Implan tersebut tidak bebas risiko. Terdapat 26 kejadian serius pada 19 peserta, paling sering berupa tekanan mata yang meningkat, meskipun 95% cepat teratasi. Pemantauan direncanakan hingga 36 bulan untuk menilai keamanan dan manfaat jangka panjangnya.",
+    ],
+  },
+  21: {
+    en: [
+      "Global malaria control has prevented an estimated 2.5 billion cases and saved 15 million lives since 2000, according to the World Health Organization. The number of countries where malaria remains endemic has fallen from 108 to 80, and 13 endemic countries have eliminated the disease since 2015.",
+      "New tools are helping to sustain that progress. Malaria vaccines are being rolled out in 25 countries, while access to newer mosquito nets and preventive medicines is expanding and rapid diagnostic tests are improving detection.",
+      "Yet the latest report also warns that progress is slowing. There were an estimated 287 million cases and 634,000 deaths in the previous year, nearly three quarters of them among children under five. Conflict, climate shocks, drug and insecticide resistance, and funding that covered only 38% of needs in 2025 now threaten further gains.",
+    ],
+    id: [
+      "Pengendalian malaria global diperkirakan telah mencegah 2,5 miliar kasus dan menyelamatkan 15 juta nyawa sejak tahun 2000, menurut Organisasi Kesehatan Dunia. Jumlah negara tempat malaria masih endemik turun dari 108 menjadi 80, dan 13 negara endemik telah mengeliminasi penyakit tersebut sejak tahun 2015.",
+      "Alat-alat baru membantu mempertahankan kemajuan tersebut. Vaksin malaria sedang diterapkan di 25 negara, akses terhadap kelambu yang lebih baru dan obat pencegahan meluas, serta tes diagnostik cepat meningkatkan deteksi.",
+      "Namun, laporan terbaru juga memperingatkan bahwa kemajuan sedang melambat. Diperkirakan terdapat 287 juta kasus dan 634.000 kematian pada tahun sebelumnya, dengan hampir tiga perempat kematian terjadi pada anak berusia di bawah lima tahun. Konflik, guncangan iklim, resistansi obat dan insektisida, serta pendanaan yang hanya mencakup 38% kebutuhan pada tahun 2025 kini mengancam kemajuan berikutnya.",
+    ],
+  },
+  22: {
+    en: [
+      "Salak Phra, Thailand’s oldest wildlife sanctuary, was once emptied of tigers by logging, poaching, and snares. Restoration began with their prey. In 2011, conservationists released Eld’s deer, hog deer, and sambar deer into the sanctuary’s core, and captive-bred banteng were added later. Rangers began reporting big-cat tracks in 2014.",
+      "Camera traps at 238 locations recorded five Indochinese tigers between January and August 2025: two juveniles and three adults that had moved in from neighbouring protected areas. Their core areas overlapped strongly with places used by prey species, although the researchers caution that this correlation does not by itself prove cause and effect.",
+      "The return is part of a wider recovery across Thailand’s Western Forest Complex, where tiger numbers rose from about 40 in 2007 to more than 140 in 2024. Continued anti-poaching patrols and protected corridors linking Salak Phra with other forests will be essential if more tigers are to settle there safely.",
+    ],
+    id: [
+      "Salak Phra, suaka margasatwa tertua di Thailand, dahulu kehilangan harimaunya akibat pembalakan, perburuan liar, dan jerat. Pemulihan dimulai dari hewan mangsanya. Pada tahun 2011, para pegiat konservasi melepaskan rusa Eld, rusa babi, dan rusa sambar ke zona inti suaka, kemudian banteng hasil penangkaran ditambahkan. Petugas hutan mulai melaporkan jejak kucing besar pada tahun 2014.",
+      "Kamera jebak di 238 lokasi mencatat lima harimau Indocina antara Januari dan Agustus 2025, yaitu dua harimau muda dan tiga harimau dewasa yang berpindah dari kawasan lindung tetangga. Wilayah inti mereka sangat tumpang tindih dengan tempat yang digunakan spesies mangsa, meskipun para peneliti mengingatkan bahwa korelasi tersebut tidak dengan sendirinya membuktikan hubungan sebab dan akibat.",
+      "Kembalinya harimau tersebut merupakan bagian dari pemulihan yang lebih luas di Kompleks Hutan Barat Thailand, tempat jumlah harimau meningkat dari sekitar 40 ekor pada tahun 2007 menjadi lebih dari 140 ekor pada tahun 2024. Patroli antipemburuan yang berkelanjutan dan koridor lindung yang menghubungkan Salak Phra dengan hutan lain akan sangat penting agar lebih banyak harimau dapat menetap di sana dengan aman.",
+    ],
+  },
+};

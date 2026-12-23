@@ -1,0 +1,314 @@
+// Real Wrangler local test: `wrangler d1 migrations apply --local`
+// plus `wrangler dev --local --test-scheduled` against a temporary
+// local D1 persistence directory. Nothing is published and no
+// Cloudflare account is used; the directory is deleted afterwards.
+//
+// Workers AI has no local simulation, so creating a post here must be
+// rejected visibly (fail-closed) — the full create flow with a stub
+// Workers AI is proven by scripts/test-local.mjs. This test seeds rows
+// directly in the local D1 to prove, in the real runtime:
+//   - Static Assets serves the site and story photos with _headers;
+//   - visitor B sees A's seeded post/reel, likes, comments, cannot
+//     delete; A deletes and B no longer sees the post or its photo;
+//   - the Cron scheduled handler (via /__scheduled) deletes the
+//     expired reel and legacy lists with photo/likes/comments while a
+//     permanent feed post survives;
+//   - dynamic answers and photos carry Cache-Control: no-store.
+
+import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createHash, randomUUID } from "node:crypto";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const wrangler = join(root, "node_modules/.bin/wrangler");
+let checks = 0;
+function assert(condition, label) {
+  checks += 1;
+  if (!condition) throw new Error(`FAILED: ${label}`);
+  console.log(`ok ${checks} - ${label}`);
+}
+
+async function freePort() {
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+const tmp = await mkdtemp(join(tmpdir(), "good-news-feed-wrangler-test-"));
+const persistTo = join(tmp, "state");
+
+function d1Execute(sql) {
+  const result = spawnSync(
+    wrangler,
+    [
+      "d1", "execute", "good-news-feed",
+      "--local", "--persist-to", persistTo,
+      "--command", sql, "--json", "-y",
+    ],
+    { cwd: root, encoding: "utf8", timeout: 120_000 },
+  );
+  if (result.status !== 0) {
+    throw new Error(`wrangler d1 execute failed:\n${result.stdout}\n${result.stderr}`);
+  }
+  return JSON.parse(result.stdout);
+}
+function d1Count(table) {
+  const [first] = d1Execute(`SELECT COUNT(*) AS n FROM ${table}`);
+  return first.results[0].n;
+}
+
+const tokenA = `${randomUUID()}-${randomUUID()}`;
+const tokenB = `${randomUUID()}-${randomUUID()}`;
+const authorKeyA = `guest:${createHash("sha256").update(tokenA).digest("hex")}`;
+const jpegHex = Buffer.from(
+  "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==",
+  "base64",
+).toString("hex");
+
+const GOOD_TEXT =
+  "Volunteers in the village planted two thousand mangrove seedlings along " +
+  "the river bank on Saturday, and the local school announced that every " +
+  "seedling will be cared for by students through the rainy season. The " +
+  "district office said the new green belt already protects homes from " +
+  "flooding and gives young fish a safe place to grow. Families celebrated " +
+  "with a shared meal and promised to return every month to tend the trees.";
+const source = createServer((req, res) => {
+  res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+  res.end(
+    `<!doctype html><html><head><title>Mangroves planted</title></head>` +
+      `<body><article><h1>Mangroves planted</h1><p>${GOOD_TEXT}</p></article></body></html>`,
+  );
+});
+await new Promise((resolve) => source.listen(0, "127.0.0.1", resolve));
+const sourceBase = `http://127.0.0.1:${source.address().port}`;
+
+let dev;
+try {
+  const migrate = spawnSync(
+    wrangler,
+    [
+      "d1", "migrations", "apply", "good-news-feed",
+      "--local", "--persist-to", persistTo, "-y",
+    ],
+    { cwd: root, encoding: "utf8", timeout: 180_000 },
+  );
+  assert(migrate.status === 0, "wrangler applies D1 migrations locally");
+
+  // Seed one deletable post, one permanent post, and one live reel,
+  // all authored by visitor A, directly in the local D1.
+  const now = Date.now();
+  d1Execute(
+    `INSERT INTO photos (id, mime_type, bytes, created_at) VALUES
+       ('photo-post', 'image/jpeg', X'${jpegHex}', ${now}),
+       ('photo-permanent', 'image/jpeg', X'${jpegHex}', ${now}),
+       ('photo-reel', 'image/jpeg', X'${jpegHex}', ${now});
+     INSERT INTO posts (title, body, place, country_code, country_key, country_en, country_id, region, source_url, photo_id, author_name, author_key, created_at)
+       VALUES ('Uji postingan Wrangler', 'Isi uji.', 'Bogor, Indonesia', 'ID', 'indonesia', 'Indonesia', 'Indonesia', 'id', '${sourceBase}/good-news', 'photo-post', NULL, '${authorKeyA}', ${now});
+     INSERT INTO posts (title, body, place, country_code, country_key, country_en, country_id, region, source_url, photo_id, author_name, author_key, created_at)
+       VALUES ('Uji postingan permanen Wrangler', 'Isi uji.', 'Bogor, Indonesia', 'ID', 'indonesia', 'Indonesia', 'Indonesia', 'id', '${sourceBase}/good-news', 'photo-permanent', NULL, '${authorKeyA}', ${now});
+     INSERT INTO reels (title, body, place, country_code, country_key, country_en, country_id, region, source_url, photo_id, author_name, author_key, created_at, expires_at)
+       VALUES ('Uji reels Wrangler', 'Isi uji.', 'Bogor, Indonesia', 'ID', 'indonesia', 'Indonesia', 'Indonesia', 'id', '${sourceBase}/good-news', 'photo-reel', NULL, '${authorKeyA}', ${now}, ${now + 86_400_000});`,
+  );
+
+  const port = await freePort();
+  const inspectorPort = await freePort();
+  dev = spawn(
+    wrangler,
+    [
+      "dev", "--local",
+      "--persist-to", persistTo,
+      "--port", String(port),
+      "--ip", "127.0.0.1",
+      "--inspector-port", String(inspectorPort),
+      "--test-scheduled",
+      "--show-interactive-dev-session=false",
+      "--var", "CHECKER_ALLOW_PRIVATE_SOURCE_HOSTS:true",
+    ],
+    { cwd: root, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  let devLogs = "";
+  dev.stdout.on("data", (d) => (devLogs += d));
+  dev.stderr.on("data", (d) => (devLogs += d));
+  const base = `http://127.0.0.1:${port}`;
+  let up = false;
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    try {
+      const health = await fetch(`${base}/api/health`);
+      if (health.ok) {
+        up = true;
+        break;
+      }
+    } catch {
+      // Not up yet.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  if (!up) throw new Error(`wrangler dev did not start\n${devLogs}`);
+  assert(true, "wrangler dev --local serves the Worker");
+
+  async function api(name, args) {
+    const response = await fetch(`${base}/api/${name}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(args),
+    });
+    return {
+      status: response.status,
+      cacheControl: response.headers.get("cache-control"),
+      json: await response.json(),
+    };
+  }
+
+  const home = await fetch(`${base}/`);
+  const homeHtml = await home.text();
+  assert(home.ok && homeHtml.includes("Good News Feed"), "home page serves from Static Assets");
+  const mainJs = await fetch(`${base}/assets/main.js`);
+  const mainJsText = await mainJs.text();
+  assert(mainJs.ok && mainJsText.length > 100_000, "client bundle serves");
+  assert(
+    mainJs.headers.get("cache-control") === "no-cache",
+    "_headers gives main.js no-cache",
+  );
+  const storyAsset = mainJsText.match(/story-1-[A-Za-z0-9_-]+\.jpg/)?.[0];
+  assert(Boolean(storyAsset), "curated story photo is referenced");
+  const storyPhoto = await fetch(`${base}/assets/${storyAsset}`);
+  assert(
+    storyPhoto.ok && storyPhoto.headers.get("content-type") === "image/jpeg",
+    "curated story photo serves",
+  );
+  assert(
+    (storyPhoto.headers.get("cache-control") ?? "").includes("immutable"),
+    "_headers gives hashed story photos immutable caching",
+  );
+
+  const feedB = await api("listFeed", { token: tokenB });
+  assert(feedB.cacheControl === "no-store", "API answers carry Cache-Control no-store");
+  const seenByB = feedB.json.posts.find((p) => p.title === "Uji postingan Wrangler");
+  assert(Boolean(seenByB), "visitor B sees A's post from the shared local D1");
+  assert(seenByB.canDelete === false, "visitor B gets no delete right on A's post");
+  const photoResponse = await fetch(`${base}${seenByB.photoUrl}`);
+  assert(photoResponse.ok, "visitor photo serves to visitor B");
+  assert(
+    Buffer.from(await photoResponse.arrayBuffer()).equals(
+      Buffer.from(jpegHex, "hex"),
+    ),
+    "visitor photo bytes are the exact stored JPEG, not stringified bytes",
+  );
+  assert(
+    photoResponse.headers.get("cache-control") === "no-store",
+    "visitor photo carries Cache-Control no-store",
+  );
+
+  const like = await api("toggleLike", {
+    token: tokenB,
+    storyKey: `post:${seenByB.id}`,
+  });
+  assert(like.json.liked === true && like.json.count === 1, "visitor B likes the post");
+  const comment = await api("addComment", {
+    token: tokenB,
+    storyKey: `post:${seenByB.id}`,
+    body: "Komentar uji Wrangler dari pengunjung kedua.",
+  });
+  assert(comment.status === 200, "visitor B comments");
+  const forbiddenDelete = await api("deletePost", { token: tokenB, id: seenByB.id });
+  assert(forbiddenDelete.status === 400, "visitor B cannot delete A's post");
+
+  // Workers AI has no local simulation: creation must fail closed.
+  const createAttempt = await api("createPost", {
+    token: tokenA,
+    title: "Uji buat lokal",
+    body: "Isi uji.",
+    place: "Bogor, Indonesia",
+    countryCode: "ID",
+    countryKey: "indonesia",
+    countryEn: "Indonesia",
+    countryId: "Indonesia",
+    region: "id",
+    sourceUrl: `${sourceBase}/good-news`,
+    photo: { dataBase64: Buffer.from(jpegHex, "hex").toString("base64"), mimeType: "image/jpeg" },
+  });
+  assert(
+    createAttempt.status === 400 &&
+      createAttempt.json.error.includes("Bot pemeriksa"),
+    "without local Workers AI, creation is rejected visibly (fail-closed)",
+  );
+
+  // Creator deletes; B no longer sees the post or its photo.
+  const deleted = await api("deletePost", { token: tokenA, id: seenByB.id });
+  assert(deleted.status === 200, "creator A deletes the post");
+  const feedBAfterDelete = await api("listFeed", { token: tokenB });
+  assert(
+    !feedBAfterDelete.json.posts.some((p) => p.id === seenByB.id),
+    "visitor B no longer sees the deleted post",
+  );
+  const gonePhoto = await fetch(`${base}${seenByB.photoUrl}`);
+  assert(gonePhoto.status === 404, "deleted post photo is gone for everyone");
+
+  // Reel: B sees, likes, comments; then expiry + Cron purge.
+  const reelsB = await api("listReels", { token: tokenB });
+  const seenReel = reelsB.json.reels.find((r) => r.title === "Uji reels Wrangler");
+  assert(Boolean(seenReel), "visitor B sees A's reel");
+  assert(
+    reelsB.json.legacyCountries.map((c) => c.countryKey).sort().join(",") ===
+      "bhutan,indonesia",
+    "legacy Indonesia and Bhutan reel lists are seeded once",
+  );
+  await api("toggleReelLike", { token: tokenB, reelId: seenReel.id });
+  await api("addReelComment", {
+    token: tokenB,
+    reelId: seenReel.id,
+    body: "Komentar reels uji Wrangler.",
+  });
+  await api("addLegacyReelComment", {
+    token: tokenB,
+    countryKey: "indonesia",
+    storyKey: "curated:1",
+    body: "Komentar reels lama uji Wrangler.",
+  });
+
+  d1Execute(
+    `UPDATE reels SET expires_at = ${Date.now() - 1000};
+     UPDATE reel_legacy_countries SET expires_at = ${Date.now() - 1000};`,
+  );
+  const scheduled = await fetch(`${base}/__scheduled?cron=*+*+*+*+*`);
+  assert(scheduled.ok, "Cron scheduled handler runs via /__scheduled");
+  await new Promise((resolve) => setTimeout(resolve, 500));
+
+  const reelsAfter = await api("listReels", { token: tokenB });
+  assert(
+    !reelsAfter.json.reels.some((r) => r.id === seenReel.id),
+    "visitor B no longer sees the expired reel after cron purge",
+  );
+  assert(reelsAfter.json.legacyCountries.length === 0, "legacy reel lists are gone");
+  const goneReelPhoto = await fetch(`${base}${seenReel.photoUrl}`);
+  assert(goneReelPhoto.status === 404, "expired reel photo is deleted");
+  assert(
+    d1Count("reels") === 0 &&
+      d1Count("reel_likes") === 0 &&
+      d1Count("reel_comments") === 0 &&
+      d1Count("reel_legacy_comments") === 0,
+    "expired reel and legacy rows, likes, and comments are deleted from D1",
+  );
+  const feedAfterPurge = await api("listFeed", { token: tokenB });
+  assert(
+    feedAfterPurge.json.posts.some(
+      (p) => p.title === "Uji postingan permanen Wrangler",
+    ),
+    "permanent feed post survives the cron purge",
+  );
+  assert(d1Count("photos") === 1, "only the permanent post photo remains in D1");
+
+  console.log(`\nWRANGLER LOCAL TEST PASSED (${checks} checks)`);
+} finally {
+  dev?.kill("SIGTERM");
+  source.close();
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  dev?.kill("SIGKILL");
+  await rm(tmp, { recursive: true, force: true });
+}

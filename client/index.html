@@ -2,17 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-    <meta name="color-scheme" content="light dark" />
-    <!-- Empty inline icon: stops the browser fetching /favicon.ico, which
-         lives outside the space's routes and fails auth. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta
+      name="description"
+      content="A social feed that only shows good things happening in the world, from Indonesia and across the world, every story linked to its named source. No account needed."
+    />
     <link rel="icon" href="data:," />
     <title>Good News Feed</title>
-    <script src="./src/main.tsx" type="module"></script>
+    <link rel="stylesheet" href="/assets/main.css" />
   </head>
   <body>
-    <div
-      data-generated-space-root=""
-    ></div>
+    <div id="root"></div>
+    <noscript>Good News Feed needs JavaScript to show the feed.</noscript>
+    <script src="/assets/main.js" type="module"></script>
   </body>
 </html>
