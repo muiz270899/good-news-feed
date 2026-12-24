@@ -2679,21 +2679,16 @@ export function App() {
   // untappable. The stack therefore reads and listens to the element
   // that actually scrolls.
   // Scroll mechanism: one source of truth. layoutStack measures each
-  // card's natural position and height once; updateStack then derives
-  // every card's state purely from the current scroll position and
-  // those measurements — no remembered progress that can go stale when
-  // a fast fling, a sudden stop, a direction reversal, or a resize
-  // skips intermediate frames. The derived state is diffed against the
-  // card's actual inline style, so anything that cleared or changed a
-  // card behind the stack's back is corrected on the next update
-  // instead of leaving a ghost fragment of an old card on screen.
-  // A card the next card has (almost) fully covered is hidden and
-  // removed from hit testing, so its buttons can neither show through
-  // nor be tapped; until that point the visible stack edge, shrink,
-  // and dim are exactly the old look. The card being covered is
-  // promoted to its own compositor layer (the .stacking class) while
-  // it shrinks and dims, so the phone does not repaint the whole
-  // card — photo, shadow, dim overlay — on every scroll frame.
+  // card's natural position and height once and pins every card
+  // bottom-aligned at its own sticky top; updateStack then derives
+  // only the covered state from the current scroll position. The
+  // stacking itself is pure CSS sticky, driven by the compositor,
+  // with no scroll-linked transform, dim overlay, or will-change
+  // layer: those repainted a frame behind the scroll on Muiz's
+  // phone and the covered card's text, hashtags, and buttons showed
+  // through doubled around the covering card (video, 24 Dec 2026).
+  // A card the next card has fully covered is hidden and removed
+  // from hit testing, so it can neither show through nor be tapped.
   interface StackCard {
     el: HTMLElement;
     top: number;
@@ -2704,6 +2699,16 @@ export function App() {
   const stackEndTop = useRef<number | null>(null);
   const stackObserver = useRef<ResizeObserver | null>(null);
   const stackContainerH = useRef(0);
+  // Viewport size the current sticky tops were derived from. On a
+  // phone the browser chrome hides and returns while scrolling,
+  // changing innerHeight by the address-bar height; re-deriving the
+  // tops from that moving height shifted every pinned card by the
+  // same amount mid-scroll and its text visibly jumped (Muiz's
+  // Bangladesh -> Peru video, 24 Dec 2026). Height-only changes of
+  // browser-chrome size therefore keep the previous layout height;
+  // a real resize (width change, rotation, split screen) re-derives.
+  const stackLayoutW = useRef(0);
+  const stackLayoutH = useRef(0);
   const layoutStackRef = useRef<() => void>(() => undefined);
   // The element that actually scrolls the page, or null when the
   // window itself scrolls. Resolved in layoutStack from the feed's
@@ -2803,38 +2808,65 @@ export function App() {
       if (!m) continue;
       const next = meta[i + 1];
       const nextDocTop = next ? next.docTop : stackEndTop.current;
-      // Covering progress of this card, from the scroll position
-      // alone. The next card rises until it pins at the same top; the
-      // end card is not sticky and keeps rising over the last card.
-      let p = 0;
+      // No scroll-linked transform or dim overlay is written here.
+      // The old per-frame scale + dim made the covered card's text
+      // and buttons paint twice on Muiz's phone: the compositor
+      // scrolled the sticky card ahead of the main thread, then the
+      // shrunken, dimmed repaint landed a frame later as a ghost.
+      // Pure CSS sticky stacking is compositor-driven and cannot
+      // lag the scroll, so the only state derived here is the
+      // covered card's visibility and hit testing.
+      // A card is covered once the next card has pinned at its own
+      // sticky top (each card pins bottom-aligned, see layoutStack),
+      // or, for the last card, once the end card has risen over
+      // 98.5% of it. Until then the visible part of the card is
+      // exactly the part the next card has not reached yet, and its
+      // visible buttons stay pressable; the covered part is blocked
+      // by the next card itself, which paints and hit-tests above.
+      let covered = false;
+      let clipBottom = 0;
       if (nextDocTop !== null && m.h > 0) {
-        const nextTop = next ? Math.max(m.top, nextDocTop - y) : nextDocTop - y;
-        p = Math.max(0, Math.min(1, (m.top + m.h - nextTop) / m.h));
+        const nextTop = next
+          ? Math.max(next.top, nextDocTop - y)
+          : nextDocTop - y;
+        // Clip this card at the next card's top edge. Without the
+        // clip, a taller covered card keeps painting below the
+        // covering card: Muiz's 11.02 screenshot shows that strip
+        // as a dark ragged band in the gap between the LCA1 card
+        // and the UNICEF Ukraine card (the card behind LCA1,
+        // darkened by the old dim overlay, peeking out underneath).
+        // Clipped, the covered card is only ever visible above the
+        // covering card's clean top edge, its buttons are sliced
+        // by that edge instead of half-showing below it, and the
+        // gap between cards is plain panel background. Clip-path
+        // inset is compositor work, not a content repaint.
+        const prevTop = Math.max(m.top, m.docTop - y);
+        clipBottom = Math.max(
+          0,
+          Math.min(m.h, prevTop + m.h - nextTop),
+        );
+        if (next) {
+          covered = nextDocTop - y <= next.top + 1;
+        } else {
+          const p = Math.max(
+            0,
+            Math.min(1, (m.top + m.h - nextTop) / m.h),
+          );
+          covered = p >= 0.985;
+        }
       }
-      // At 98.5% covered only a sliver of the stack edge remains;
-      // hiding there keeps the edge visible for the whole rise while
-      // guaranteeing a covered card never lingers into the next frame.
-      const covered = p >= 0.985;
-      const transform =
-        p <= 0 ? "" : `scale(${Number((1 - 0.055 * p).toFixed(4))})`;
       const visibility = covered ? "hidden" : "";
       const pointerEvents = covered ? "none" : "";
-      const dim =
-        p <= 0 ? "" : String(Number((Math.round(0.42 * p * 200) / 200).toFixed(3)));
-      const stacking = p > 0 && !covered;
+      const clipPath =
+        clipBottom > 0.5 && !covered
+          ? `inset(0 0 ${clipBottom.toFixed(1)}px 0)`
+          : "";
       const style = m.el.style;
-      if (style.transform !== transform) style.transform = transform;
       if (style.visibility !== visibility) style.visibility = visibility;
       if (style.pointerEvents !== pointerEvents) {
         style.pointerEvents = pointerEvents;
       }
-      if (style.getPropertyValue("--stack-dim") !== dim) {
-        if (dim) style.setProperty("--stack-dim", dim);
-        else style.removeProperty("--stack-dim");
-      }
-      if (m.el.classList.contains("stacking") !== stacking) {
-        m.el.classList.toggle("stacking", stacking);
-      }
+      if (style.clipPath !== clipPath) style.clipPath = clipPath;
     }
   }, [scrollPosition]);
 
@@ -2859,25 +2891,45 @@ export function App() {
         card.style.transform = "";
         card.style.visibility = "";
         card.style.pointerEvents = "";
+        card.style.clipPath = "";
         card.style.removeProperty("--stack-dim");
         card.classList.remove("stacking");
       }
       return;
     }
-    const topNav = document.querySelector(".nav");
-    const topClear = topNav
-      ? Math.round(topNav.getBoundingClientRect().bottom) + 14
-      : 96;
+    // Fixed clearances, never measured from the live capsule: the
+    // capsule shrinks and hides while scrolling, so measuring its
+    // current bottom would move short cards' sticky tops whenever a
+    // re-measure happened mid-scroll. 76px phone / 88px desktop is
+    // the expanded capsule's bottom plus 14px.
+    const topClear = window.innerWidth <= 820 ? 76 : 88;
     const bottomNav = document.querySelector(".bottom-nav");
-    const botClear = bottomNav
-      ? Math.round(window.innerHeight - bottomNav.getBoundingClientRect().top) + 36
+    const botRect = bottomNav?.getBoundingClientRect();
+    // Height plus the gap under the nav: both are stable while the
+    // phone's address bar comes and goes, unlike the nav's top.
+    const botClear = botRect
+      ? Math.round(
+          botRect.height + (window.innerHeight - botRect.bottom),
+        ) + 36
       : 116;
+    let layoutH = window.innerHeight;
+    if (
+      stackLayoutW.current === window.innerWidth &&
+      stackLayoutH.current > 0 &&
+      Math.abs(layoutH - stackLayoutH.current) <= 160
+    ) {
+      layoutH = stackLayoutH.current;
+    } else {
+      stackLayoutW.current = window.innerWidth;
+      stackLayoutH.current = layoutH;
+    }
     // Clear every card first, then measure: no read/write interleaving,
     // and no paint can slip in between because this runs in one task.
     for (const card of cards) {
       card.style.transform = "";
       card.style.visibility = "";
       card.style.pointerEvents = "";
+      card.style.clipPath = "";
       card.style.removeProperty("--stack-dim");
       card.classList.remove("stacking");
     }
@@ -2892,8 +2944,15 @@ export function App() {
     const margins = computed.map(
       (style) => parseFloat(style.marginBottom) || 0,
     );
-    const tallest = heights.reduce((max, h) => Math.max(max, h), 0);
-    const top = Math.min(topClear, window.innerHeight - tallest - botClear);
+    // Each card pins bottom-aligned: its bottom edge stops botClear
+    // above the viewport bottom, clear of the floating bottom nav,
+    // whatever its own height. The old code derived one top from
+    // the TALLEST card and applied it to every card, so shorter
+    // cards pinned hundreds of pixels too high, their buttons were
+    // covered long before the card reached the reading position,
+    // and the next card overlapped a half-empty strip. A short
+    // card still never pins above the header capsule.
+    const bottomLine = layoutH - botClear;
     // Natural document position of the feed from the offset chain.
     // Unlike a bounding rect this is not shifted by an ancestor's
     // transform (page-in or sheet parallax) or by how far the page
@@ -2905,8 +2964,9 @@ export function App() {
       node = node.offsetParent as HTMLElement | null;
     }
     cards.forEach((card, i) => {
-      card.style.top = `${top}px`;
       const h = heights[i] ?? 0;
+      const top = Math.min(topClear, bottomLine - h);
+      card.style.top = `${top}px`;
       stackMeta.current.push({ el: card, top, h, docTop });
       docTop += h + (margins[i] ?? 0);
     });

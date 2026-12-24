@@ -31,10 +31,10 @@
 
   /* ---------- floating capsule nav (public-site design) ---------- */
   .nav-shell{position:fixed;top:14px;left:0;right:0;z-index:60;padding:0 14px;pointer-events:none}
-  .nav{pointer-events:auto;width:100%;height:60px;max-width:1312px;margin:0 auto;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;padding:7px 8px 7px 20px;box-shadow:var(--shadow);transform:translateY(0);transition:width .62s cubic-bezier(.22,1.28,.32,1),height .62s cubic-bezier(.22,1.28,.32,1),padding .62s cubic-bezier(.22,1.28,.32,1),gap .62s cubic-bezier(.22,1.28,.32,1),background-color .35s ease,box-shadow .35s ease,transform .62s cubic-bezier(.22,1.28,.32,1),opacity .3s ease,visibility 0s}
+  .nav{pointer-events:auto;width:100%;height:60px;max-width:1312px;margin:0 auto;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 8px 7px 20px;box-shadow:var(--shadow);transform:translateY(0);transition:width .62s cubic-bezier(.22,1.28,.32,1),height .62s cubic-bezier(.22,1.28,.32,1),padding .62s cubic-bezier(.22,1.28,.32,1),gap .62s cubic-bezier(.22,1.28,.32,1),background-color .35s ease,box-shadow .35s ease,transform .62s cubic-bezier(.22,1.28,.32,1),opacity .3s ease,visibility 0s}
   /* Dynamic Island state: the fixed capsule alone springs narrower and
      stays centered; because it is fixed, page content never shifts. */
-  .nav-shell.island-compact .nav{width:min(860px,100%);height:54px;padding:6px 7px 6px 17px;gap:6px;background:rgba(255,255,255,.95);box-shadow:0 14px 42px rgba(0,0,0,.16);transform:translateY(-2px)}
+  .nav-shell.island-compact .nav{width:min(860px,100%);height:54px;padding:6px 7px 6px 17px;gap:6px;background:#fff;box-shadow:0 14px 42px rgba(0,0,0,.16);transform:translateY(-2px)}
   .brand{display:flex;align-items:center;gap:9px;text-decoration:none;font-weight:700;letter-spacing:-.03em;font-size:19px;white-space:nowrap;transition:font-size .5s cubic-bezier(.22,1.2,.32,1),gap .5s cubic-bezier(.22,1.2,.32,1),opacity .25s ease,transform .5s cubic-bezier(.22,1.2,.32,1)}
   .nav-shell.island-compact .brand{font-size:16.5px;gap:7px}
   .brand .sun{width:22px;height:22px;border-radius:50%;background:var(--lime);border:2px solid #000;position:relative;flex:none;transition:width .5s cubic-bezier(.22,1.2,.32,1),height .5s cubic-bezier(.22,1.2,.32,1)}
@@ -135,7 +135,7 @@
 
   /* ---------- social feed tools: story circles + tabs + search ---------- */
   .feed-shell{max-width:720px;margin:0 auto}
-  .app-panel{background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);padding:18px 18px 16px}
+  .app-panel{background:#fff;border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);padding:18px 18px 16px}
   .stories{display:flex;gap:16px;align-items:flex-start;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .stories::-webkit-scrollbar{display:none}
   .story{border:0;background:transparent;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;flex:none;width:78px}
@@ -224,7 +224,7 @@
      chosen country's cards rise in one after another */
   .world-countries.closing{overflow:hidden;pointer-events:none;animation:world-countries-out .42s cubic-bezier(.32,.72,.24,1) both}
   @keyframes world-countries-out{to{opacity:0;transform:scale(.93) translateY(-14px);height:0;margin-top:0;padding-top:0;padding-bottom:0;border-width:0}}
-  .post.country-in{animation:country-card-in .58s cubic-bezier(.22,.9,.28,1) both;animation-delay:calc(360ms + var(--country-i,0)*95ms)}
+  .post.country-in{animation:country-card-in .58s cubic-bezier(.22,.9,.28,1) backwards;animation-delay:calc(360ms + var(--country-i,0)*95ms)}
   @keyframes country-card-in{from{opacity:0;transform:translateY(42px) scale(.965)}60%{opacity:1}to{opacity:1;transform:none}}
   .world-countries .wc-label{display:block;margin:0 2px 10px}
   .wc-chips{display:flex;gap:7px;flex-wrap:wrap}
@@ -260,14 +260,13 @@
      Every post is sticky: it pins once its bottom edge sits clear of the
      floating bottom nav (its top offset is set per card in layoutStack),
      then the next card rises over it while it shrinks a little and dims. */
-  .feed{display:block}
-  .post{position:sticky;top:96px;background:var(--c);border:1.5px solid #000;border-radius:30px;padding:20px;margin-bottom:24px;box-shadow:0 18px 50px rgba(0,0,0,.13);transform-origin:center top;scroll-margin-top:110px}
-  .post::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#000;opacity:var(--stack-dim,0);pointer-events:none;z-index:8}
-  /* Only the card currently being covered carries these, so its shrink
-     and dim run on the compositor instead of repainting the whole card
-     on every scroll frame. */
-  .post.stacking{will-change:transform}
-  .post.stacking::after{will-change:opacity}
+  .feed{display:block;padding-bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .post{position:sticky;top:96px;background:var(--c);border:1.5px solid #000;border-radius:30px;padding:20px;margin-bottom:24px;box-shadow:0 4px 14px rgba(0,0,0,.07);scroll-margin-top:110px}
+  /* No dim overlay, shrink transform, or will-change layer on the
+     covered card: scroll-linked repainting lagged the compositor
+     scroll on Muiz's phone and the covered card showed through
+     doubled. The stack is plain sticky cards painting over each
+     other; a fully covered card is hidden by updateStack. */
   .post.flash{outline:3px solid #000;outline-offset:3px}
   @media (min-width:700px) and (min-height:820px){
     .post{margin-bottom:clamp(52px,9vh,88px)}
@@ -347,7 +346,7 @@
   .empty-card{background:#fff}
 
   /* ---------- floating bottom nav ---------- */
-  .bottom-nav{position:fixed;z-index:65;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));bottom:calc(6px + env(safe-area-inset-bottom,0px));display:flex;align-items:flex-end;justify-content:space-around;background:rgba(255,255,255,.92);border:1.5px solid #000;border-radius:999px;padding:8px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 16px 42px rgba(0,0,0,.18)}
+  .bottom-nav{position:fixed;z-index:65;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));bottom:calc(6px + env(safe-area-inset-bottom,0px));display:flex;align-items:flex-end;justify-content:space-around;background:#fff;border:1.5px solid #000;border-radius:999px;padding:8px;box-shadow:0 16px 42px rgba(0,0,0,.18)}
   .bottom-nav button{border:0;background:transparent;color:rgba(0,0,0,.62);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:700;padding:5px 10px;border-radius:999px;min-width:58px;position:relative}
   .bottom-nav button svg{width:22px;height:22px}
   .bottom-nav button.on{color:#000}
@@ -693,7 +692,6 @@
     #share-dialog::backdrop{transition:none}
     body.share-sheet-active .page:not([hidden]),body.share-sheet-active .nav-shell{transform:none;transition:none}
     body.share-sheet-active .bottom-nav{transform:translateX(-50%);transition:none}
-    .post::after{display:none}
     .actions button.parallax-btn,.actions button.parallax-btn::before,.actions button.parallax-btn .parallax-icon,.actions button.parallax-btn .parallax-label,.actions button.parallax-btn .cbadge{transition:none}
     .actions button.parallax-btn:active,.actions button.parallax-btn.is-parallax-pressed{transform:none}
     .actions button.parallax-btn:active::before,.actions button.parallax-btn.is-parallax-pressed::before{opacity:0;transform:none}
