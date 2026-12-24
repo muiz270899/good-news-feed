@@ -5,7 +5,7 @@
     "react-dom": "^19.2.5",
     "zod": "^4.4.3"
   },
-  "description": "Good News Feed on Cloudflare Workers Free: Static Assets, one shared D1 database, Cron Trigger, Workers AI checker bot. Permanent feed, 24-hour visitor reels, no account needed.",
+  "description": "Good News Feed on Cloudflare Workers Free: Static Assets, one shared D1 database, Cron Trigger, Workers AI checker bot. Permanent feed, 24-hour visitor stories, no account needed.",
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
     "@tailwindcss/postcss": "^4.1.13",

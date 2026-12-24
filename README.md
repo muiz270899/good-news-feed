@@ -24,16 +24,17 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
 - **Visitor posts:** the green plus button creates a permanent home-feed
   post. It appears as a feed card for every visitor, can be searched, liked,
   commented on, shared, and saved, and never expires.
-- **Visitor reels:** the Create reel button is the only way to make a reel.
-  A reel appears only in its origin country's reel list, is visible to every
-  visitor without an account, shows its own remaining time inside the reel,
-  and is deleted automatically — photo, likes, and comments included —
-  exactly 24 hours after it was created. Reels never become feed cards, and
-  feed posts never enter reels.
+- **24-hour visitor stories:** the Create story button is the only way to
+  make a visitor story. A visitor story is a photo and text, not a video.
+  It appears only in its origin country's visitor-story list, is visible to
+  every visitor without an account, shows its own remaining time inside the
+  story, and is deleted automatically — photo, likes, and comments
+  included — exactly 24 hours after it was created. Visitor stories never
+  become feed cards, and feed posts never enter the visitor stories.
 - **One shared database:** every visitor reads the same D1 database, so a
   post created by one visitor is visible to all, and when its creator
   deletes it (with a Cancel/Delete confirmation), it disappears for
-  everyone. Only the creator can delete their own post or reel; the server
+  everyone. Only the creator can delete their own post or visitor story; the server
   rejects deletion by anyone else.
 - **Unique story addresses:** every curated story lives at
   `/story/curated-<id>` and every permanent visitor post at
@@ -42,7 +43,7 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   Graph and Twitter Card preview (title, summary, and photo) before any
   JavaScript runs. Facebook, X, Farcaster, Instagram copy text, and
   copy-link all use the story address; the open-source button still
-  goes to the original reporting. Reels keep sharing their source link. A deleted
+  goes to the original reporting. Visitor stories keep sharing their source link. A deleted
   post's address answers an honest 404 with none of its old title, body,
   or photo. Every curated story's share preview is a static
   1200 × 630 JPEG at `/assets/preview-story-<id>.jpg` (a derivative crop
@@ -54,7 +55,7 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
 - **Like counts for everyone:** feed cards show the numeric like count to
   the liker and to other visitors alike; the heart state itself is
   per-visitor.
-- **Checker bot:** before a visitor post or reel is published, a bot opens
+- **Checker bot:** before a visitor post or visitor story is published, a bot opens
   only the submitted source link, extracts the readable text, and asks
   Workers AI whether that page itself is good news. The headline, body, and
   place written by the visitor are not examined. If the source cannot be
@@ -80,8 +81,8 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   previous dates, 30 days is today plus the twenty-nine previous
   dates, and Pick a date uses the browser or phone date picker for
   one chosen date. Curated stories use their source date; permanent
-  visitor posts use their submission date in Asia/Jakarta; reels do
-  not enter the permanent-feed date filter. Date-button counts come
+  visitor posts use their submission date in Asia/Jakarta; visitor stories
+  do not enter the permanent-feed date filter. Date-button counts come
   from the active country and search without the active date choice,
   so they match the cards each choice shows. Country, date, and
   search narrow the same feed together. All clears the country and
@@ -95,7 +96,7 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
 ## Honest limits
 
 - New curated stories are **not** discovered on an automatic schedule yet.
-  Fresh content arrives through visitor posts and reels, each checked
+  Fresh content arrives through visitor posts and visitor stories, each checked
   against its source link by the bot described above.
 - The checker bot judges only the source page, by design. Visitor-written
   text that does not match its source can therefore pass if the source
@@ -120,21 +121,21 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   stable `main.js` and `main.css` aliases contain the same current build
   with `no-cache` for pages opened before publication.
 - **One shared D1 database** (`migrations/0001_initial.sql`) stores
-  permanent feed posts, reels, likes, comments, and visitor photos.
+  permanent feed posts, 24-hour visitor stories, likes, comments, and visitor photos.
   Visitor photos are compressed in the browser to roughly 1.4 MB or less
   and stored as D1 blobs; the Worker rejects photos above 1,500,000 bytes,
   safely under D1's 2,000,000-byte row limit.
 - **Dynamic responses and visitor photos use `Cache-Control: no-store`**,
   so creations and deletions are visible to other visitors immediately.
   Static files use `public/_headers`.
-- **Cron Trigger every minute** deletes reels past their 24 hours and
-  expired legacy reel lists, together with their photos, likes, and
-  comments, in one atomic D1 batch. The permanent feed is never touched.
-  The same cleanup also runs on related reads, and expired reels are never
-  sent to any visitor.
+- **Cron Trigger every minute** deletes visitor stories past their
+  24 hours and expired legacy visitor-story lists, together with their
+  photos, likes, and comments, in one atomic D1 batch. The permanent feed
+  is never touched. The same cleanup also runs on related reads, and
+  expired visitor stories are never sent to any visitor.
 - **No visitor accounts.** Each visitor's browser keeps its own random
   token; the server stores only a fingerprint of it. That token is the
-  creator proof for deleting your own post or reel.
+  creator proof for deleting your own post or visitor story.
 - **Feed owner:** an optional `OWNER_TOKEN` secret lets the owner moderate
   comments and post as the owner. It is set with
   `npx wrangler secret put OWNER_TOKEN` and is never committed.
@@ -153,13 +154,13 @@ npm test                 # build + local Worker tests + Wrangler local tests
 ```
 
 Workers AI has no local simulation. Under `wrangler dev --local`, reading
-the feed works, but creating a post or reel is refused visibly because the
+the feed works, but creating a post or visitor story is refused visibly because the
 bot cannot judge the source. That fail-closed behaviour is intended.
 
 Verified locally: typecheck passes; `scripts/test-local.mjs` passes 71
 checks (shared visibility between two visitors, creator-only deletion,
-exact visitor-photo bytes from D1, like/comment visibility, 24-hour reel
-expiry and Cron purge, checker rejections, `no-store` headers, unique
+exact visitor-photo bytes from D1, like/comment visibility, 24-hour
+visitor-story expiry and Cron purge, checker rejections, `no-store` headers, unique
 story addresses with server-side share previews, Facebook/X/Farcaster/
 Instagram/copy destinations for curated and visitor stories, robots.txt,
 sitemap.xml, and honest 404 pages); and `scripts/test-wrangler.mjs`
@@ -186,7 +187,7 @@ npx wrangler d1 create good-news-feed
    value in `wrangler.jsonc`, replacing the `database_id` committed there
    (it identifies the live deployment's database and grants no access by
    itself; your copy needs your own database).
-3. Decide the legacy Indonesia/Bhutan reel lists on a brand-new database
+3. Decide the legacy Indonesia/Bhutan visitor-story lists on a brand-new database
    before visitors use it: keep `SEED_LEGACY_REELS` as `"true"` to seed
    them once with a 24-hour countdown from first use, set it to `"false"`
    if they should never appear, or set `LEGACY_REELS_EXPIRES_AT` to an
@@ -217,13 +218,14 @@ npx wrangler d1 create good-news-feed
    one test post with a real good-news source link, open the same address
    in another browser to confirm the post is visible there, delete it as
    its creator, and confirm the other browser no longer sees it. Create
-   one test reel and confirm it appears only in its country's reel list.
+   one test visitor story and confirm it appears only in its country's
+   visitor-story list.
 
 ## Free-tier notes
 
 - D1 Free: one database up to 5 GB total storage; visitor photos use that
   space, guarded by the browser compressor and the Worker size cap.
-- Workers AI Free has a daily neuron allowance; each post/reel attempt
+- Workers AI Free has a daily neuron allowance; each post/story attempt
   spends some of it judging the source link. When it runs out, creation is
   refused visibly until the next allowance while reading keeps working.
 - Free limits can change; check Cloudflare's official pricing pages on the
@@ -244,8 +246,8 @@ Umpan beranda bersifat permanen dengan 26 cerita terkurasi bertautan sumber;
 tombol Read story membuka konteks isi berita yang lebih lengkap dalam
 bahasa Inggris dan bahasa Indonesia, dan teksnya dapat digulir ke bawah dan
 ke atas. Tombol tambah hijau membuat postingan umpan permanen, sedangkan
-tombol Buat reels membuat reels yang terhapus otomatis tepat 24 jam sesudah
-dibuat. Semua pengunjung membaca satu basis data D1 yang sama, sehingga
+tombol Buat cerita membuat cerita pengunjung (foto dan tulisan, bukan video)
+yang terhapus otomatis tepat 24 jam sesudah dibuat. Semua pengunjung membaca satu basis data D1 yang sama, sehingga
 postingan yang dihapus pembuatnya hilang juga untuk pengunjung lain, dan
 hanya pembuat yang dapat menghapus postingannya sendiri. Jumlah suka tampil
 untuk semua pengunjung. Bot pemeriksa hanya membaca tautan sumber dan
@@ -277,8 +279,8 @@ tanggal sebelumnya, 30 hari adalah hari berjalan dan dua puluh
 sembilan tanggal sebelumnya, dan Pilih tanggal memakai pemilih
 tanggal bawaan peramban atau telepon untuk satu tanggal pilihan.
 Cerita pilihan memakai tanggal sumbernya; postingan permanen
-pengunjung memakai tanggal pengirimannya menurut Asia/Jakarta; reels
-tidak masuk saringan tanggal umpan permanen. Jumlah tombol tanggal
+pengunjung memakai tanggal pengirimannya menurut Asia/Jakarta; cerita
+pengunjung tidak masuk saringan tanggal umpan permanen. Jumlah tombol tanggal
 berasal dari negara dan pencarian yang aktif tanpa pilihan tanggal
 yang aktif, sehingga cocok dengan kartu yang ditampilkan setiap
 pilihan. Negara, tanggal, dan pencarian mempersempit umpan yang sama

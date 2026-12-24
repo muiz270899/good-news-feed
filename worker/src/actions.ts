@@ -220,7 +220,7 @@ async function requireLiveReel(db: Db, id: number): Promise<ReelRow> {
   await cleanupExpiredReels(db);
   const [row] = await db.query<ReelRow>("SELECT * FROM reels WHERE id = ?", [id]);
   if (!row || row.expires_at <= Date.now()) {
-    throw new Error("Reels tidak ditemukan atau sudah kedaluwarsa.");
+    throw new Error("Cerita tidak ditemukan atau sudah kedaluwarsa.");
   }
   return row;
 }
@@ -236,12 +236,12 @@ async function requireLiveLegacyReelItem(
     [countryKey],
   );
   if (!legacy || legacy.expires_at <= Date.now()) {
-    throw new Error("Reels tidak ditemukan atau sudah kedaluwarsa.");
+    throw new Error("Cerita tidak ditemukan atau sudah kedaluwarsa.");
   }
   const [kind, rawId] = storyKey.split(":");
   const id = Number(rawId);
   if (kind !== "curated" || LEGACY_CURATED_COUNTRY[id] !== countryKey) {
-    throw new Error("Reels tidak ditemukan atau sudah kedaluwarsa.");
+    throw new Error("Cerita tidak ditemukan atau sudah kedaluwarsa.");
   }
 }
 
@@ -705,7 +705,7 @@ export const actions = {
           who.name, who.key, createdAt, expiresAt,
         ],
       );
-      if (!inserted) throw new Error("Reels gagal disimpan.");
+      if (!inserted) throw new Error("Cerita gagal disimpan.");
       return { id: inserted.id, expiresAt: new Date(expiresAt).toISOString() };
     } catch (error) {
       await ctx.db.run("DELETE FROM photos WHERE id = ?", [photoId]).catch(() => undefined);
@@ -721,7 +721,7 @@ export const actions = {
     const who = await identity(ctx.config, args.token);
     const row = await requireLiveReel(ctx.db, args.id);
     if (row.author_key !== who.key) {
-      throw new Error("Hanya pembuat reels ini yang dapat menghapusnya.");
+      throw new Error("Hanya pembuat cerita ini yang dapat menghapusnya.");
     }
     await deleteReelCompletely(ctx.db, row);
     return { ok: true as const };
