@@ -2681,16 +2681,25 @@ export function App() {
   // Scroll mechanism: one source of truth. layoutStack measures each
   // card's natural position and height once and pins every card
   // bottom-aligned at its own sticky top; updateStack then derives
-  // only the covered state from the current scroll position. The
-  // stacking itself is pure CSS sticky, driven by the compositor,
-  // with no scroll-linked transform, dim overlay, or will-change
-  // layer: those repainted a frame behind the scroll on Muiz's
-  // phone and the covered card's text, hashtags, and buttons showed
-  // through doubled around the covering card (video, 24 Dec 2026).
-  // A card the next card has fully covered is hidden and removed
-  // from hit testing, so it can neither show through nor be tapped.
+  // the covered card's shrink, dim, clip, and covered state purely
+  // from the current scroll position. This restores yesterday's
+  // look (Muiz, 24 Dec 2026: the covered card gradually shrinks to
+  // scale 0.945 and dims under a 0.42 black overlay) without the
+  // old defects. The old code toggled will-change on exactly when
+  // covering started, wrote a CSS-variable dim that repainted the
+  // card, and never clipped the covered card at the covering
+  // card's top edge, so on Muiz's phone the text showed doubled,
+  // jumped, and a dark strip peeked into the gap. Here the card's
+  // compositor layer is prepared well before covering starts (the
+  // stack-ready class, only for the two or three cards near the
+  // pin), scale and overlay opacity are compositor properties on
+  // that prepared layer, and the covered card stays clipped at
+  // the covering card's clean top edge, so the dim can never paint
+  // into the gap. A fully covered card is hidden and removed from
+  // hit testing, so it can neither show through nor be tapped.
   interface StackCard {
     el: HTMLElement;
+    dim: HTMLElement | null;
     top: number;
     h: number;
     docTop: number;
@@ -2803,58 +2812,71 @@ export function App() {
     const meta = stackMeta.current;
     if (!meta.length) return;
     const y = scrollPosition();
+    const viewH = stackLayoutH.current || window.innerHeight;
     for (let i = 0; i < meta.length; i += 1) {
       const m = meta[i];
       if (!m) continue;
       const next = meta[i + 1];
       const nextDocTop = next ? next.docTop : stackEndTop.current;
-      // No scroll-linked transform or dim overlay is written here.
-      // The old per-frame scale + dim made the covered card's text
-      // and buttons paint twice on Muiz's phone: the compositor
-      // scrolled the sticky card ahead of the main thread, then the
-      // shrunken, dimmed repaint landed a frame later as a ghost.
-      // Pure CSS sticky stacking is compositor-driven and cannot
-      // lag the scroll, so the only state derived here is the
-      // covered card's visibility and hit testing.
-      // A card is covered once the next card has pinned at its own
-      // sticky top (each card pins bottom-aligned, see layoutStack),
-      // or, for the last card, once the end card has risen over
-      // 98.5% of it. Until then the visible part of the card is
-      // exactly the part the next card has not reached yet, and its
-      // visible buttons stay pressable; the covered part is blocked
-      // by the next card itself, which paints and hit-tests above.
+      const prevTop = Math.max(m.top, m.docTop - y);
+      // Covering progress, purely from the scroll position: p is 0
+      // when the next card's top edge reaches this pinned card's
+      // bottom edge, and 1 when the next card has pinned or has
+      // risen over this card's shrunken top edge, whichever comes
+      // first. For the last card the end card plays the covering
+      // role and p reaches 1 at 98.5% covered, as yesterday.
+      let p = 0;
       let covered = false;
       let clipBottom = 0;
+      let coverEndY = Number.POSITIVE_INFINITY;
       if (nextDocTop !== null && m.h > 0) {
         const nextTop = next
           ? Math.max(next.top, nextDocTop - y)
           : nextDocTop - y;
-        // Clip this card at the next card's top edge. Without the
-        // clip, a taller covered card keeps painting below the
-        // covering card: Muiz's 11.02 screenshot shows that strip
-        // as a dark ragged band in the gap between the LCA1 card
-        // and the UNICEF Ukraine card (the card behind LCA1,
-        // darkened by the old dim overlay, peeking out underneath).
-        // Clipped, the covered card is only ever visible above the
-        // covering card's clean top edge, its buttons are sliced
-        // by that edge instead of half-showing below it, and the
-        // gap between cards is plain panel background. Clip-path
-        // inset is compositor work, not a content repaint.
-        const prevTop = Math.max(m.top, m.docTop - y);
+        const coverStartY = nextDocTop - (m.top + m.h);
+        const endNextTop = next
+          ? Math.max(next.top, m.top + 0.0275 * m.h)
+          : m.top + 0.015 * m.h;
+        coverEndY = nextDocTop - endNextTop;
+        p = Math.max(
+          0,
+          Math.min(1, (y - coverStartY) / Math.max(1, coverEndY - coverStartY)),
+        );
+        covered = y >= coverEndY - 0.5;
+        // Clip this card at the next card's top edge, in the card's
+        // own unscaled coordinates so the clipped edge lands exactly
+        // on that line after the shrink transform. Without the clip
+        // a taller covered card keeps painting below the covering
+        // card: Muiz's 11.02 screenshot shows that strip, darkened
+        // by the dim overlay, as a ragged band in the gap between
+        // the LCA1 card and the UNICEF Ukraine card. Clipped, the
+        // covered card and its dim are only ever visible above the
+        // covering card's clean top edge, the rounded corner
+        // cutouts show plain panel, and the gap stays clean.
+        const scale = 1 - 0.055 * p;
         clipBottom = Math.max(
           0,
-          Math.min(m.h, prevTop + m.h - nextTop),
+          Math.min(
+            m.h,
+            m.h / 2 - (nextTop - prevTop - m.h / 2) / scale,
+          ),
         );
-        if (next) {
-          covered = nextDocTop - y <= next.top + 1;
-        } else {
-          const p = Math.max(
-            0,
-            Math.min(1, (m.top + m.h - nextTop) / m.h),
-          );
-          covered = p >= 0.985;
-        }
       }
+      const scale = 1 - 0.055 * p;
+      // Prepare the compositor layer long before covering starts:
+      // from one and a half viewports before the card pins until
+      // half a viewport after it is covered. Toggling will-change
+      // at the moment covering began was one of yesterday's
+      // defects; here nothing about the layer changes while the
+      // card is shrinking or dimming, and only the cards near the
+      // pin carry a layer, never all 26 at once.
+      const pinY = m.docTop - m.top;
+      const ready = y >= pinY - viewH * 1.5 && y <= coverEndY + viewH * 0.5;
+      if (m.el.classList.contains("stack-ready") !== ready) {
+        m.el.classList.toggle("stack-ready", ready);
+      }
+      const transform =
+        ready || p > 0 ? `scale(${Number(scale.toFixed(4))})` : "";
       const visibility = covered ? "hidden" : "";
       const pointerEvents = covered ? "none" : "";
       const clipPath =
@@ -2862,11 +2884,20 @@ export function App() {
           ? `inset(0 0 ${clipBottom.toFixed(1)}px 0)`
           : "";
       const style = m.el.style;
+      if (style.transform !== transform) style.transform = transform;
       if (style.visibility !== visibility) style.visibility = visibility;
       if (style.pointerEvents !== pointerEvents) {
         style.pointerEvents = pointerEvents;
       }
       if (style.clipPath !== clipPath) style.clipPath = clipPath;
+      if (m.dim) {
+        const dimOpacity = String(
+          Number((Math.round(0.42 * p * 200) / 200).toFixed(3)),
+        );
+        if (m.dim.style.opacity !== dimOpacity) {
+          m.dim.style.opacity = dimOpacity;
+        }
+      }
     }
   }, [scrollPosition]);
 
@@ -2892,8 +2923,9 @@ export function App() {
         card.style.visibility = "";
         card.style.pointerEvents = "";
         card.style.clipPath = "";
-        card.style.removeProperty("--stack-dim");
-        card.classList.remove("stacking");
+        card.classList.remove("stack-ready");
+        const dim = card.querySelector<HTMLElement>(".post-dim");
+        if (dim) dim.style.opacity = "0";
       }
       return;
     }
@@ -2930,8 +2962,9 @@ export function App() {
       card.style.visibility = "";
       card.style.pointerEvents = "";
       card.style.clipPath = "";
-      card.style.removeProperty("--stack-dim");
-      card.classList.remove("stacking");
+      card.classList.remove("stack-ready");
+      const dim = card.querySelector<HTMLElement>(".post-dim");
+      if (dim) dim.style.opacity = "0";
     }
     // Fractional used heights, not rounded offsetHeight: rounding each
     // card would accumulate into a stale position for the later cards.
@@ -2967,7 +3000,13 @@ export function App() {
       const h = heights[i] ?? 0;
       const top = Math.min(topClear, bottomLine - h);
       card.style.top = `${top}px`;
-      stackMeta.current.push({ el: card, top, h, docTop });
+      stackMeta.current.push({
+        el: card,
+        dim: card.querySelector<HTMLElement>(".post-dim"),
+        top,
+        h,
+        docTop,
+      });
       docTop += h + (margins[i] ?? 0);
     });
     // After the loop docTop is the end card's natural position.
@@ -4104,6 +4143,7 @@ export function App() {
             </a>
           )}
         </div>
+        <span className="post-dim" aria-hidden="true" />
       </article>
     );
   }

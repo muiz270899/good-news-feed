@@ -262,11 +262,22 @@
      then the next card rises over it while it shrinks a little and dims. */
   .feed{display:block;padding-bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   .post{position:sticky;top:96px;background:var(--c);border:1.5px solid #000;border-radius:30px;padding:20px;margin-bottom:24px;box-shadow:0 4px 14px rgba(0,0,0,.07);scroll-margin-top:110px}
-  /* No dim overlay, shrink transform, or will-change layer on the
-     covered card: scroll-linked repainting lagged the compositor
-     scroll on Muiz's phone and the covered card showed through
-     doubled. The stack is plain sticky cards painting over each
-     other; a fully covered card is hidden by updateStack. */
+  /* Yesterday's shrink-and-dim stack, rebuilt cleanly (Muiz,
+     24 Dec 2026): the covered card shrinks to scale 0.945 and dims
+     under the .post-dim overlay up to opacity 0.42, both derived
+     from the scroll position in updateStack. The old code toggled
+     will-change exactly when covering started and dimmed through a
+     CSS variable, which repainted a frame behind the scroll on
+     Muiz's phone and showed the covered card doubled. Here the
+     layer is prepared well before covering (stack-ready, only for
+     cards near the pin), scale and overlay opacity are compositor
+     properties on that prepared layer, and updateStack clips the
+     covered card at the covering card's top edge so the dim never
+     paints into the gap. A fully covered card is hidden. */
+  .post{transform-origin:50% 50%}
+  .post.stack-ready{will-change:transform;animation:none}
+  .post-dim{position:absolute;inset:0;border-radius:inherit;background:#000;opacity:0;pointer-events:none;z-index:8}
+  .post.stack-ready .post-dim{will-change:opacity}
   .post.flash{outline:3px solid #000;outline-offset:3px}
   @media (min-width:700px) and (min-height:820px){
     .post{margin-bottom:clamp(52px,9vh,88px)}
@@ -682,6 +693,7 @@
     .world-countries,.post.country-in{animation:none}
     .burst.go{animation:none;opacity:0}
     .post{position:relative;top:auto!important;transform:none!important}
+    .post-dim{opacity:0!important}
     body.create-sheet-active .page:not([hidden]),body.create-sheet-active .nav-shell{transform:none}
     body.create-sheet-active .bottom-nav{transform:translateX(-50%)}
     .info-sheet{transition:none}
