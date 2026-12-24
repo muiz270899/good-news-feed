@@ -275,10 +275,16 @@
      layer is prepared well before covering (stack-ready, only for
      cards near the pin), scale and overlay opacity are compositor
      properties on that prepared layer, and updateStack clips a
-     covered card only below its direct covering card's bottom
-     edge, so a taller card behind a shorter one never paints its
-     dim into the gap, while the long overlap above the covering
-     card's top edge is untouched. A card covered 98.5% is hidden. */
+     covered card only below a line a lag margin above its direct
+     covering card's bottom edge (behind that opaque card, so the
+     margin is invisible), so a taller card behind a shorter one
+     never paints its dim into the gap even when the phone's
+     compositor scrolls a frame ahead of the main thread, while
+     the long overlap above the covering card's top edge is
+     untouched. A covered card is also hidden once the covering
+     card's top edge is above the viewport, when its only
+     uncovered sliver is already off-screen, and a card covered
+     98.5% is hidden. */
   .post{transform-origin:50% 0}
   .post.stack-ready{will-change:transform;animation:none}
   .post-dim{position:absolute;inset:0;border-radius:inherit;background:#000;opacity:0;pointer-events:none;z-index:8}

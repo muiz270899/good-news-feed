@@ -2754,9 +2754,23 @@ export function App() {
   // below its direct covering card's bottom edge — never at the
   // covering card's top edge — so the long overlap above that edge
   // behaves exactly as at 08.00 while nothing paints into the gap
-  // below the covering card. A fully covered card is hidden and
-  // removed from hit testing, so it can neither show through nor
-  // be tapped.
+  // below the covering card. The clip line sits a lag margin above
+  // that bottom edge, behind the covering card where it cannot be
+  // seen: on Muiz's phone the compositor scrolls ahead of the main
+  // thread, so a clip computed for the exact bottom edge was
+  // applied one frame late and the covered card's dimmed "Read at
+  // the source" button painted as a second strip in the gap
+  // (17.5px in his 24 Dec 2026 22.35 WIB screenshot, reproduced
+  // locally as 17.75px of protrusion one frame behind the scroll
+  // and -0.23px at rest). As a backstop that does not rely on
+  // clip-path painting at all, a covered card is also hidden once
+  // the covering card's top edge has risen above the viewport:
+  // the only part of it not behind the covering card is then the
+  // sliver above that top edge, which is already off-screen, so
+  // hiding it removes nothing visible and scrolling back brings it
+  // back under the header capsule. A fully covered card is hidden
+  // and removed from hit testing, so it can neither show through
+  // nor be tapped.
   interface StackCard {
     el: HTMLElement;
     dim: HTMLElement | null;
@@ -2937,14 +2951,26 @@ export function App() {
       // Anti-dark-strip clip, and nothing more: if this card is
       // taller than the card directly covering it, its bottom can
       // protrude below the covering card's bottom edge into the
-      // gap before the following card, where its dim overlay read
-      // as a dark strip on Muiz's phone (the LCA1 -> UNICEF Ukraine
-      // gap). Clip only that protrusion, at the covering card's
-      // bottom edge, in this card's own unscaled coordinates so the
-      // clipped edge lands exactly on that line after the shrink
-      // from the centre-top origin. Everything above the covering
-      // card's top edge — the long overlap Muiz asked for — and
-      // everything behind the covering card itself is untouched.
+      // gap before the following card, where its dim overlay and
+      // dimmed "Read at the source" button read as a second strip
+      // on Muiz's phone (the gap below the blue LCA1 card, 24 Dec
+      // 2026 22.35 WIB, on almost every card while scrolling
+      // slowly). At rest the exact clip was already correct
+      // (measured protrusion -0.23px); the strip appeared because
+      // the phone's compositor scrolls ahead of the main thread,
+      // so the clip for the exact bottom edge landed one frame
+      // late, 17.75px behind the painted scroll position in local
+      // reproduction. The clip line therefore sits a 72px lag
+      // margin above the covering card's bottom edge: that line
+      // is behind the opaque covering card, so moving it up is
+      // invisible (the long overlap above the covering card's top
+      // edge is untouched, and the covering card's bottom corners
+      // simply show the page background instead of this card),
+      // while a frame of scroll lag up to 72px can no longer
+      // paint anything into the gap. The clip is expressed in
+      // this card's own unscaled coordinates so the clipped edge
+      // lands on that line after the shrink from the centre-top
+      // origin.
       let clipBottom = 0;
       const next = meta[i + 1];
       const nextTop = nextTops[i] ?? Number.POSITIVE_INFINITY;
@@ -2954,9 +2980,22 @@ export function App() {
         const ownTop = Math.max(m.top, m.docTop - y);
         clipBottom = Math.max(
           0,
-          Math.min(m.h, m.h - (coverBottom - ownTop) / scale),
+          Math.min(m.h, m.h - (coverBottom - 72 - ownTop) / scale),
         );
       }
+      // Backstop hide, independent of clip-path painting: once the
+      // covering card's top edge is above the viewport, the only
+      // part of this card not behind the covering card is the
+      // sliver above that edge, already off-screen, so hiding the
+      // card removes nothing visible; scrolling back unhides it
+      // while that sliver is still under the header capsule. This
+      // state is reached hundreds of pixels of scroll before the
+      // gap state Muiz circled, so even a frame of lag cannot
+      // leave the strip painted. While the covering card's top
+      // edge is still on screen the card is never hidden here, so
+      // the visible long overlap is preserved exactly.
+      const hiddenBehind =
+        covered || (next !== undefined && p > 0 && nextTop <= 0);
       // Prepare the compositor layer long before covering starts:
       // from one and a half viewports before the card pins until
       // half a viewport after it is covered. Toggling will-change
@@ -2999,24 +3038,27 @@ export function App() {
         m.wScale = 1;
         style.transform = "";
       }
-      const visibility = covered ? "hidden" : "";
+      const visibility = hiddenBehind ? "hidden" : "";
       if (m.wVisibility !== visibility) {
         m.wVisibility = visibility;
         style.visibility = visibility;
       }
-      const pointerEvents = covered ? "none" : "";
+      const pointerEvents = hiddenBehind ? "none" : "";
       if (m.wPointerEvents !== pointerEvents) {
         m.wPointerEvents = pointerEvents;
         style.pointerEvents = pointerEvents;
       }
-      // Clip only a real protrusion below the covering card, and
-      // only rewrite it when it moves by at least half a pixel:
-      // a clip-path write can force the whole large card to
-      // repaint, which is exactly the frame cost that made the
-      // dim catch up in steps.
+      // Clip only a real protrusion below the covering card (the
+      // 72px lag margin above its bottom edge included), rounded
+      // to 8px steps: the clip line is behind the covering card,
+      // so an 8px step is invisible, and writing clip-path only
+      // every 8px of scroll instead of every frame avoids the
+      // repaint cost that made the dim catch up in steps. A
+      // hidden card needs no clip; scrolling back recomputes it
+      // in the same frame that unhides the card.
       const clipPath =
-        clipBottom > 0.5 && !covered
-          ? `inset(0 0 ${(Math.round(clipBottom * 2) / 2).toFixed(1)}px 0)`
+        clipBottom > 0.5 && !hiddenBehind
+          ? `inset(0 0 ${Math.round(clipBottom / 8) * 8}px 0)`
           : "";
       if (m.wClip !== clipPath) {
         m.wClip = clipPath;
