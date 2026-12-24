@@ -874,12 +874,19 @@ try {
       ["en", previewPage.text],
       ["id", previewPageId.text],
     ]) {
-      const twitterTitle = text.match(
-        /name="twitter:title" content="([^"]*)"/,
-      )?.[1];
-      const twitterDescription = text.match(
-        /name="twitter:description" content="([^"]*)"/,
-      )?.[1];
+      const decode = (value) =>
+        value
+          ?.replaceAll("&#39;", "'")
+          .replaceAll("&quot;", '"')
+          .replaceAll("&lt;", "<")
+          .replaceAll("&gt;", ">")
+          .replaceAll("&amp;", "&");
+      const twitterTitle = decode(
+        text.match(/name="twitter:title" content="([^"]*)"/)?.[1],
+      );
+      const twitterDescription = decode(
+        text.match(/name="twitter:description" content="([^"]*)"/)?.[1],
+      );
       assert(
         twitterTitle && [...twitterTitle].length <= 70,
         `curated-${id} ${label} twitter:title stays within 70 characters`,
@@ -909,6 +916,13 @@ try {
       `curated-${id} preview head names exact share image metadata`,
     );
   }
+  const curated3Page = await page("/story/curated-3");
+  assert(
+    curated3Page.text.includes(
+      'name="twitter:title" content="2,018 schools earn Indonesia&#39;s green Adiwiyata award — Good News Feed"',
+    ),
+    "curated-3 twitter:title keeps its full 70 characters despite the apostrophe",
+  );
   const curated25Page = await page("/story/curated-25");
   assert(
     curated25Page.text.includes(

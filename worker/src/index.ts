@@ -303,8 +303,11 @@ function metaHead(origin: string, meta: PageMeta): string {
     (meta.title.length > 70 && meta.title.endsWith(` — ${SITE_NAME}`)
       ? meta.title.slice(0, -` — ${SITE_NAME}`.length)
       : meta.title);
-  const twitterTitle = escapedMetaText(twitterTitleSource, 70);
-  const twitterDescription = escapedMetaText(meta.description, 200);
+  // Cap the decoded text, then escape: capping after escaping would
+  // count &#39; as five characters and cut a 70-character title that
+  // contains an apostrophe down to a dangling "— Good News…".
+  const twitterTitle = escapeHtml(cleanMetaText(twitterTitleSource, 70));
+  const twitterDescription = escapeHtml(cleanMetaText(meta.description, 200));
   const imageSize = [
     `\n    <meta property="og:image:secure_url" content="${image}" />`,
     imageType

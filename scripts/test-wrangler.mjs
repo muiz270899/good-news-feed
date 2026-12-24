@@ -306,12 +306,19 @@ try {
     ],
   )) {
     const previewHtml = await (await fetch(`${base}/story/curated-${id}`)).text();
-    const twitterTitle = previewHtml.match(
-      /name="twitter:title" content="([^"]*)"/,
-    )?.[1];
-    const twitterDescription = previewHtml.match(
-      /name="twitter:description" content="([^"]*)"/,
-    )?.[1];
+    const decode = (value) =>
+      value
+        ?.replaceAll("&#39;", "'")
+        .replaceAll("&quot;", '"')
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .replaceAll("&amp;", "&");
+    const twitterTitle = decode(
+      previewHtml.match(/name="twitter:title" content="([^"]*)"/)?.[1],
+    );
+    const twitterDescription = decode(
+      previewHtml.match(/name="twitter:description" content="([^"]*)"/)?.[1],
+    );
     assert(
       twitterTitle &&
         [...twitterTitle].length <= 70 &&
