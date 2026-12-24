@@ -728,7 +728,7 @@ try {
   assert(homePage.status === 200, "home page answers 200");
   assert(
     homePage.text.includes('property="og:title"') &&
-      homePage.text.includes('property="og:image" content="http://localhost/og-image.png?v=2"') &&
+      homePage.text.includes('property="og:image" content="http://localhost/assets/preview-home.jpg"') &&
       homePage.text.includes('property="og:image:width" content="1200"') &&
       homePage.text.includes('name="twitter:card" content="summary_large_image"') &&
       homePage.text.includes('rel="canonical" href="http://localhost/"'),
@@ -804,7 +804,7 @@ try {
   assert(curatedPage.status === 200, "curated story address answers 200");
   assert(
     curatedPage.text.includes("Hundreds release rescued animals back to the mangroves") &&
-      curatedPage.text.includes('property="og:image" content="http://localhost/assets/story-1.jpg?v=2"') &&
+      curatedPage.text.includes('property="og:image" content="http://localhost/assets/preview-story-1.jpg"') &&
       curatedPage.text.includes('rel="canonical" href="http://localhost/story/curated-1"') &&
       curatedPage.text.includes('property="og:type" content="article"'),
     "curated story head names its own title, photo, and canonical address",
@@ -850,40 +850,50 @@ try {
     "robots.txt allows share-preview photos while keeping API and visitor photo lists out",
   );
 
-  // Regression for Muiz's grey X cards on curated-23/24: preview
-  // crawlers must be allowed by robots.txt and must receive exact
-  // image metadata. Curated-25's card photo is only 180x135, so its
-  // large share card uses the branded 1200x630 image instead.
-  for (const [id, imagePath, type, width, height] of [
-    [1, "/assets/story-1.jpg?v=2", "image/jpeg", 1024, 768],
-    [2, "/assets/story-2.jpg?v=2", "image/jpeg", 1112, 726],
-    [3, "/assets/story-3.jpg?v=2", "image/jpeg", 1200, 609],
-    [4, "/assets/story-4.jpg?v=2", "image/jpeg", 1200, 800],
-    [5, "/assets/story-5.jpg?v=2", "image/jpeg", 1200, 800],
-    [6, "/assets/story-6.jpg?v=2", "image/jpeg", 1200, 863],
-    [7, "/assets/story-7.jpg?v=2", "image/jpeg", 1200, 800],
-    [8, "/assets/story-8.jpg?v=2", "image/jpeg", 1200, 800],
-    [9, "/assets/story-9.jpg?v=2", "image/jpeg", 1200, 800],
-    [10, "/assets/story-10.jpg?v=2", "image/jpeg", 1000, 667],
-    [11, "/assets/story-11.jpg?v=2", "image/jpeg", 1200, 675],
-    [12, "/assets/story-12.jpg?v=2", "image/jpeg", 1000, 666],
-    [13, "/assets/story-13.jpg?v=2", "image/jpeg", 1200, 630],
-    [14, "/assets/story-14.jpg?v=2", "image/jpeg", 1200, 675],
-    [15, "/assets/story-15.jpg?v=2", "image/jpeg", 770, 420],
-    [16, "/assets/story-16.jpg?v=2", "image/jpeg", 1066, 600],
-    [17, "/assets/story-17.jpg?v=2", "image/jpeg", 1200, 675],
-    [18, "/assets/story-18.jpg?v=2", "image/jpeg", 1200, 800],
-    [19, "/assets/story-19.jpg?v=2", "image/jpeg", 1200, 673],
-    [20, "/assets/story-20.jpg?v=2", "image/jpeg", 1200, 675],
-    [21, "/assets/story-21.jpg?v=2", "image/jpeg", 771, 420],
-    [22, "/assets/story-22.jpg?v=2", "image/jpeg", 1200, 800],
-    [23, "/curated-photo/23.jpg?v=2", "image/jpeg", 850, 478],
-    [24, "/curated-photo/24.jpg?v=2", "image/jpeg", 800, 450],
-    [25, "/og-image.png?v=2", "image/png", 1200, 630],
-    [26, "/curated-photo/26.webp?v=2", "image/webp", 1600, 1200],
-  ]) {
+  // Regression for Muiz's grey X cards: curated-23/24 were grey while
+  // robots.txt disallowed the relayed photo path, and curated-26 was
+  // still grey on his phone after robots.txt and metadata were fixed.
+  // Every share preview is now a static 1200x630 JPEG under /assets/
+  // with no query string, and the Twitter title/description stay
+  // within 70/200 characters in both languages. Curated-25's card
+  // photo is only 180x135, so its preview is the branded image.
+  for (const [id, imagePath, type, width, height] of Array.from(
+    { length: 26 },
+    (_, index) => [
+      index + 1,
+      `/assets/preview-story-${index + 1}.jpg`,
+      "image/jpeg",
+      1200,
+      630,
+    ],
+  )) {
     const previewPage = await page(`/story/curated-${id}`);
+    const previewPageId = await page(`/story/curated-${id}?lang=id`);
     const imageUrl = `http://localhost${imagePath}`;
+    for (const [label, text] of [
+      ["en", previewPage.text],
+      ["id", previewPageId.text],
+    ]) {
+      const twitterTitle = text.match(
+        /name="twitter:title" content="([^"]*)"/,
+      )?.[1];
+      const twitterDescription = text.match(
+        /name="twitter:description" content="([^"]*)"/,
+      )?.[1];
+      assert(
+        twitterTitle && [...twitterTitle].length <= 70,
+        `curated-${id} ${label} twitter:title stays within 70 characters`,
+      );
+      assert(
+        twitterDescription && [...twitterDescription].length <= 200,
+        `curated-${id} ${label} twitter:description stays within 200 characters`,
+      );
+      assert(
+        !imagePath.includes("?") &&
+          text.includes(`name="twitter:image" content="${imageUrl}"`),
+        `curated-${id} ${label} twitter:image is the query-free static preview`,
+      );
+    }
     assert(
       previewPage.status === 200 &&
         previewPage.text.includes(`property="og:image" content="${imageUrl}"`) &&
@@ -901,8 +911,11 @@ try {
   }
   const curated25Page = await page("/story/curated-25");
   assert(
-    !curated25Page.text.includes('property="og:image" content="http://localhost/curated-photo/25.webp?v=2"'),
-    "curated-25 large share card does not use its 180x135 card photo",
+    curated25Page.text.includes(
+      'property="og:image" content="http://localhost/assets/preview-story-25.jpg"',
+    ) &&
+      !curated25Page.text.includes("curated-photo/25.webp?v=2"),
+    "curated-25 large share card uses its branded static preview, not its 180x135 card photo",
   );
 
   // Relayed curated photos: extension address for new shares, old

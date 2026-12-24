@@ -179,19 +179,22 @@ try {
   );
   assert(
     homeHtml.includes('property="og:image"') &&
-      homeHtml.includes("/og-image.png") &&
+      homeHtml.includes("/assets/preview-home.jpg") &&
+      homeHtml.includes('property="og:image:type" content="image/jpeg"') &&
       homeHtml.includes('name="twitter:card" content="summary_large_image"') &&
       homeHtml.includes('rel="canonical"') &&
       homeHtml.includes('href="/favicon.svg"') &&
       !homeHtml.includes('href="data:,"'),
     "home head carries share preview, canonical, and real favicons",
   );
-  const ogImage = await fetch(`${base}/og-image.png`);
+  const ogImage = await fetch(`${base}/assets/preview-home.jpg`, {
+    headers: { "user-agent": "Twitterbot/1.0" },
+  });
   assert(
     ogImage.ok &&
-      ogImage.headers.get("content-type") === "image/png" &&
+      ogImage.headers.get("content-type") === "image/jpeg" &&
       (await ogImage.arrayBuffer()).byteLength > 10_000,
-    "1200x630 share image serves as PNG",
+    "1200x630 home share preview serves as static JPEG",
   );
   const faviconSvg = await fetch(`${base}/favicon.svg`);
   assert(
@@ -283,7 +286,7 @@ try {
   assert(
     curatedPage.ok &&
       curatedHtml.includes("Hundreds release rescued animals back to the mangroves") &&
-      curatedHtml.includes("/assets/story-1.jpg") &&
+      curatedHtml.includes("/assets/preview-story-1.jpg") &&
       curatedHtml.includes("/story/curated-1"),
     "curated story address serves its own preview head",
   );
@@ -292,35 +295,39 @@ try {
       curatedHtml.includes(`src="${mainJsPath}"`),
     "story HTML uses the same content-hashed assets as the home page",
   );
-  for (const [id, imagePath, type, width, height] of [
-    [1, "/assets/story-1.jpg?v=2", "image/jpeg", 1024, 768],
-    [2, "/assets/story-2.jpg?v=2", "image/jpeg", 1112, 726],
-    [3, "/assets/story-3.jpg?v=2", "image/jpeg", 1200, 609],
-    [4, "/assets/story-4.jpg?v=2", "image/jpeg", 1200, 800],
-    [5, "/assets/story-5.jpg?v=2", "image/jpeg", 1200, 800],
-    [6, "/assets/story-6.jpg?v=2", "image/jpeg", 1200, 863],
-    [7, "/assets/story-7.jpg?v=2", "image/jpeg", 1200, 800],
-    [8, "/assets/story-8.jpg?v=2", "image/jpeg", 1200, 800],
-    [9, "/assets/story-9.jpg?v=2", "image/jpeg", 1200, 800],
-    [10, "/assets/story-10.jpg?v=2", "image/jpeg", 1000, 667],
-    [11, "/assets/story-11.jpg?v=2", "image/jpeg", 1200, 675],
-    [12, "/assets/story-12.jpg?v=2", "image/jpeg", 1000, 666],
-    [13, "/assets/story-13.jpg?v=2", "image/jpeg", 1200, 630],
-    [14, "/assets/story-14.jpg?v=2", "image/jpeg", 1200, 675],
-    [15, "/assets/story-15.jpg?v=2", "image/jpeg", 770, 420],
-    [16, "/assets/story-16.jpg?v=2", "image/jpeg", 1066, 600],
-    [17, "/assets/story-17.jpg?v=2", "image/jpeg", 1200, 675],
-    [18, "/assets/story-18.jpg?v=2", "image/jpeg", 1200, 800],
-    [19, "/assets/story-19.jpg?v=2", "image/jpeg", 1200, 673],
-    [20, "/assets/story-20.jpg?v=2", "image/jpeg", 1200, 675],
-    [21, "/assets/story-21.jpg?v=2", "image/jpeg", 771, 420],
-    [22, "/assets/story-22.jpg?v=2", "image/jpeg", 1200, 800],
-    [23, "/curated-photo/23.jpg?v=2", "image/jpeg", 850, 478],
-    [24, "/curated-photo/24.jpg?v=2", "image/jpeg", 800, 450],
-    [25, "/og-image.png?v=2", "image/png", 1200, 630],
-    [26, "/curated-photo/26.webp?v=2", "image/webp", 1600, 1200],
-  ]) {
+  for (const [id, imagePath, type, width, height] of Array.from(
+    { length: 26 },
+    (_, index) => [
+      index + 1,
+      `/assets/preview-story-${index + 1}.jpg`,
+      "image/jpeg",
+      1200,
+      630,
+    ],
+  )) {
     const previewHtml = await (await fetch(`${base}/story/curated-${id}`)).text();
+    const twitterTitle = previewHtml.match(
+      /name="twitter:title" content="([^"]*)"/,
+    )?.[1];
+    const twitterDescription = previewHtml.match(
+      /name="twitter:description" content="([^"]*)"/,
+    )?.[1];
+    assert(
+      twitterTitle &&
+        [...twitterTitle].length <= 70 &&
+        twitterDescription &&
+        [...twitterDescription].length <= 200,
+      `curated-${id} twitter title/description stay within 70/200 characters`,
+    );
+    const previewImage = await fetch(`${base}${imagePath}`, {
+      method: "HEAD",
+      headers: { "user-agent": "Twitterbot/1.0" },
+    });
+    assert(
+      previewImage.ok &&
+        previewImage.headers.get("content-type") === "image/jpeg",
+      `curated-${id} static preview image answers HEAD as image/jpeg`,
+    );
     assert(
       previewHtml.includes(`property="og:image" content="${base}${imagePath}"`) &&
         previewHtml.includes(

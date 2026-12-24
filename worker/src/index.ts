@@ -118,10 +118,10 @@ async function servePhoto(
 // Curated stories 23-26 keep their photo on the publisher's server.
 // The page image policy allows only same-origin images, and at least
 // one publisher refuses direct hotlinking, so the Worker relays those
-// four named photos from their publisher addresses. The photo bytes
-// are never copied into this repository or the database, the credit
-// stays on the card, and no other address can be relayed: the map
-// below is the whole allowlist.
+// four named card photos from their publisher addresses and the credit
+// stays on the card. No other address can be relayed: the map below is
+// the whole allowlist. (Separate static 1200x630 JPEG share previews
+// live under /assets/preview-story-<id>.jpg; see curated-meta.ts.)
 const CURATED_PHOTOS: Record<
   string,
   { url: string; referer: string; extension: string; contentType: string }
@@ -262,6 +262,7 @@ interface PageMeta {
   imageType?: string;
   imageWidth?: number;
   imageHeight?: number;
+  twitterTitle?: string;
   locale: "en_US" | "id_ID";
   type: "website" | "article";
 }
@@ -278,12 +279,32 @@ function metaHead(origin: string, meta: PageMeta): string {
       : `${origin}${meta.imagePath}`,
   );
   const imageAlt = escapedMetaText(meta.imageAlt, 180);
+  const isStaticPreview = meta.imagePath.startsWith("/assets/preview-");
   const imageType =
-    meta.imageType ?? (meta.imagePath.startsWith("/og-image.png") ? "image/png" : undefined);
+    meta.imageType ??
+    (isStaticPreview
+      ? "image/jpeg"
+      : meta.imagePath.startsWith("/og-image.png")
+        ? "image/png"
+        : undefined);
   const imageWidth =
-    meta.imageWidth ?? (meta.imagePath.startsWith("/og-image.png") ? 1200 : undefined);
+    meta.imageWidth ??
+    (isStaticPreview || meta.imagePath.startsWith("/og-image.png") ? 1200 : undefined);
   const imageHeight =
-    meta.imageHeight ?? (meta.imagePath.startsWith("/og-image.png") ? 630 : undefined);
+    meta.imageHeight ??
+    (isStaticPreview || meta.imagePath.startsWith("/og-image.png") ? 630 : undefined);
+  // X truncates long card text unpredictably, so the Twitter fields get
+  // their own short forms: at most 70 characters of title (dropping the
+  // site-name suffix first when that is what makes it long) and at most
+  // 200 characters of description, cut on a word boundary. The Open
+  // Graph title and description above stay complete.
+  const twitterTitleSource =
+    meta.twitterTitle ??
+    (meta.title.length > 70 && meta.title.endsWith(` — ${SITE_NAME}`)
+      ? meta.title.slice(0, -` — ${SITE_NAME}`.length)
+      : meta.title);
+  const twitterTitle = escapedMetaText(twitterTitleSource, 70);
+  const twitterDescription = escapedMetaText(meta.description, 200);
   const imageSize = [
     `\n    <meta property="og:image:secure_url" content="${image}" />`,
     imageType
@@ -308,8 +329,8 @@ function metaHead(origin: string, meta: PageMeta): string {
     <meta property="og:image:alt" content="${imageAlt}" />
     <meta property="og:locale" content="${meta.locale}" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="${title}" />
-    <meta name="twitter:description" content="${description}" />
+    <meta name="twitter:title" content="${twitterTitle}" />
+    <meta name="twitter:description" content="${twitterDescription}" />
     <meta name="twitter:image" content="${image}" />
     <meta name="twitter:image:alt" content="${imageAlt}" />`;
 }
@@ -492,6 +513,7 @@ async function storyPage(
       imageType: story.previewType,
       imageWidth: story.previewWidth,
       imageHeight: story.previewHeight,
+      twitterTitle: indonesian ? story.twitterTitleId : story.twitterTitleEn,
       locale: indonesian ? "id_ID" : "en_US",
       type: "article",
     });
@@ -509,7 +531,7 @@ async function storyPage(
     title: `${cleanMetaText(post.title, 110)} — ${SITE_NAME}`,
     description: post.body,
     canonicalPath,
-    imagePath: post.photo_id ? `/post-photo/${post.photo_id}` : "/og-image.png?v=2",
+    imagePath: post.photo_id ? `/post-photo/${post.photo_id}` : "/assets/preview-home.jpg",
     imageAlt: cleanMetaText(post.title, 180),
     locale: indonesian ? "id_ID" : "en_US",
     type: "article",
@@ -723,7 +745,7 @@ export function createWorker(overrides: WorkerOverrides = {}) {
               title: HOME_TITLE,
               description: HOME_DESCRIPTION,
               canonicalPath: "/",
-              imagePath: "/og-image.png?v=2",
+              imagePath: "/assets/preview-home.jpg",
               imageAlt:
                 "Good News Feed — only the good stuff happening in the world, built for poidh bounty 1627",
               locale: "en_US",

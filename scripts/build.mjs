@@ -124,6 +124,22 @@ for (let id = 1; id <= 22; id += 1) {
   );
 }
 
+// Static 1200x630 JPEG share previews at fresh, query-free paths.
+// X kept showing a grey card for the relayed dynamic preview even
+// after robots.txt allowed it, so share crawlers now get plain static
+// files under /assets/, the same shape as the story photos that
+// already worked. Feed-card photos above are unchanged.
+await cp(
+  join(root, "client/src/assets", "preview-home.jpg"),
+  join(assetsOut, "preview-home.jpg"),
+);
+for (let id = 1; id <= 26; id += 1) {
+  await cp(
+    join(root, "client/src/assets", `preview-story-${id}.jpg`),
+    join(assetsOut, `preview-story-${id}.jpg`),
+  );
+}
+
 console.log(
   `Built dist/client/ for Cloudflare Static Assets (${mainJsName}, ${mainCssName})`,
 );

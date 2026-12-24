@@ -44,8 +44,12 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   copy-link all use the story address; the open-source button still
   goes to the original reporting. Reels keep sharing their source link. A deleted
   post's address answers an honest 404 with none of its old title, body,
-  or photo. The home page carries its own 1200 × 630 share image naming
-  the bounty, real favicons, `robots.txt`, and a `sitemap.xml` listing
+  or photo. Every curated story's share preview is a static
+  1200 × 630 JPEG at `/assets/preview-story-<id>.jpg` (a derivative crop
+  of the story photo; story 25 uses the branded image because its card
+  photo is only 180 × 135), and the home page carries its own
+  1200 × 630 share image naming the bounty, real favicons, `robots.txt`,
+  and a `sitemap.xml` listing
   the home page, all 26 curated stories, and live visitor posts.
 - **Like counts for everyone:** feed cards show the numeric like count to
   the liker and to other visitors alike; the heart state itself is
@@ -105,7 +109,8 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
 ## How it works
 
 - **Static Assets** serves the built client in `dist/client/` (including the
-  22 story photographs at stable `/assets/story-<id>.jpg` paths, the share
+  22 story photographs at stable `/assets/story-<id>.jpg` paths, the
+  27 static share previews at `/assets/preview-*.jpg`, the share
   image, and the favicons). The Worker runs first for every path
   (`run_worker_first` in `wrangler.jsonc`) so it can answer the API,
   visitor photos, unique story addresses with server-side previews,
