@@ -500,8 +500,10 @@
   .place-empty{padding:11px 13px;font-size:14.5px;font-weight:600;color:var(--muted);line-height:1.4}
   .field-hint{font-size:12.5px;color:var(--muted);margin:7px 2px 0;line-height:1.45}
   #create-dialog{max-height:none}
-  #create-dialog::backdrop{background:rgba(0,0,0,var(--create-dim,.55));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+  #create-dialog::backdrop{background:rgba(0,0,0,var(--create-dim,.55));backdrop-filter:blur(var(--create-blur,3px));-webkit-backdrop-filter:blur(var(--create-blur,3px));transition:background .38s cubic-bezier(.32,.72,.24,1),backdrop-filter .38s cubic-bezier(.32,.72,.24,1),-webkit-backdrop-filter .38s cubic-bezier(.32,.72,.24,1)}
   #create-dialog .sheet{overscroll-behavior:contain;will-change:transform}
+  .create-sheet{transition:transform .38s cubic-bezier(.32,.72,.24,1)}
+  .create-sheet-dragging{transition:none}
   /* the circled drag handle on the share-good-news form: drag down to
      close, drag up to open fully. The bar keeps its exact look; an
      invisible larger area around it catches the finger. */
@@ -520,7 +522,7 @@
      the safe gap for the phone's system buttons is the sheet's own
      bottom padding (see .sheet), inside the panel */
   #info-dialog{max-height:none;margin:auto auto 0}
-  #info-dialog::backdrop{background:rgba(0,0,0,var(--info-dim,.55));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);transition:background .35s ease}
+  #info-dialog::backdrop{background:rgba(0,0,0,var(--info-dim,.55));backdrop-filter:blur(var(--info-blur,3px));-webkit-backdrop-filter:blur(var(--info-blur,3px));transition:background .38s cubic-bezier(.32,.72,.24,1),backdrop-filter .38s cubic-bezier(.32,.72,.24,1),-webkit-backdrop-filter .38s cubic-bezier(.32,.72,.24,1)}
   .info-sheet{border-radius:28px 28px 0 0;overscroll-behavior:contain;will-change:transform,height;transition:height .38s cubic-bezier(.32,.72,.24,1),max-height .38s cubic-bezier(.32,.72,.24,1),transform .38s cubic-bezier(.32,.72,.24,1),border-radius .38s cubic-bezier(.32,.72,.24,1),padding-top .38s cubic-bezier(.32,.72,.24,1)}
   .info-sheet-full{height:100dvh;max-height:100dvh;border-radius:28px 28px 0 0;padding-top:calc(14px + env(safe-area-inset-top,0px))}
   .info-sheet-dragging{transition:none}
@@ -537,7 +539,7 @@
      its exact look; an invisible larger area around it catches the
      finger. */
   #share-dialog{max-height:none}
-  #share-dialog::backdrop{background:rgba(0,0,0,var(--share-dim,.55));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);transition:background .35s ease}
+  #share-dialog::backdrop{background:rgba(0,0,0,var(--share-dim,.55));backdrop-filter:blur(var(--share-blur,3px));-webkit-backdrop-filter:blur(var(--share-blur,3px));transition:background .38s cubic-bezier(.32,.72,.24,1),backdrop-filter .38s cubic-bezier(.32,.72,.24,1),-webkit-backdrop-filter .38s cubic-bezier(.32,.72,.24,1)}
   .share-sheet{overscroll-behavior:contain;will-change:transform,height;transition:height .38s cubic-bezier(.32,.72,.24,1),max-height .38s cubic-bezier(.32,.72,.24,1),transform .38s cubic-bezier(.32,.72,.24,1),border-radius .38s cubic-bezier(.32,.72,.24,1),padding-top .38s cubic-bezier(.32,.72,.24,1)}
   .share-sheet-full{height:100dvh;max-height:100dvh;border-radius:28px 28px 0 0;padding-top:calc(14px + env(safe-area-inset-top,0px))}
   .share-sheet-dragging{transition:none}
@@ -699,6 +701,8 @@
     .burst.go{animation:none;opacity:0}
     .post{position:relative;top:auto!important;transform:none!important}
     .post-dim{opacity:0!important}
+    .create-sheet{transition:none}
+    #create-dialog::backdrop{transition:none}
     body.create-sheet-active .page:not([hidden]),body.create-sheet-active .nav-shell{transform:none}
     body.create-sheet-active .bottom-nav{transform:translateX(-50%)}
     .info-sheet{transition:none}

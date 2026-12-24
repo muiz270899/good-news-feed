@@ -8,6 +8,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -1202,17 +1203,21 @@ function SheetDialog({
   id,
   open,
   onClose,
+  onCancel,
   label,
   children,
 }: {
   id?: string;
   open: boolean;
   onClose: () => void;
+  onCancel?: () => void;
   label: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // Layout effect: the dialog opens before paint, so the sheet never
+  // flashes at its previous scroll position on reopen.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) dialog.showModal();
@@ -1224,6 +1229,11 @@ function SheetDialog({
       ref={ref}
       aria-label={label}
       onClose={onClose}
+      onCancel={(event) => {
+        if (!onCancel) return;
+        event.preventDefault();
+        onCancel();
+      }}
       onClick={(event) => {
         if (event.target === ref.current) onClose();
       }}
@@ -1354,15 +1364,19 @@ export function App() {
   const shareNormalHeightRef = useRef<number | null>(null);
   const shareClosingRef = useRef(false);
   const shareSettleTimer = useRef<number | undefined>(undefined);
-  useEffect(() => {
+  const shareCloseCleanupRef = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
     if (!shareStoryState) return;
+    if (shareSheetRef.current) shareSheetRef.current.scrollTop = 0;
     document.body.classList.add("share-sheet-active");
     document.body.style.setProperty("--share-parallax", "-12px");
     document.body.style.setProperty("--share-dim", "0.55");
+    document.body.style.setProperty("--share-blur", "3px");
     return () => {
       document.body.classList.remove("share-sheet-active", "share-sheet-dragging");
       document.body.style.removeProperty("--share-parallax");
       document.body.style.removeProperty("--share-dim");
+      document.body.style.removeProperty("--share-blur");
     };
   }, [shareStoryState]);
   useEffect(
@@ -1397,18 +1411,22 @@ export function App() {
   const infoTargetExpandedRef = useRef(false);
   const infoClosingRef = useRef(false);
   const infoSettleTimer = useRef<number | undefined>(undefined);
+  const infoCloseCleanupRef = useRef<(() => void) | null>(null);
   // While the About sheet is open, the background sits slightly shifted
   // and follows the sheet at a fraction of its movement (parallax); the
   // offset itself is updated from the drag, in the handlers below.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!infoOpen) return;
+    if (infoSheetRef.current) infoSheetRef.current.scrollTop = 0;
     document.body.classList.add("info-sheet-active");
     document.body.style.setProperty("--info-parallax", "-12px");
     document.body.style.setProperty("--info-dim", "0.55");
+    document.body.style.setProperty("--info-blur", "3px");
     return () => {
       document.body.classList.remove("info-sheet-active", "info-sheet-dragging");
       document.body.style.removeProperty("--info-parallax");
       document.body.style.removeProperty("--info-dim");
+      document.body.style.removeProperty("--info-blur");
     };
   }, [infoOpen]);
   useEffect(
@@ -1515,6 +1533,14 @@ export function App() {
   const photoPickRef = useRef<HTMLLabelElement>(null);
   const sourceInputRef = useRef<HTMLInputElement>(null);
   const createSheetRef = useRef<HTMLFormElement>(null);
+  const createClosingRef = useRef(false);
+  const createSettleTimer = useRef<number | undefined>(undefined);
+  const createCloseCleanupRef = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    if (createOpen && createSheetRef.current) {
+      createSheetRef.current.scrollTop = 0;
+    }
+  }, [createOpen]);
 
   const feed = useQuery({
     queryKey: ["feed", token],
@@ -2663,6 +2689,20 @@ export function App() {
       showToast(t.viewOnly);
       return;
     }
+    window.clearTimeout(createSettleTimer.current);
+    createCloseCleanupRef.current?.();
+    createCloseCleanupRef.current = null;
+    createClosingRef.current = false;
+    const sheet = createSheetRef.current;
+    if (sheet) {
+      sheet.scrollTop = 0;
+      sheet.classList.remove("create-sheet-dragging");
+      sheet.style.transform = "";
+      sheet.style.transition = "";
+      sheet.style.visibility = "";
+    }
+    document.body.style.removeProperty("--create-dim");
+    document.body.style.removeProperty("--create-blur");
     setCreateKind(kind);
     setCreateAttempted(false);
     setCreateError("");
@@ -3521,9 +3561,74 @@ export function App() {
   }
 
   // Drag the create sheet's handle down to close it, like the old form.
+  // Closing is one-way: the sheet slides fully out while the backdrop
+  // dim and blur fade to zero, the native dialog is closed only after
+  // that movement, and inline styles are cleared only once the dialog
+  // is closed, so clearing the transform can never animate the sheet
+  // back up into view.
   const dragState = useRef<{ startY: number; dy: number } | null>(null);
+  function finishCreateClose() {
+    window.clearTimeout(createSettleTimer.current);
+    createCloseCleanupRef.current?.();
+    createCloseCleanupRef.current = null;
+    const sheet = createSheetRef.current;
+    if (sheet) {
+      sheet.classList.remove("create-sheet-dragging");
+      sheet.style.transition = "none";
+      sheet.style.visibility = "hidden";
+      const dialog = sheet.closest("dialog");
+      // Keep the closing flag set while dialog.close() fires its close
+      // event, so that event cannot restart the closing animation.
+      if (dialog?.open) dialog.close();
+      sheet.style.transform = "";
+    }
+    setCreateOpen(false);
+    createClosingRef.current = false;
+    document.body.style.removeProperty("--create-dim");
+    document.body.style.removeProperty("--create-blur");
+    if (sheet) {
+      requestAnimationFrame(() => {
+        if (!sheet.closest("dialog")?.open) {
+          sheet.style.transition = "";
+          sheet.style.visibility = "";
+        }
+      });
+    }
+  }
+  function animateCreateClose() {
+    if (!createOpen || createClosingRef.current) return;
+    createClosingRef.current = true;
+    const sheet = createSheetRef.current;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!sheet || reduced) {
+      finishCreateClose();
+      return;
+    }
+    sheet.classList.remove("create-sheet-dragging");
+    window.clearTimeout(createSettleTimer.current);
+    createCloseCleanupRef.current?.();
+    const onTransitionEnd = (event: TransitionEvent) => {
+      if (event.target === sheet && event.propertyName === "transform") {
+        finishCreateClose();
+      }
+    };
+    sheet.addEventListener("transitionend", onTransitionEnd);
+    createCloseCleanupRef.current = () =>
+      sheet.removeEventListener("transitionend", onTransitionEnd);
+    requestAnimationFrame(() => {
+      if (!createClosingRef.current) return;
+      sheet.style.transform = `translateY(${infoViewportHeight()}px)`;
+      document.body.style.setProperty("--create-dim", "0");
+      document.body.style.setProperty("--create-blur", "0px");
+      // Safety net only, started with the transition itself: the
+      // 0.38s slide has fully finished before this can fire.
+      createSettleTimer.current = window.setTimeout(finishCreateClose, 430);
+    });
+  }
   function onGrabPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (createClosingRef.current) return;
     dragState.current = { startY: event.clientY, dy: 0 };
+    createSheetRef.current?.classList.add("create-sheet-dragging");
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function onGrabPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
@@ -3535,8 +3640,9 @@ export function App() {
   function onGrabPointerUp() {
     const dy = dragState.current?.dy ?? 0;
     dragState.current = null;
-    if (createSheetRef.current) createSheetRef.current.style.transform = "";
-    if (dy > 110) setCreateOpen(false);
+    createSheetRef.current?.classList.remove("create-sheet-dragging");
+    if (dy > 110) animateCreateClose();
+    else if (createSheetRef.current) createSheetRef.current.style.transform = "";
   }
 
   // The About sheet's circled handle. Dragging up grows the sheet to the
@@ -3552,6 +3658,10 @@ export function App() {
     const dim = Math.max(0.12, Math.min(0.7, 0.55 - offset * 0.0012));
     document.body.style.setProperty("--info-parallax", `${parallax}px`);
     document.body.style.setProperty("--info-dim", `${dim}`);
+    document.body.style.setProperty(
+      "--info-blur",
+      `${Math.max(0, Math.min(3, (dim / 0.55) * 3))}px`,
+    );
   }
   // Places the sheet for a drag of dy px from the given resting state.
   // The sheet's bottom edge stays anchored to the bottom of the
@@ -3622,16 +3732,37 @@ export function App() {
     });
   }
   function finishInfoClose() {
-    infoClosingRef.current = false;
+    window.clearTimeout(infoSettleTimer.current);
+    infoCloseCleanupRef.current?.();
+    infoCloseCleanupRef.current = null;
     infoTargetExpandedRef.current = false;
-    setInfoExpanded(false);
-    setInfoDragging(false);
-    setInfoOpen(false);
     const sheet = infoSheetRef.current;
     if (sheet) {
+      // Hide first and close the native dialog before clearing the
+      // inline transform. Clearing it while the dialog was still open
+      // animated the sheet back up from below the screen (the jolt in
+      // Muiz's video); with the dialog closed it cannot be seen.
+      sheet.style.transition = "none";
+      sheet.style.visibility = "hidden";
+      const dialog = sheet.closest("dialog");
+      // Keep the closing flag set while dialog.close() fires its close
+      // event, so that event cannot restart the closing animation.
+      if (dialog?.open) dialog.close();
       sheet.style.height = "";
       sheet.style.maxHeight = "";
       sheet.style.transform = "";
+    }
+    setInfoExpanded(false);
+    setInfoDragging(false);
+    setInfoOpen(false);
+    infoClosingRef.current = false;
+    if (sheet) {
+      requestAnimationFrame(() => {
+        if (!sheet.closest("dialog")?.open) {
+          sheet.style.transition = "";
+          sheet.style.visibility = "";
+        }
+      });
     }
   }
   function animateInfoClose() {
@@ -3646,24 +3777,43 @@ export function App() {
     setInfoDragging(false);
     document.body.classList.remove("info-sheet-dragging");
     window.clearTimeout(infoSettleTimer.current);
+    infoCloseCleanupRef.current?.();
+    const onTransitionEnd = (event: TransitionEvent) => {
+      if (event.target === sheet && event.propertyName === "transform") {
+        finishInfoClose();
+      }
+    };
+    sheet.addEventListener("transitionend", onTransitionEnd);
+    infoCloseCleanupRef.current = () =>
+      sheet.removeEventListener("transitionend", onTransitionEnd);
     requestAnimationFrame(() => {
+      if (!infoClosingRef.current) return;
       sheet.style.transform = `translateY(${infoViewportHeight()}px)`;
       document.body.style.setProperty("--info-parallax", "0px");
       document.body.style.setProperty("--info-dim", "0");
+      document.body.style.setProperty("--info-blur", "0px");
+      // Safety net only, started with the transition itself: the
+      // 0.38s slide and the 0.35s backdrop/page return have fully
+      // finished before this can fire.
+      infoSettleTimer.current = window.setTimeout(finishInfoClose, 430);
     });
-    infoSettleTimer.current = window.setTimeout(finishInfoClose, 360);
   }
   function openInfo() {
     window.clearTimeout(infoSettleTimer.current);
+    infoCloseCleanupRef.current?.();
+    infoCloseCleanupRef.current = null;
     infoClosingRef.current = false;
     infoTargetExpandedRef.current = false;
     setInfoExpanded(false);
     setInfoDragging(false);
     const sheet = infoSheetRef.current;
     if (sheet) {
+      sheet.scrollTop = 0;
       sheet.style.height = "";
       sheet.style.maxHeight = "";
       sheet.style.transform = "";
+      sheet.style.transition = "";
+      sheet.style.visibility = "";
     }
     setInfoOpen(true);
   }
@@ -3762,6 +3912,10 @@ export function App() {
     const dim = Math.max(0.12, Math.min(0.7, 0.55 - offset * 0.0012));
     document.body.style.setProperty("--share-parallax", `${parallax}px`);
     document.body.style.setProperty("--share-dim", `${dim}`);
+    document.body.style.setProperty(
+      "--share-blur",
+      `${Math.max(0, Math.min(3, (dim / 0.55) * 3))}px`,
+    );
   }
   // Places the sheet for a drag of dy px from the given resting state,
   // exactly like the About sheet: dragging up grows its height until
@@ -3835,17 +3989,35 @@ export function App() {
     });
   }
   function finishShareClose() {
-    shareClosingRef.current = false;
+    window.clearTimeout(shareSettleTimer.current);
+    shareCloseCleanupRef.current?.();
+    shareCloseCleanupRef.current = null;
     shareTargetExpandedRef.current = false;
-    setShareExpanded(false);
-    setShareDragging(false);
-    setShareStoryState(null);
     const sheet = shareSheetRef.current;
     if (sheet) {
+      // Same one-way order as the About sheet: hide, close the native
+      // dialog, and only then clear the inline transform, so clearing
+      // it can never animate the sheet back up into view.
+      sheet.style.transition = "none";
+      sheet.style.visibility = "hidden";
+      const dialog = sheet.closest("dialog");
+      if (dialog?.open) dialog.close();
       sheet.style.height = "";
       sheet.style.maxHeight = "";
       sheet.style.transform = "";
       sheet.style.removeProperty("--share-content-parallax");
+    }
+    setShareExpanded(false);
+    setShareDragging(false);
+    setShareStoryState(null);
+    shareClosingRef.current = false;
+    if (sheet) {
+      requestAnimationFrame(() => {
+        if (!sheet.closest("dialog")?.open) {
+          sheet.style.transition = "";
+          sheet.style.visibility = "";
+        }
+      });
     }
   }
   function animateShareClose() {
@@ -3860,25 +4032,41 @@ export function App() {
     setShareDragging(false);
     document.body.classList.remove("share-sheet-dragging");
     window.clearTimeout(shareSettleTimer.current);
+    shareCloseCleanupRef.current?.();
+    const onTransitionEnd = (event: TransitionEvent) => {
+      if (event.target === sheet && event.propertyName === "transform") {
+        finishShareClose();
+      }
+    };
+    sheet.addEventListener("transitionend", onTransitionEnd);
+    shareCloseCleanupRef.current = () =>
+      sheet.removeEventListener("transitionend", onTransitionEnd);
     requestAnimationFrame(() => {
+      if (!shareClosingRef.current) return;
       sheet.style.transform = `translateY(${infoViewportHeight()}px)`;
       sheet.style.setProperty("--share-content-parallax", "-30px");
       document.body.style.setProperty("--share-parallax", "0px");
       document.body.style.setProperty("--share-dim", "0");
+      document.body.style.setProperty("--share-blur", "0px");
+      shareSettleTimer.current = window.setTimeout(finishShareClose, 430);
     });
-    shareSettleTimer.current = window.setTimeout(finishShareClose, 360);
   }
   function openShare(story: Story) {
     window.clearTimeout(shareSettleTimer.current);
+    shareCloseCleanupRef.current?.();
+    shareCloseCleanupRef.current = null;
     shareClosingRef.current = false;
     shareTargetExpandedRef.current = false;
     setShareExpanded(false);
     setShareDragging(false);
     const sheet = shareSheetRef.current;
     if (sheet) {
+      sheet.scrollTop = 0;
       sheet.style.height = "";
       sheet.style.maxHeight = "";
       sheet.style.transform = "";
+      sheet.style.transition = "";
+      sheet.style.visibility = "";
       sheet.style.removeProperty("--share-content-parallax");
     }
     setShareStoryState(story);
@@ -5167,6 +5355,7 @@ export function App() {
         id="share-dialog"
         open={shareStoryState !== null}
         onClose={animateShareClose}
+        onCancel={animateShareClose}
         label={t.shareTitle}
       >
         {shareStoryState &&
@@ -5475,10 +5664,11 @@ export function App() {
       <SheetDialog
         id="create-dialog"
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={animateCreateClose}
+        onCancel={animateCreateClose}
         label={createKind === "feed" ? t.createFeedTitle : t.createReelTitle}
       >
-        <form className="sheet" ref={createSheetRef} onSubmit={submitPost} noValidate>
+        <form className="sheet create-sheet" ref={createSheetRef} onSubmit={submitPost} noValidate>
           <div
             className="grab create-grab"
             role="button"
@@ -5712,7 +5902,7 @@ export function App() {
             <button
               type="button"
               className="btn ghost"
-              onClick={() => setCreateOpen(false)}
+              onClick={animateCreateClose}
             >
               {t.dlgClose}
             </button>
@@ -5724,6 +5914,7 @@ export function App() {
         id="info-dialog"
         open={infoOpen}
         onClose={animateInfoClose}
+        onCancel={animateInfoClose}
         label={t.infoTitle}
       >
         <div
