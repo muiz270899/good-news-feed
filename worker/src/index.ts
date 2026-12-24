@@ -84,7 +84,11 @@ function createRateLimited(ip: string, limitPerHour: number): boolean {
   return recent.length > limitPerHour;
 }
 
-async function servePhoto(env: Env, photoId: string): Promise<Response> {
+async function servePhoto(
+  request: Request,
+  env: Env,
+  photoId: string,
+): Promise<Response> {
   const db = d1Db(env.DB);
   const [row] = await db.query<{
     mime_type: string;
@@ -99,15 +103,16 @@ async function servePhoto(env: Env, photoId: string): Promise<Response> {
     row.bytes instanceof Uint8Array
       ? row.bytes
       : new Uint8Array(row.bytes as ArrayBuffer | number[]);
-  return new Response(bytes, {
-    headers: {
-      ...SECURITY_HEADERS,
-      "content-type": row.mime_type,
-      // Never cached: once the creator deletes the post or the reel
-      // expires, the photo is gone for every visitor immediately.
-      "cache-control": "no-store",
-    },
-  });
+  const headers = {
+    ...SECURITY_HEADERS,
+    "content-type": row.mime_type,
+    "content-length": String(bytes.byteLength),
+    // Never cached: once the creator deletes the post or the reel
+    // expires, the photo is gone for every visitor immediately.
+    "cache-control": "no-store",
+  };
+  if (request.method === "HEAD") return new Response(null, { headers });
+  return new Response(bytes, { headers });
 }
 
 // Curated stories 23-26 keep their photo on the publisher's server.
@@ -117,34 +122,53 @@ async function servePhoto(env: Env, photoId: string): Promise<Response> {
 // are never copied into this repository or the database, the credit
 // stays on the card, and no other address can be relayed: the map
 // below is the whole allowlist.
-const CURATED_PHOTOS: Record<string, { url: string; referer: string }> = {
+const CURATED_PHOTOS: Record<
+  string,
+  { url: string; referer: string; extension: string; contentType: string }
+> = {
   "23": {
     url: "https://linesnews.co.id/wp-content/uploads/2026/12/WhatsApp-Image-2026-12-20-at-19.16.18.jpeg",
     referer:
       "https://linesnews.co.id/alhamdulillah-selamat-tim-sar-berhasil-temukan-dan-evakuasi-nelayan-pada-koordinat-20815s-1061448e/",
+    extension: "jpg",
+    contentType: "image/jpeg",
   },
   "24": {
     url: "https://www.insidenewsbd.com/uploads/cache/thumb-666-1200-lead-1798026005.jpg?v=1798026005",
     referer: "https://www.insidenewsbd.com/news/666?p=article&id=666&lang=en",
+    extension: "jpg",
+    contentType: "image/jpeg",
   },
   "25": {
     url: "https://www.unicef.org/ukraine/sites/unicef.org.ukraine/files/styles/image_gallery_block_thumbnail/public/IMG_6115.webp?itok=QbdZ8-4_",
     referer:
       "https://www.unicef.org/ukraine/en/stories/saving-childrens-lives-zaporizhzhia-amid-power-cuts-and-war",
+    extension: "webp",
+    contentType: "image/webp",
   },
   "26": {
     url: "https://inforegion.pe/wp-content/uploads/2026/12/Liberan-a-seis-aves-marinas-afectadas-por-el-FEN.webp",
     referer:
       "https://inforegion.pe/liberan-a-seis-aves-marinas-afectadas-por-el-fenomeno-el-nino-tras-recuperarse-en-centro-especializado-de-lima/",
+    extension: "webp",
+    contentType: "image/webp",
   },
 };
 
 async function serveCuratedPhoto(
   request: Request,
-  id: string,
+  rawId: string,
 ): Promise<Response> {
-  const photo = CURATED_PHOTOS[id];
-  if (!photo) return jsonResponse(404, { error: "Foto tidak ditemukan." });
+  // The share-preview address carries the real extension
+  // (/curated-photo/23.jpg) so preview crawlers and caches see a new,
+  // unambiguous image URL. The extensionless address published first
+  // keeps working for pages already open. A wrong extension is a 404,
+  // never a mislabelled image.
+  const match = /^(23|24|25|26)(?:\.([a-z]+))?$/.exec(rawId);
+  const photo = match ? CURATED_PHOTOS[match[1] ?? ""] : undefined;
+  if (!photo || (match?.[2] && match[2] !== photo.extension)) {
+    return jsonResponse(404, { error: "Foto tidak ditemukan." });
+  }
   let upstream: Response;
   try {
     upstream = await fetch(photo.url, {
@@ -159,20 +183,27 @@ async function serveCuratedPhoto(
   } catch {
     return jsonResponse(502, { error: "Foto sumber tidak dapat dimuat." });
   }
-  const contentType = upstream.headers.get("content-type") ?? "";
-  if (!upstream.ok || !contentType.startsWith("image/")) {
+  const upstreamType = (upstream.headers.get("content-type") ?? "")
+    .split(";")[0]
+    ?.trim()
+    .toLowerCase();
+  if (!upstream.ok || upstreamType !== photo.contentType) {
     return jsonResponse(502, { error: "Foto sumber tidak dapat dimuat." });
   }
+  // Buffer these four fixed photos (largest about 311 KB) so GET and
+  // HEAD both carry the exact Content-Length preview crawlers expect.
+  const bytes = await upstream.arrayBuffer();
   const headers = {
     ...SECURITY_HEADERS,
-    "content-type": contentType,
+    "content-type": photo.contentType,
+    "content-length": String(bytes.byteLength),
     // The publisher photo for a fixed curated story does not change;
     // a day of caching keeps repeat visits light without keeping a
     // replaced publisher photo forever.
     "cache-control": "public, max-age=86400",
   };
   if (request.method === "HEAD") return new Response(null, { headers });
-  return new Response(upstream.body, { headers });
+  return new Response(bytes, { headers });
 }
 
 // --- Share previews, story addresses, robots, sitemap, 404 ----------
@@ -228,6 +259,9 @@ interface PageMeta {
   canonicalPath: string;
   imagePath: string;
   imageAlt: string;
+  imageType?: string;
+  imageWidth?: number;
+  imageHeight?: number;
   locale: "en_US" | "id_ID";
   type: "website" | "article";
 }
@@ -244,10 +278,24 @@ function metaHead(origin: string, meta: PageMeta): string {
       : `${origin}${meta.imagePath}`,
   );
   const imageAlt = escapedMetaText(meta.imageAlt, 180);
-  const imageSize =
-    meta.imagePath === "/og-image.png"
-      ? `\n    <meta property="og:image:type" content="image/png" />\n    <meta property="og:image:width" content="1200" />\n    <meta property="og:image:height" content="630" />`
-      : "";
+  const imageType =
+    meta.imageType ?? (meta.imagePath.startsWith("/og-image.png") ? "image/png" : undefined);
+  const imageWidth =
+    meta.imageWidth ?? (meta.imagePath.startsWith("/og-image.png") ? 1200 : undefined);
+  const imageHeight =
+    meta.imageHeight ?? (meta.imagePath.startsWith("/og-image.png") ? 630 : undefined);
+  const imageSize = [
+    `\n    <meta property="og:image:secure_url" content="${image}" />`,
+    imageType
+      ? `\n    <meta property="og:image:type" content="${escapeHtml(imageType)}" />`
+      : "",
+    imageWidth
+      ? `\n    <meta property="og:image:width" content="${imageWidth}" />`
+      : "",
+    imageHeight
+      ? `\n    <meta property="og:image:height" content="${imageHeight}" />`
+      : "",
+  ].join("");
   return `<title>${title}</title>
     <meta name="description" content="${description}" />
     <link rel="canonical" href="${canonical}" />
@@ -439,8 +487,11 @@ async function storyPage(
       title: `${title} — ${SITE_NAME}`,
       description: indonesian ? story.summaryId : story.summaryEn,
       canonicalPath,
-      imagePath: story.photoPath,
+      imagePath: story.previewPath ?? story.photoPath,
       imageAlt: title,
+      imageType: story.previewType,
+      imageWidth: story.previewWidth,
+      imageHeight: story.previewHeight,
       locale: indonesian ? "id_ID" : "en_US",
       type: "article",
     });
@@ -458,7 +509,7 @@ async function storyPage(
     title: `${cleanMetaText(post.title, 110)} — ${SITE_NAME}`,
     description: post.body,
     canonicalPath,
-    imagePath: post.photo_id ? `/photos/${post.photo_id}` : "/og-image.png",
+    imagePath: post.photo_id ? `/post-photo/${post.photo_id}` : "/og-image.png?v=2",
     imageAlt: cleanMetaText(post.title, 180),
     locale: indonesian ? "id_ID" : "en_US",
     type: "article",
@@ -469,9 +520,15 @@ function robotsTxt(request: Request, origin: string): Response {
   const body = [
     "User-agent: *",
     "Allow: /",
+    // Share-preview images must be fetchable by preview crawlers.
+    // The first X shares of curated-23/24 rendered as a grey box
+    // because /curated-photo/ was disallowed here. Visitor photos
+    // stay disallowed under /photos/; only the exact photo named by
+    // a permanent post's preview head is exposed under /post-photo/.
+    "Allow: /curated-photo/",
+    "Allow: /post-photo/",
     "Disallow: /api/",
     "Disallow: /photos/",
-    "Disallow: /curated-photo/",
     "",
     `Sitemap: ${origin}/sitemap.xml`,
     "",
@@ -571,12 +628,17 @@ export function createWorker(overrides: WorkerOverrides = {}) {
         }
 
         if (
-          pathname.startsWith("/photos/") &&
+          (pathname.startsWith("/photos/") ||
+            pathname.startsWith("/post-photo/")) &&
           (request.method === "GET" || request.method === "HEAD")
         ) {
+          const prefix = pathname.startsWith("/post-photo/")
+            ? "/post-photo/"
+            : "/photos/";
           return await servePhoto(
+            request,
             env,
-            decodeURIComponent(pathname.slice("/photos/".length)),
+            decodeURIComponent(pathname.slice(prefix.length)),
           );
         }
 
@@ -593,6 +655,7 @@ export function createWorker(overrides: WorkerOverrides = {}) {
         if (
           pathname.startsWith("/api/") ||
           pathname.startsWith("/photos/") ||
+          pathname.startsWith("/post-photo/") ||
           pathname.startsWith("/curated-photo/")
         ) {
           return jsonResponse(405, {
@@ -660,7 +723,7 @@ export function createWorker(overrides: WorkerOverrides = {}) {
               title: HOME_TITLE,
               description: HOME_DESCRIPTION,
               canonicalPath: "/",
-              imagePath: "/og-image.png",
+              imagePath: "/og-image.png?v=2",
               imageAlt:
                 "Good News Feed — only the good stuff happening in the world, built for poidh bounty 1627",
               locale: "en_US",

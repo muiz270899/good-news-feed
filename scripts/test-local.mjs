@@ -728,7 +728,7 @@ try {
   assert(homePage.status === 200, "home page answers 200");
   assert(
     homePage.text.includes('property="og:title"') &&
-      homePage.text.includes('property="og:image" content="http://localhost/og-image.png"') &&
+      homePage.text.includes('property="og:image" content="http://localhost/og-image.png?v=2"') &&
       homePage.text.includes('property="og:image:width" content="1200"') &&
       homePage.text.includes('name="twitter:card" content="summary_large_image"') &&
       homePage.text.includes('rel="canonical" href="http://localhost/"'),
@@ -804,7 +804,7 @@ try {
   assert(curatedPage.status === 200, "curated story address answers 200");
   assert(
     curatedPage.text.includes("Hundreds release rescued animals back to the mangroves") &&
-      curatedPage.text.includes('property="og:image" content="http://localhost/assets/story-1.jpg"') &&
+      curatedPage.text.includes('property="og:image" content="http://localhost/assets/story-1.jpg?v=2"') &&
       curatedPage.text.includes('rel="canonical" href="http://localhost/story/curated-1"') &&
       curatedPage.text.includes('property="og:type" content="article"'),
     "curated story head names its own title, photo, and canonical address",
@@ -840,11 +840,145 @@ try {
   assert(
     robots.status === 200 &&
       robots.text.includes("Allow: /") &&
+      robots.text.includes("Allow: /curated-photo/") &&
+      robots.text.includes("Allow: /post-photo/") &&
       robots.text.includes("Disallow: /api/") &&
       robots.text.includes("Disallow: /photos/") &&
+      !robots.text.includes("Disallow: /curated-photo/") &&
+      !robots.text.includes("Disallow: /post-photo/") &&
       robots.text.includes("Sitemap: http://localhost/sitemap.xml"),
-    "robots.txt allows public pages and keeps API and visitor photos out",
+    "robots.txt allows share-preview photos while keeping API and visitor photo lists out",
   );
+
+  // Regression for Muiz's grey X cards on curated-23/24: preview
+  // crawlers must be allowed by robots.txt and must receive exact
+  // image metadata. Curated-25's card photo is only 180x135, so its
+  // large share card uses the branded 1200x630 image instead.
+  for (const [id, imagePath, type, width, height] of [
+    [1, "/assets/story-1.jpg?v=2", "image/jpeg", 1024, 768],
+    [2, "/assets/story-2.jpg?v=2", "image/jpeg", 1112, 726],
+    [3, "/assets/story-3.jpg?v=2", "image/jpeg", 1200, 609],
+    [4, "/assets/story-4.jpg?v=2", "image/jpeg", 1200, 800],
+    [5, "/assets/story-5.jpg?v=2", "image/jpeg", 1200, 800],
+    [6, "/assets/story-6.jpg?v=2", "image/jpeg", 1200, 863],
+    [7, "/assets/story-7.jpg?v=2", "image/jpeg", 1200, 800],
+    [8, "/assets/story-8.jpg?v=2", "image/jpeg", 1200, 800],
+    [9, "/assets/story-9.jpg?v=2", "image/jpeg", 1200, 800],
+    [10, "/assets/story-10.jpg?v=2", "image/jpeg", 1000, 667],
+    [11, "/assets/story-11.jpg?v=2", "image/jpeg", 1200, 675],
+    [12, "/assets/story-12.jpg?v=2", "image/jpeg", 1000, 666],
+    [13, "/assets/story-13.jpg?v=2", "image/jpeg", 1200, 630],
+    [14, "/assets/story-14.jpg?v=2", "image/jpeg", 1200, 675],
+    [15, "/assets/story-15.jpg?v=2", "image/jpeg", 770, 420],
+    [16, "/assets/story-16.jpg?v=2", "image/jpeg", 1066, 600],
+    [17, "/assets/story-17.jpg?v=2", "image/jpeg", 1200, 675],
+    [18, "/assets/story-18.jpg?v=2", "image/jpeg", 1200, 800],
+    [19, "/assets/story-19.jpg?v=2", "image/jpeg", 1200, 673],
+    [20, "/assets/story-20.jpg?v=2", "image/jpeg", 1200, 675],
+    [21, "/assets/story-21.jpg?v=2", "image/jpeg", 771, 420],
+    [22, "/assets/story-22.jpg?v=2", "image/jpeg", 1200, 800],
+    [23, "/curated-photo/23.jpg?v=2", "image/jpeg", 850, 478],
+    [24, "/curated-photo/24.jpg?v=2", "image/jpeg", 800, 450],
+    [25, "/og-image.png?v=2", "image/png", 1200, 630],
+    [26, "/curated-photo/26.webp?v=2", "image/webp", 1600, 1200],
+  ]) {
+    const previewPage = await page(`/story/curated-${id}`);
+    const imageUrl = `http://localhost${imagePath}`;
+    assert(
+      previewPage.status === 200 &&
+        previewPage.text.includes(`property="og:image" content="${imageUrl}"`) &&
+        previewPage.text.includes(
+          `property="og:image:secure_url" content="${imageUrl}"`,
+        ) &&
+        previewPage.text.includes(`property="og:image:type" content="${type}"`) &&
+        previewPage.text.includes(`property="og:image:width" content="${width}"`) &&
+        previewPage.text.includes(`property="og:image:height" content="${height}"`) &&
+        previewPage.text.includes('property="og:image:alt" content="') &&
+        previewPage.text.includes(`name="twitter:image" content="${imageUrl}"`) &&
+        previewPage.text.includes('name="twitter:image:alt" content="'),
+      `curated-${id} preview head names exact share image metadata`,
+    );
+  }
+  const curated25Page = await page("/story/curated-25");
+  assert(
+    !curated25Page.text.includes('property="og:image" content="http://localhost/curated-photo/25.webp?v=2"'),
+    "curated-25 large share card does not use its 180x135 card photo",
+  );
+
+  // Relayed curated photos: extension address for new shares, old
+  // extensionless address still works, wrong extension is honest 404,
+  // and HEAD carries the same type and length as GET. Upstream
+  // publisher answers are stubbed so this test needs no network.
+  const originalFetch = globalThis.fetch;
+  const upstreamTypes = new Map([
+    ["linesnews.co.id", "image/jpeg"],
+    ["www.insidenewsbd.com", "image/jpeg"],
+    ["www.unicef.org", "image/webp"],
+    ["inforegion.pe", "image/webp"],
+  ]);
+  globalThis.fetch = async (input, init) => {
+    const target = new URL(
+      typeof input === "string" || input instanceof URL ? input : input.url,
+    );
+    const type = upstreamTypes.get(target.hostname);
+    if (!type) return originalFetch(input, init);
+    return new Response(new Uint8Array([1, 2, 3, 4, 5]), {
+      status: 200,
+      headers: { "content-type": type },
+    });
+  };
+  try {
+    for (const [path, type] of [
+      ["/curated-photo/23.jpg", "image/jpeg"],
+      ["/curated-photo/23", "image/jpeg"],
+      ["/curated-photo/24.jpg", "image/jpeg"],
+      ["/curated-photo/24", "image/jpeg"],
+      ["/curated-photo/25.webp", "image/webp"],
+      ["/curated-photo/25", "image/webp"],
+      ["/curated-photo/26.webp", "image/webp"],
+      ["/curated-photo/26", "image/webp"],
+    ]) {
+      const getResponse = await worker.fetch(
+        new Request(`${base}${path}`, {
+          headers: { "user-agent": "Twitterbot/1.0" },
+        }),
+        env,
+      );
+      const getBytes = await getResponse.arrayBuffer();
+      const headResponse = await worker.fetch(
+        new Request(`${base}${path}`, {
+          method: "HEAD",
+          headers: { "user-agent": "Twitterbot/1.0" },
+        }),
+        env,
+      );
+      assert(
+        getResponse.status === 200 &&
+          getResponse.headers.get("content-type") === type &&
+          getResponse.headers.get("content-length") === "5" &&
+          getBytes.byteLength === 5 &&
+          getResponse.headers.get("cache-control") === "public, max-age=86400" &&
+          getResponse.headers.get("content-disposition") === null &&
+          headResponse.status === 200 &&
+          headResponse.headers.get("content-type") === type &&
+          headResponse.headers.get("content-length") === "5" &&
+          headResponse.headers.get("cache-control") === "public, max-age=86400" &&
+          headResponse.headers.get("content-disposition") === null &&
+          (await headResponse.text()) === "",
+        `${path} serves exact image type and length on GET and HEAD`,
+      );
+    }
+    const wrongExtension = await worker.fetch(
+      new Request(`${base}/curated-photo/23.webp`),
+      env,
+    );
+    assert(
+      wrongExtension.status === 404,
+      "curated photo with the wrong extension answers 404, never a mislabelled image",
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 
   const tokenA = `${randomUUID()}-${randomUUID()}`;
   const tokenB = `${randomUUID()}-${randomUUID()}`;
@@ -995,11 +1129,37 @@ try {
   assert(postPage.status === 200, "visitor post address answers 200");
   assert(
     postPage.text.includes("Uji postingan permanen") &&
-      postPage.text.includes('property="og:image" content="http://localhost/photos/') &&
+      postPage.text.includes('property="og:image" content="http://localhost/post-photo/') &&
       postPage.text.includes(
         `rel="canonical" href="http://localhost/story/post-${permanent.json.id}"`,
       ),
-    "visitor post head names its title, photo, and canonical address",
+    "visitor post head names its title, preview photo, and canonical address",
+  );
+  const postPreviewPhotoPath = postPage.text.match(
+    /property="og:image" content="http:\/\/localhost(\/post-photo\/[^"]+)"/,
+  )?.[1];
+  const postPreviewPhoto = await worker.fetch(
+    new Request(`${base}${postPreviewPhotoPath}`, {
+      headers: { "user-agent": "Twitterbot/1.0" },
+    }),
+    env,
+  );
+  const postPreviewHead = await worker.fetch(
+    new Request(`${base}${postPreviewPhotoPath}`, {
+      method: "HEAD",
+      headers: { "user-agent": "Twitterbot/1.0" },
+    }),
+    env,
+  );
+  assert(
+    Boolean(postPreviewPhotoPath) &&
+      postPreviewPhoto.status === 200 &&
+      postPreviewPhoto.headers.get("content-type") === "image/jpeg" &&
+      Number(postPreviewPhoto.headers.get("content-length")) > 0 &&
+      postPreviewHead.status === 200 &&
+      postPreviewHead.headers.get("content-length") ===
+        postPreviewPhoto.headers.get("content-length"),
+    "visitor post preview photo is fetchable outside the disallowed /photos/ list",
   );
 
   // Visitor text is escaped and truncated in the preview head.

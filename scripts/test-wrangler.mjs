@@ -292,12 +292,57 @@ try {
       curatedHtml.includes(`src="${mainJsPath}"`),
     "story HTML uses the same content-hashed assets as the home page",
   );
+  for (const [id, imagePath, type, width, height] of [
+    [1, "/assets/story-1.jpg?v=2", "image/jpeg", 1024, 768],
+    [2, "/assets/story-2.jpg?v=2", "image/jpeg", 1112, 726],
+    [3, "/assets/story-3.jpg?v=2", "image/jpeg", 1200, 609],
+    [4, "/assets/story-4.jpg?v=2", "image/jpeg", 1200, 800],
+    [5, "/assets/story-5.jpg?v=2", "image/jpeg", 1200, 800],
+    [6, "/assets/story-6.jpg?v=2", "image/jpeg", 1200, 863],
+    [7, "/assets/story-7.jpg?v=2", "image/jpeg", 1200, 800],
+    [8, "/assets/story-8.jpg?v=2", "image/jpeg", 1200, 800],
+    [9, "/assets/story-9.jpg?v=2", "image/jpeg", 1200, 800],
+    [10, "/assets/story-10.jpg?v=2", "image/jpeg", 1000, 667],
+    [11, "/assets/story-11.jpg?v=2", "image/jpeg", 1200, 675],
+    [12, "/assets/story-12.jpg?v=2", "image/jpeg", 1000, 666],
+    [13, "/assets/story-13.jpg?v=2", "image/jpeg", 1200, 630],
+    [14, "/assets/story-14.jpg?v=2", "image/jpeg", 1200, 675],
+    [15, "/assets/story-15.jpg?v=2", "image/jpeg", 770, 420],
+    [16, "/assets/story-16.jpg?v=2", "image/jpeg", 1066, 600],
+    [17, "/assets/story-17.jpg?v=2", "image/jpeg", 1200, 675],
+    [18, "/assets/story-18.jpg?v=2", "image/jpeg", 1200, 800],
+    [19, "/assets/story-19.jpg?v=2", "image/jpeg", 1200, 673],
+    [20, "/assets/story-20.jpg?v=2", "image/jpeg", 1200, 675],
+    [21, "/assets/story-21.jpg?v=2", "image/jpeg", 771, 420],
+    [22, "/assets/story-22.jpg?v=2", "image/jpeg", 1200, 800],
+    [23, "/curated-photo/23.jpg?v=2", "image/jpeg", 850, 478],
+    [24, "/curated-photo/24.jpg?v=2", "image/jpeg", 800, 450],
+    [25, "/og-image.png?v=2", "image/png", 1200, 630],
+    [26, "/curated-photo/26.webp?v=2", "image/webp", 1600, 1200],
+  ]) {
+    const previewHtml = await (await fetch(`${base}/story/curated-${id}`)).text();
+    assert(
+      previewHtml.includes(`property="og:image" content="${base}${imagePath}"`) &&
+        previewHtml.includes(
+          `property="og:image:secure_url" content="${base}${imagePath}"`,
+        ) &&
+        previewHtml.includes(`property="og:image:type" content="${type}"`) &&
+        previewHtml.includes(`property="og:image:width" content="${width}"`) &&
+        previewHtml.includes(`property="og:image:height" content="${height}"`) &&
+        previewHtml.includes(`name="twitter:image" content="${base}${imagePath}"`),
+      `curated-${id} serves exact share image metadata in the real runtime`,
+    );
+  }
   const robots = await fetch(`${base}/robots.txt`);
   const robotsText = await robots.text();
   assert(
     robots.ok &&
+      robotsText.includes("Allow: /curated-photo/") &&
+      robotsText.includes("Allow: /post-photo/") &&
       robotsText.includes("Disallow: /api/") &&
       robotsText.includes("Disallow: /photos/") &&
+      !robotsText.includes("Disallow: /curated-photo/") &&
+      !robotsText.includes("Disallow: /post-photo/") &&
       robotsText.includes("/sitemap.xml"),
     "robots.txt serves real rules",
   );
@@ -325,7 +370,7 @@ try {
   assert(
     postPage.ok &&
       postHtml.includes("Uji postingan Wrangler") &&
-      postHtml.includes("/photos/photo-post") &&
+      postHtml.includes("/post-photo/photo-post") &&
       postHtml.includes(`/story/post-${seenByB.id}`),
     "visitor post address serves its own preview head and photo",
   );
