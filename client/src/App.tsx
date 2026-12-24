@@ -75,6 +75,67 @@ interface Story {
 const PALETTE = ["#c4f041", "#bce6fa", "#aac2aa", "#fa8e66", "#f3bd77", "#9ec3d5", "#e0f661"];
 const SHAPES = ["", "sh-circle", "sh-half", "sh-arch", "sh-quarter", "sh-tri", "sh-diamond", "sh-ring"];
 const PHOTO_CREDIT: Record<number, string> = { 14: "Nhân Dân", 20: "Moorfields Eye Hospital" };
+// Muiz's simple date filter (24 Dec 2026) replaces the stacked Hero
+// calendar: Today, 7 days, 30 days, and Pick a date. Ranges are
+// whole Asia/Jakarta calendar dates. Today is the current Jakarta
+// date, 7 days is today plus the six previous dates, and 30 days is
+// today plus the twenty-nine previous dates. Curated stories use
+// their source date; permanent visitor posts use their submission
+// time converted to Asia/Jakarta. Reels never enter this filter.
+type DateFilter =
+  | { kind: "today" }
+  | { kind: "7" }
+  | { kind: "30" }
+  | { kind: "date"; date: string };
+
+function jakartaDateKey(value: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(value);
+  const part = (type: string) =>
+    parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+function shiftedDateKey(dateKey: string, days: number): string {
+  const [year = 1970, month = 1, day = 1] = dateKey.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days))
+    .toISOString()
+    .slice(0, 10);
+}
+
+function dateFilterRange(
+  filter: DateFilter,
+  todayKey: string,
+): [string, string] {
+  if (filter.kind === "today") return [todayKey, todayKey];
+  if (filter.kind === "7") return [shiftedDateKey(todayKey, -6), todayKey];
+  if (filter.kind === "30") return [shiftedDateKey(todayKey, -29), todayKey];
+  return [filter.date, filter.date];
+}
+
+function matchesDateFilter(
+  dateKey: string,
+  filter: DateFilter,
+  todayKey: string,
+): boolean {
+  const [start, end] = dateFilterRange(filter, todayKey);
+  return dateKey >= start && dateKey <= end;
+}
+
+function formatDateKey(dateKey: string, lang: Lang): string {
+  const [year = 1970, month = 1, day = 1] = dateKey.split("-").map(Number);
+  return new Intl.DateTimeFormat(lang === "id" ? "id-ID" : "en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
 const CAT_MOTIF: Record<string, string> = {
   wildlife: "paw",
   environment: "leaf",
@@ -210,7 +271,7 @@ const PAGE = {
     pr2h: "Indonesia first, world included",
     pr2p: "Ten of the first twenty-two stories are Indonesian: orangutans returning to Kalimantan's forest, students winning robotics medals, 2,018 schools earning environmental awards.",
     pr3h: "Open to everyone",
-    pr3p: "No sign-up, no paywall, no algorithm deciding what you feel. Use the bottom plus button for a permanent home-feed post, or Create reel for a separate 24-hour reel. Press All for every story, Indonesia for Indonesian stories, or All countries to choose a country; then search and read the original in one tap.",
+    pr3p: "No sign-up, no paywall, no algorithm deciding what you feel. Use the bottom plus button for a permanent home-feed post, or Create reel for a separate 24-hour reel. Press All for every story, Indonesia for Indonesian stories, or All countries to choose a country. The simple date buttons are Today, 7 days, 30 days, and Pick a date; country, date, and search can narrow the feed together before you read the original in one tap.",
     bbHand: "the usual feed", bbH2: "Too many things pulling you away from what actually matters.",
     dooms: ["another crisis", "more outrage", "who is winning the argument?", "breaking: everything is broken", "doom, updated hourly", "rage bait"],
     bbSwap: "so we built the opposite →", bbCta: "See the good news",
@@ -220,7 +281,7 @@ const PAGE = {
       ["Do I need an account to read?", "No. The feed is public and free for everyone. No sign-up, no paywall, no tracking — open the page and read. The bottom plus button creates a permanent home-feed post; Create reel creates a separate reel that every visitor can see for 24 hours before it is deleted. Feed and reel likes and comments are kept separate."],
       ["Are these stories real?", "Yes. Every post is a real reported event linked to a named publisher — a UN agency, a zoo, a university, a government. Tap “Read at the source” on any post and check it yourself."],
       ["Why so much Indonesia?", "Because good news is local first. Ten of the first twenty-two stories are Indonesian, six more are Southeast Asian (Bhutan counted in WHO's Southeast Asia region), and six come from the wider world."],
-      ["How do All, Indonesia, and All countries work?", "All shows every story and Indonesia shows Indonesian stories. All countries opens the list of countries that have stories, each with its count, so you can choose one country. Country and search can narrow the feed together, and All clears the country choice while keeping the active search."],
+      ["How do All, Indonesia, All countries, and the date buttons work?", "All shows every story and Indonesia shows Indonesian stories. All countries opens the list of countries that have stories, each with its count, so you can choose one country. Today means the current Asia/Jakarta date, 7 days means today and the six previous dates, 30 days means today and the twenty-nine previous dates, and Pick a date means one chosen date. Curated stories use their source date and permanent visitor posts use their submission date in Asia/Jakarta. Country, date, and search can narrow the feed together. All clears the country and date choices while keeping the active search; tapping the active date button again, or its marker cross, clears only the date."],
       ["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"],
     ] as [string, string][],
     ctaHand: "one last thing", ctaH2: "End today on a good note.",
@@ -251,7 +312,7 @@ const PAGE = {
     pr2h: "Indonesia dulu, dunia ikut",
     pr2p: "Sepuluh dari dua puluh dua cerita pertama berasal dari Indonesia: orangutan kembali ke hutan Kalimantan, siswa memenangkan medali robotik, 2.018 sekolah meraih penghargaan lingkungan.",
     pr3h: "Terbuka untuk semua orang",
-    pr3p: "Tanpa pendaftaran, tanpa dinding bayar, tanpa algoritma yang menentukan perasaan kamu. Gunakan tombol tambah bawah untuk postingan umpan beranda permanen, atau tombol Buat reels untuk reels 24 jam yang terpisah. Tekan Semua untuk semua cerita, Indonesia untuk cerita Indonesia, atau Semua negara untuk memilih negara; lalu cari dan baca sumber aslinya dalam satu ketukan.",
+    pr3p: "Tanpa pendaftaran, tanpa dinding bayar, tanpa algoritma yang menentukan perasaan kamu. Gunakan tombol tambah bawah untuk postingan umpan beranda permanen, atau tombol Buat reels untuk reels 24 jam yang terpisah. Tekan Semua untuk semua cerita, Indonesia untuk cerita Indonesia, atau Semua negara untuk memilih negara. Tombol tanggal sederhananya adalah Hari ini, 7 hari, 30 hari, dan Pilih tanggal; negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama sebelum kamu membaca sumber aslinya dalam satu ketukan.",
     bbHand: "umpan yang biasa", bbH2: "Terlalu banyak hal menarikmu menjauh dari yang benar-benar penting.",
     dooms: ["krisis lagi", "kemarahan lagi", "siapa menang debat?", "terkini: semua rusak", "malapetaka, diperbarui tiap jam", "umpan kemarahan"],
     bbSwap: "jadi kami membuat kebalikannya →", bbCta: "Lihat kabar baiknya",
@@ -261,7 +322,7 @@ const PAGE = {
       ["Apakah saya perlu akun untuk membaca?", "Tidak. Umpannya publik dan gratis untuk siapa pun. Tidak ada pendaftaran, tidak ada dinding bayar, dan tidak ada pelacakan — buka halamannya dan baca. Tombol tambah bawah membuat postingan umpan beranda permanen; tombol Buat reels membuat reels terpisah yang terlihat semua pengunjung selama 24 jam sebelum terhapus. Suka dan komentar umpan serta reels disimpan terpisah."],
       ["Apakah cerita ini nyata?", "Ya. Setiap kiriman adalah peristiwa nyata yang dilaporkan dan tertaut ke penerbit bernama — lembaga PBB, kebun binatang, universitas, pemerintah. Ketuk “Baca di sumbernya” pada kiriman mana pun dan periksa sendiri."],
       ["Mengapa banyak Indonesia?", "Karena kabar baik itu lokal dulu. Sepuluh dari dua puluh dua cerita pertama berasal dari Indonesia, enam lagi Asia Tenggara (Bhutan dihitung dalam kawasan Asia Tenggara WHO), dan enam dari dunia yang lebih luas."],
-      ["Bagaimana cara kerja Semua, Indonesia, dan Semua negara?", "Semua menampilkan semua cerita dan Indonesia menampilkan cerita Indonesia. Semua negara membuka daftar negara yang mempunyai cerita, masing-masing beserta jumlahnya, supaya kamu dapat memilih satu negara. Negara dan pencarian dapat mempersempit umpan bersama-sama, dan Semua menghapus pilihan negara sambil mempertahankan pencarian yang sedang aktif."],
+      ["Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?", "Semua menampilkan semua cerita dan Indonesia menampilkan cerita Indonesia. Semua negara membuka daftar negara yang mempunyai cerita, masing-masing beserta jumlahnya, supaya kamu dapat memilih satu negara. Hari ini berarti tanggal berjalan menurut Asia/Jakarta, 7 hari berarti hari berjalan dan enam tanggal sebelumnya, 30 hari berarti hari berjalan dan dua puluh sembilan tanggal sebelumnya, dan Pilih tanggal berarti satu tanggal pilihan. Cerita pilihan memakai tanggal sumbernya dan postingan permanen pengunjung memakai tanggal pengirimannya menurut Asia/Jakarta. Negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama. Semua menghapus pilihan negara dan tanggal sambil mempertahankan pencarian yang sedang aktif; mengetuk tombol tanggal aktif lagi, atau tanda silang penandanya, hanya menghapus tanggal."],
       ["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"],
     ] as [string, string][],
     ctaHand: "satu hal terakhir", ctaH2: "Akhiri hari ini dengan catatan baik.",
@@ -282,6 +343,11 @@ const STR = {
     storiesCount: (n: number) => (n === 1 ? "1 story" : `${n} stories`),
     countryActive: (label: string, n: number) => `Country: ${label} · ${n === 1 ? "1 story" : `${n} stories`}`,
     clearCountry: "Clear country filter",
+    todayLabel: "Today", days7Label: "7 days", days30Label: "30 days", pickDateLabel: "Pick a date",
+    dateActive: (label: string, n: number) => `Date: ${label} · ${n === 1 ? "1 story" : `${n} stories`}`,
+    clearDate: "Clear date filter",
+    dateEmptyTitle: "No stories for this date choice",
+    dateEmptyText: "No permanent-feed story matches this date together with the active country and search. Tap the active date button again or clear the date marker to widen the feed.",
     seeAllStories: "See all stories", loadingStories: "Loading the stories for this choice…",
     worldCountries: "Countries with stories", allCountries: "All countries",
     cats: { wildlife: "Wildlife", environment: "Environment", community: "Community", health: "Health", innovation: "Innovation", yours: "From you" } as Record<string, string>,
@@ -377,6 +443,11 @@ const STR = {
     storiesCount: (n: number) => `${n} cerita`,
     countryActive: (label: string, n: number) => `Negara: ${label} · ${n} cerita`,
     clearCountry: "Hapus saringan negara",
+    todayLabel: "Hari ini", days7Label: "7 hari", days30Label: "30 hari", pickDateLabel: "Pilih tanggal",
+    dateActive: (label: string, n: number) => `Tanggal: ${label} · ${n} cerita`,
+    clearDate: "Hapus saringan tanggal",
+    dateEmptyTitle: "Tidak ada cerita pada pilihan tanggal ini",
+    dateEmptyText: "Tidak ada cerita umpan permanen yang cocok dengan tanggal ini bersama negara dan pencarian yang aktif. Ketuk tombol tanggal aktif lagi atau hapus penanda tanggal untuk memperluas umpan.",
     seeAllStories: "Lihat semua cerita", loadingStories: "Memuat cerita untuk pilihan ini…",
     worldCountries: "Negara yang mempunyai cerita", allCountries: "Semua negara",
     cats: { wildlife: "Satwa liar", environment: "Lingkungan", community: "Komunitas", health: "Kesehatan", innovation: "Inovasi", yours: "Dari kamu" } as Record<string, string>,
@@ -1200,9 +1271,14 @@ export function App() {
   const pageText = PAGE[lang];
   const [page, setPage] = useState<Page>("home");
   // Muiz's final filter layout: row one All | Indonesia, row two
-  // All countries across the full filter width, then search below.
-  // No New or World tab and no time-range row.
+  // All countries across the full filter width, then the simple
+  // Today | 7 days | 30 days row, Pick a date across the full width,
+  // and search below. No New or World tab, no second All button, and
+  // no stacked calendar. Date state starts empty on every load, so a
+  // stacked-calendar choice from an old page can never filter this
+  // version invisibly.
   const [countryKey, setCountryKey] = useState<string | null>(null);
+  const [dateFilter, setDateFilter] = useState<DateFilter | null>(null);
   const [countryOpen, setCountryOpen] = useState(false);
   const [countryAnim, setCountryAnim] = useState(false);
   // Full cards fetched by id for permanent posts outside the latest
@@ -1521,6 +1597,7 @@ export function App() {
     kind: "curated" | "post";
     idNum: number;
     sortMs: number;
+    dateKey: string;
     countryKey: string;
     countryEn: string;
     countryId: string;
@@ -1536,6 +1613,7 @@ export function App() {
       kind: story.kind,
       idNum: story.idNum,
       sortMs: story.sortMs,
+      dateKey: new Date(story.sortMs).toISOString().slice(0, 10),
       countryKey: story.countryKey,
       countryEn: story.countryEn,
       countryId: story.countryId,
@@ -1558,6 +1636,7 @@ export function App() {
       kind: "post" as const,
       idNum: post.id,
       sortMs: new Date(post.createdAt).getTime(),
+      dateKey: jakartaDateKey(new Date(post.createdAt)),
       countryKey: post.countryKey,
       countryEn: post.countryEn,
       countryId: post.countryId,
@@ -1757,18 +1836,53 @@ export function App() {
     });
   }, [countries, liveReels, reelData, nowMs, lang]);
 
-  // Search and source country narrow one shared index. Country
-  // counts are read from the search base, and the visible cards and
-  // the first SHOWING number from search plus country together, so
-  // every number matches the result it promises. The second SHOWING
-  // number is always the whole permanent feed.
+  // Search, source country, and the simple date choice narrow one
+  // shared permanent-feed index. Date-button counts are read from
+  // the active country plus search base, without the active date
+  // choice, so every date choice shows its true result before it is
+  // pressed. Country-list counts are read from the active search
+  // plus date base. Visible cards and the first SHOWING number read
+  // search plus country plus date together; the second SHOWING
+  // number is always the whole permanent feed. The index carries
+  // every permanent visitor post, so an old post outside the latest
+  // 200 cards is still found by its date and fetched by id below.
+  const todayKey = jakartaDateKey(new Date(nowMs));
   const searchEntries = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q
       ? feedEntries.filter((entry) => entry.searchText.includes(q))
       : feedEntries;
   }, [feedEntries, query]);
-  const countryBaseEntries = searchEntries;
+  const dateBaseEntries = useMemo(
+    () =>
+      countryKey
+        ? searchEntries.filter((entry) => entry.countryKey === countryKey)
+        : searchEntries,
+    [searchEntries, countryKey],
+  );
+  const dateCounts = useMemo(
+    () => ({
+      today: dateBaseEntries.filter((entry) =>
+        matchesDateFilter(entry.dateKey, { kind: "today" }, todayKey),
+      ).length,
+      days7: dateBaseEntries.filter((entry) =>
+        matchesDateFilter(entry.dateKey, { kind: "7" }, todayKey),
+      ).length,
+      days30: dateBaseEntries.filter((entry) =>
+        matchesDateFilter(entry.dateKey, { kind: "30" }, todayKey),
+      ).length,
+    }),
+    [dateBaseEntries, todayKey],
+  );
+  const countryBaseEntries = useMemo(
+    () =>
+      dateFilter
+        ? searchEntries.filter((entry) =>
+            matchesDateFilter(entry.dateKey, dateFilter, todayKey),
+          )
+        : searchEntries,
+    [searchEntries, dateFilter, todayKey],
+  );
   const visibleEntries = useMemo(
     () =>
       countryKey
@@ -1843,7 +1957,7 @@ export function App() {
   }, [data, visibleEntries, saved, storyByKey, token]);
 
   // All countries choices: every country in the permanent feed
-  // (Indonesia included), with counts from the search base.
+  // (Indonesia included), with counts from the search plus date base.
   // Countries with no story on that base are not listed.
   const countryChips = useMemo(() => {
     const byKey = new Map<string, { key: string; en: string; id: string; n: number }>();
@@ -2397,12 +2511,14 @@ export function App() {
     if (feedEl) window.scrollTo({ top: feedEl.offsetTop - 70, behavior: "smooth" });
   }
 
-  // All is the reset for the country choice: every permanent story
-  // on the active search base, with the country panel closed. The
-  // empty-state way back and the brand/home reset also clear search.
+  // All is the reset for the country and date choices: every
+  // permanent story on the active search base, with the country
+  // panel closed and the search kept. The empty-state way back and
+  // the brand/home reset also clear search.
   function chooseAll(scroll = false, clearSearch = false) {
     if (clearSearch) setQuery("");
     setCountryKey(null);
+    setDateFilter(null);
     setCountryOpen(false);
     setPage("home");
     if (scroll) window.setTimeout(scrollToFeed, 40);
@@ -2502,6 +2618,33 @@ export function App() {
 
   function clearCountry() {
     setCountryKey(null);
+    glideToFeedStart();
+  }
+
+  // Tapping the active Today, 7 days, or 30 days button clears only
+  // the date choice; country and search stay exactly as they were.
+  // Every date choice glides to the first resulting card, or to the
+  // clear empty message when the result is zero.
+  function chooseDateFilter(kind: "today" | "7" | "30") {
+    setDateFilter((previous) =>
+      previous?.kind === kind ? null : { kind },
+    );
+    glideToFeedStart();
+  }
+
+  function choosePickedDate(value: string) {
+    if (!value) {
+      setDateFilter(null);
+      glideToFeedStart();
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value > todayKey) return;
+    setDateFilter({ kind: "date", date: value });
+    glideToFeedStart();
+  }
+
+  function clearDateFilter() {
+    setDateFilter(null);
     glideToFeedStart();
   }
 
@@ -3935,10 +4078,13 @@ export function App() {
   }
 
   function emptyCard(kind: "home" | "liked" | "saved") {
-    const title =
-      kind === "liked" ? t.likedEmptyTitle : kind === "saved" ? t.savedEmptyTitle : t.emptyTitle;
-    const text =
-      kind === "liked" ? t.likedEmptyText : kind === "saved" ? t.savedEmptyText : t.emptyText;
+    const dateEmpty = kind === "home" && Boolean(dateFilter);
+    const title = dateEmpty
+      ? t.dateEmptyTitle
+      : kind === "liked" ? t.likedEmptyTitle : kind === "saved" ? t.savedEmptyTitle : t.emptyTitle;
+    const text = dateEmpty
+      ? t.dateEmptyText
+      : kind === "liked" ? t.likedEmptyText : kind === "saved" ? t.savedEmptyText : t.emptyText;
     return (
       <section className="end-card empty-card">
         <p className="hand">good news</p>
@@ -3995,7 +4141,16 @@ export function App() {
   }
 
   const mosaic = useMemo(mosaicTiles, []);
-  const allActive = !countryKey;
+  const allActive = !countryKey && !dateFilter;
+  const dateFilterLabel = !dateFilter
+    ? ""
+    : dateFilter.kind === "today"
+      ? t.todayLabel
+      : dateFilter.kind === "7"
+        ? t.days7Label
+        : dateFilter.kind === "30"
+          ? t.days30Label
+          : formatDateKey(dateFilter.date, lang);
   const indonesiaActive = countryKey === "indonesia";
   const indonesiaCount = feedEntries.filter(
     (entry) => entry.countryKey === "indonesia",
@@ -4363,6 +4518,66 @@ export function App() {
                           </div>
                         </div>
                       )}
+                      <div className="feed-filter-row feed-filter-row-date">
+                        <button
+                          type="button"
+                          className={dateFilter?.kind === "today" ? "date-button on" : "date-button"}
+                          aria-pressed={dateFilter?.kind === "today"}
+                          onClick={() => chooseDateFilter("today")}
+                        >
+                          {t.todayLabel}
+                          <span className="n">· {dateCounts.today}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={dateFilter?.kind === "7" ? "date-button on" : "date-button"}
+                          aria-pressed={dateFilter?.kind === "7"}
+                          onClick={() => chooseDateFilter("7")}
+                        >
+                          {t.days7Label}
+                          <span className="n">· {dateCounts.days7}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={dateFilter?.kind === "30" ? "date-button on" : "date-button"}
+                          aria-pressed={dateFilter?.kind === "30"}
+                          onClick={() => chooseDateFilter("30")}
+                        >
+                          {t.days30Label}
+                          <span className="n">· {dateCounts.days30}</span>
+                        </button>
+                      </div>
+                      <div className="feed-filter-row feed-filter-row-wide">
+                        <label
+                          className={dateFilter?.kind === "date" ? "pick-date-button on" : "pick-date-button"}
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+                            <path d="M3.5 10h17M8 3v4M16 3v4" />
+                          </svg>
+                          <span>
+                            {dateFilter?.kind === "date"
+                              ? `${formatDateKey(dateFilter.date, lang)} · ${visibleEntries.length}`
+                              : t.pickDateLabel}
+                          </span>
+                          <input
+                            className="date-picker-input"
+                            type="date"
+                            aria-label={t.pickDateLabel}
+                            max={todayKey}
+                            value={dateFilter?.kind === "date" ? dateFilter.date : ""}
+                            onChange={(event) => choosePickedDate(event.target.value)}
+                          />
+                        </label>
+                      </div>
                     </div>
 
                     <label className="search">
@@ -4401,23 +4616,37 @@ export function App() {
                     )}
                   </div>
 
-                  {selectedCountryChip && (
+                  {(selectedCountryChip || dateFilter) && (
                     <div className="active-filters">
-                      <span className="active-filter">
-                        {t.countryActive(
-                          lang === "id"
-                            ? selectedCountryChip.id
-                            : selectedCountryChip.en,
-                          visibleEntries.length,
-                        )}
-                        <button
-                          type="button"
-                          aria-label={t.clearCountry}
-                          onClick={clearCountry}
-                        >
-                          ×
-                        </button>
-                      </span>
+                      {selectedCountryChip && (
+                        <span className="active-filter">
+                          {t.countryActive(
+                            lang === "id"
+                              ? selectedCountryChip.id
+                              : selectedCountryChip.en,
+                            visibleEntries.length,
+                          )}
+                          <button
+                            type="button"
+                            aria-label={t.clearCountry}
+                            onClick={clearCountry}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      )}
+                      {dateFilter && (
+                        <span className="active-filter date-active-filter">
+                          {t.dateActive(dateFilterLabel, visibleEntries.length)}
+                          <button
+                            type="button"
+                            aria-label={t.clearDate}
+                            onClick={clearDateFilter}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      )}
                     </div>
                   )}
 

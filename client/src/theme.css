@@ -168,13 +168,26 @@
   .reel-circle-meta{font-size:10.5px;font-weight:600;color:rgba(0,0,0,.66);max-width:96px;line-height:1.3;text-align:center;overflow-wrap:break-word}
   .reels-empty{font-size:14px;line-height:1.5;color:rgba(0,0,0,.72);margin:12px 2px 2px}
   .reels-stories{margin-top:12px;padding-bottom:2px}
-  /* Muiz's two filter rows: All | Indonesia, then All countries
-     across the full filter width. All countries opens the country
-     list under the rows, and search stays below the filter area.
-     No New or World tab and no time-range row. */
+  /* Muiz's filter rows: All | Indonesia, All countries across the
+     full filter width, Today | 7 days | 30 days, then Pick a date
+     across the full filter width, with search below. The active
+     date pill is strong green with white text, as in Muiz's
+     screenshot. No New or World tab, no second All button, and no
+     stacked calendar panel. */
   .feed-filter{display:grid;gap:8px;margin-top:10px;min-width:0}
   .feed-filter-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
   .feed-filter-row-wide{grid-template-columns:1fr}
+  .feed-filter-row-date{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .date-button,.pick-date-button{width:100%;min-width:0;min-height:50px;border:1.5px solid #000;border-radius:999px;background:#fff;color:var(--ink);font-size:15px;font-weight:700;line-height:1.15;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 6px;text-align:center;white-space:nowrap;transition:background .15s ease,color .15s ease}
+  .date-button{cursor:pointer}
+  .date-button:not(.on):hover,.pick-date-button:not(.on):hover{background:var(--lime2)}
+  .date-button.on,.pick-date-button.on{background:#527a00;color:#fff}
+  .date-button .n{opacity:.68;font-weight:650}
+  .date-button.on .n{opacity:.9}
+  .pick-date-button{position:relative;cursor:pointer;overflow:hidden}
+  .pick-date-button svg{width:20px;height:20px;flex:none}
+  .date-picker-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  .pick-date-button:focus-within{outline:3px solid #4d7c0f;outline-offset:2px}
   .all-button,.indonesia-button,.all-countries{width:100%;min-width:0;min-height:50px;border:1.5px solid #000;border-radius:999px;background:#fff;color:var(--ink);font-size:15px;font-weight:700;line-height:1.15;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;text-align:center;transition:background .15s ease}
   .all-button:hover,.indonesia-button:hover,.all-countries:hover{background:var(--lime2)}
   .all-button.on,.indonesia-button.on{background:#000;color:#fff}

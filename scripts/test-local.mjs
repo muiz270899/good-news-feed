@@ -271,11 +271,13 @@ try {
       decodeURIComponent(reelShare.x).includes("https://example.net/reel-source"),
     "reel sharing remains on the original source address",
   );
-  // Muiz removed the calendar on 24 Dec 2026. The remaining filter
-  // is All and Indonesia on row one, All countries across row two,
-  // then search below. Country counts and search still read the same
-  // permanent-feed index, including visitor posts beyond the latest
-  // 200 cards; the server index field keeps its old internal name.
+  // Muiz removed the stacked Hero calendar on 24 Dec 2026 and chose
+  // the simple date filter instead: All and Indonesia on row one,
+  // All countries across row two, Today | 7 days | 30 days, Pick a
+  // date across the full width, then search below. Country, date,
+  // and search read the same permanent-feed index, including visitor
+  // posts beyond the latest 200 cards; the server index field keeps
+  // its old internal name.
   const storiesBundlePath = join(tmp, "stories.mjs");
   await build({
     entryPoints: [join(root, "client/src/stories.ts")],
@@ -336,11 +338,12 @@ try {
       appSource.includes("function toggleCountries()") &&
       appSource.includes("chooseCountry(chip.key)") &&
       appSource.includes("chooseCountry(null)") &&
-      appSource.includes("const countryBaseEntries = searchEntries") &&
-      appSource.includes("const allActive = !countryKey") &&
+      appSource.includes("const dateBaseEntries = useMemo") &&
+      appSource.includes("const countryBaseEntries = useMemo") &&
+      appSource.includes("const allActive = !countryKey && !dateFilter") &&
       appSource.includes("t.count(visibleEntries.length, totalStories)") &&
       themeSource.includes(".feed-filter-row-wide{grid-template-columns:1fr}"),
-    "All, Indonesia, full-width All countries, country list, search base, active markers, and SHOWING count are wired together",
+    "All, Indonesia, full-width All countries, country list, date base, active markers, and SHOWING count are wired together",
   );
   assert(
     !appSource.includes("View calendar") &&
@@ -360,6 +363,78 @@ try {
       !readmeSource.includes("Lihat kalender"),
     "calendar button, panel, year stack, day/week/month/year modes, chip, styles, and explanations are removed",
   );
+  // Fixed-date proof for 24 Dec 2026 in Asia/Jakarta: Today is
+  // 2026-12-24, 7 days is 2026-12-18..24, and 30 days is
+  // 2026-11-25..2026-12-24. Boundary stories six and twenty-nine
+  // days before today are inside; seven and thirty days before are
+  // outside. The curated counts on that date are Today 0, 7 days 1
+  // (20 Dec only; 17 Dec is seven days before and outside), and
+  // 30 days 18 (seventeen December stories plus 30 Nov; 20 Nov is
+  // outside).
+  const curatedDateKey = (story) =>
+    `${Math.floor(story.d / 10000)}-${String(Math.floor(story.d / 100) % 100).padStart(2, "0")}-${String(story.d % 100).padStart(2, "0")}`;
+  const inRange = (dateKey, start, end) => dateKey >= start && dateKey <= end;
+  const boundary = [
+    ["2026-12-24", true, true, true],
+    ["2026-12-18", false, true, true],
+    ["2026-12-17", false, false, true],
+    ["2026-11-25", false, false, true],
+    ["2026-11-24", false, false, false],
+  ];
+  assert(
+    boundary.every(([dateKey, today, days7, days30]) =>
+      inRange(dateKey, "2026-12-24", "2026-12-24") === today &&
+      inRange(dateKey, "2026-12-18", "2026-12-24") === days7 &&
+      inRange(dateKey, "2026-11-25", "2026-12-24") === days30) &&
+      CURATED.filter((story) => curatedDateKey(story) === "2026-12-24").length === 0 &&
+      CURATED.filter((story) => inRange(curatedDateKey(story), "2026-12-18", "2026-12-24")).length === 1 &&
+      CURATED.filter((story) => inRange(curatedDateKey(story), "2026-11-25", "2026-12-24")).length === 18 &&
+      CURATED.filter((story) => story.countryKey === "indonesia" && inRange(curatedDateKey(story), "2026-11-25", "2026-12-24")).length === 10,
+    "simple date boundaries and curated Today 0, 7 days 1, 30 days 18 counts are exact for 24 Dec 2026",
+  );
+  assert(
+    appSource.includes('todayLabel: "Today"') &&
+      appSource.includes('days7Label: "7 days"') &&
+      appSource.includes('days30Label: "30 days"') &&
+      appSource.includes('pickDateLabel: "Pick a date"') &&
+      appSource.includes('todayLabel: "Hari ini"') &&
+      appSource.includes('days7Label: "7 hari"') &&
+      appSource.includes('days30Label: "30 hari"') &&
+      appSource.includes('pickDateLabel: "Pilih tanggal"') &&
+      appSource.includes('className="feed-filter-row feed-filter-row-date"') &&
+      appSource.includes('chooseDateFilter("today")') &&
+      appSource.includes('chooseDateFilter("7")') &&
+      appSource.includes('chooseDateFilter("30")') &&
+      appSource.includes("dateCounts.today") &&
+      appSource.includes("dateCounts.days7") &&
+      appSource.includes("dateCounts.days30") &&
+      appSource.includes('type="date"') &&
+      appSource.includes("max={todayKey}") &&
+      appSource.includes("choosePickedDate(event.target.value)") &&
+      appSource.includes('timeZone: "Asia/Jakarta"') &&
+      appSource.includes("shiftedDateKey(todayKey, -6)") &&
+      appSource.includes("shiftedDateKey(todayKey, -29)") &&
+      appSource.includes("jakartaDateKey(new Date(post.createdAt))") &&
+      appSource.includes("previous?.kind === kind ? null : { kind }") &&
+      appSource.includes("t.dateActive(dateFilterLabel, visibleEntries.length)") &&
+      appSource.includes("onClick={clearDateFilter}") &&
+      themeSource.includes(".feed-filter-row-date{grid-template-columns:repeat(3,minmax(0,1fr))}") &&
+      themeSource.includes(".date-button.on,.pick-date-button.on{background:#527a00;color:#fff}") &&
+      readmeSource.includes("Today,\n  7 days, and 30 days") &&
+      readmeSource.includes("Hari ini, 7 hari, dan 30 hari") &&
+      readmeSource.includes("no second All button") &&
+      readmeSource.includes("tidak ada tombol Semua kedua"),
+    "Today, 7 days, 30 days, native Pick a date, green active pill, date marker, and bilingual explanations are wired together",
+  );
+  assert(
+    !appSource.slice(appSource.indexOf('className="feed-filter-row feed-filter-row-date"'), appSource.indexOf('className="search"')).includes("{t.allLabel}") &&
+      !appSource.includes("date-all") &&
+      appSource.includes("const dateBaseEntries = useMemo") &&
+      appSource.includes("countryKey\n        ? searchEntries.filter((entry) => entry.countryKey === countryKey)") &&
+      appSource.includes("matchesDateFilter(entry.dateKey, dateFilter, todayKey)") &&
+      appSource.includes("for (const entry of visibleEntries) consider(entry.key)"),
+    "date counts use country plus search without the active date, visible cards use all three, old indexed posts are fetched, and no second All button exists",
+  );
   assert(
     !appSource.includes("All newest") &&
       !appSource.includes("Last 24 hours") &&
@@ -377,11 +452,12 @@ try {
   assert(
     chooseAllSource.includes("if (clearSearch) setQuery(\"\")") &&
       chooseAllSource.includes("setCountryKey(null)") &&
+      chooseAllSource.includes("setDateFilter(null)") &&
       chooseAllSource.includes("setCountryOpen(false)") &&
       (chooseAllSource.match(/setQuery\(""\);/g) ?? []).length === 1 &&
       appSource.includes("function chooseCountry(chosen: string | null)") &&
       appSource.includes("glideToFeedStart();"),
-    "All clears the country choice and panel while keeping active search unless a full reset asks to clear it",
+    "All clears the country and date choices and panel while keeping active search unless a full reset asks to clear it",
   );
   // Muiz underlined “Bounty 1627” in the last FAQ answer on 24 Dec
   // 2026: the exact phrase “poidh Base Bounty 1627” must be the link
@@ -393,18 +469,20 @@ try {
       '["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"]',
     ) &&
       appSource.includes('question === "What is this for?"') &&
-      appSource.includes("How do All, Indonesia, and All countries work?") &&
-      appSource.includes("Country and search can narrow the feed together"),
-    "English FAQ keeps its exact sentence, enables the bounty link, and explains All, Indonesia, and All countries without a calendar",
+      appSource.includes("How do All, Indonesia, All countries, and the date buttons work?") &&
+      appSource.includes("Today means the current Asia/Jakarta date") &&
+      appSource.includes("Country, date, and search can narrow the feed together"),
+    "English FAQ keeps its exact sentence, enables the bounty link, and explains All, Indonesia, All countries, and the simple date buttons without a stacked calendar",
   );
   assert(
     appSource.includes(
       '["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"]',
     ) &&
       appSource.includes('question === "Untuk apa halaman ini?"') &&
-      appSource.includes("Bagaimana cara kerja Semua, Indonesia, dan Semua negara?") &&
-      appSource.includes("Negara dan pencarian dapat mempersempit umpan bersama-sama"),
-    "Indonesian FAQ keeps its exact sentence, enables the bounty link, and explains Semua, Indonesia, dan Semua negara without a calendar",
+      appSource.includes("Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?") &&
+      appSource.includes("Hari ini berarti tanggal berjalan menurut Asia/Jakarta") &&
+      appSource.includes("Negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama"),
+    "Indonesian FAQ keeps its exact sentence, enables the bounty link, and explains Semua, Indonesia, Semua negara, and the simple date buttons without a stacked calendar",
   );
   assert(
     (appSource.match(/className="faq-bounty-link"/g) ?? []).length === 1 &&

@@ -62,13 +62,25 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   green handwritten "built for poidh bounty 1627" link to the bounty page,
   varied pastel card colours, search, a ticker of full official country
   names, share to Facebook/X/Instagram/Farcaster or copy link, and
-  separate Liked and Saved pages. The feed filter has two button rows:
-  All and Indonesia, then All countries across the full filter width,
-  with search below. All shows every permanent story, Indonesia shows
-  Indonesian stories, and All countries opens the list of countries
-  that have stories with their counts. Country and search narrow the
-  same feed together, All clears the country choice while keeping the
-  active search, and their counts match the cards shown.
+  separate Liked and Saved pages. The feed filter rows are All and
+  Indonesia, All countries across the full filter width, Today,
+  7 days, and 30 days in one row, then Pick a date across the full
+  filter width, with search below. All shows every permanent story,
+  Indonesia shows Indonesian stories, and All countries opens the
+  list of countries that have stories with their counts. Today is
+  the current Asia/Jakarta date, 7 days is today plus the six
+  previous dates, 30 days is today plus the twenty-nine previous
+  dates, and Pick a date uses the browser or phone date picker for
+  one chosen date. Curated stories use their source date; permanent
+  visitor posts use their submission date in Asia/Jakarta; reels do
+  not enter the permanent-feed date filter. Date-button counts come
+  from the active country and search without the active date choice,
+  so they match the cards each choice shows. Country, date, and
+  search narrow the same feed together. All clears the country and
+  date choices while keeping the active search; tapping the active
+  date button again, or the cross on its marker, clears only the
+  date. There is no stacked calendar panel and no second All button
+  in the date row.
   Visitor photos are compressed in the browser and stored as D1
   blobs under D1's row-size limit.
 
@@ -240,14 +252,27 @@ News Feed, sedangkan tombol membuka sumber tetap menuju sumber aslinya.
 Alamat postingan yang sudah dihapus pembuatnya menjawab 404 tanpa judul,
 isi, atau foto lamanya.
 
-Saringan umpan mempunyai dua baris tombol: Semua dan Indonesia, lalu
-Semua negara selebar daerah saringan, dengan pencarian di bawahnya.
-Semua menampilkan semua cerita permanen, Indonesia menampilkan cerita
-Indonesia, dan Semua negara membuka daftar negara yang mempunyai
-cerita beserta jumlahnya. Negara dan pencarian mempersempit umpan
-yang sama bersama-sama, Semua menghapus pilihan negara sambil
-mempertahankan pencarian yang sedang aktif, dan jumlahnya cocok
-dengan kartu yang tampil.
+Baris saringan umpan adalah Semua dan Indonesia, Semua negara
+selebar daerah saringan, Hari ini, 7 hari, dan 30 hari dalam satu
+baris, lalu Pilih tanggal selebar daerah saringan, dengan pencarian
+di bawahnya. Semua menampilkan semua cerita permanen, Indonesia
+menampilkan cerita Indonesia, dan Semua negara membuka daftar negara
+yang mempunyai cerita beserta jumlahnya. Hari ini adalah tanggal
+berjalan menurut Asia/Jakarta, 7 hari adalah hari berjalan dan enam
+tanggal sebelumnya, 30 hari adalah hari berjalan dan dua puluh
+sembilan tanggal sebelumnya, dan Pilih tanggal memakai pemilih
+tanggal bawaan peramban atau telepon untuk satu tanggal pilihan.
+Cerita pilihan memakai tanggal sumbernya; postingan permanen
+pengunjung memakai tanggal pengirimannya menurut Asia/Jakarta; reels
+tidak masuk saringan tanggal umpan permanen. Jumlah tombol tanggal
+berasal dari negara dan pencarian yang aktif tanpa pilihan tanggal
+yang aktif, sehingga cocok dengan kartu yang ditampilkan setiap
+pilihan. Negara, tanggal, dan pencarian mempersempit umpan yang sama
+bersama-sama. Semua menghapus pilihan negara dan tanggal sambil
+mempertahankan pencarian yang aktif; mengetuk tombol tanggal aktif
+lagi, atau tanda silang pada penandanya, hanya menghapus tanggal.
+Tidak ada panel kalender bertumpuk dan tidak ada tombol Semua kedua
+pada baris tanggal.
 
 Batas jujurnya: penemuan cerita terkurasi otomatis terjadwal belum berjalan.
 Cara
