@@ -14,7 +14,7 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
 
 ## What it does
 
-- **Permanent home feed** with 26 curated, source-linked good-news stories
+- **Permanent home feed** with 36 curated, source-linked good-news stories
   from Indonesia and around the world, in English and Indonesian, with
   source photographs, publisher names, and links to the original reporting.
 - **Read story panel:** each curated story opens a panel with fuller context
@@ -51,7 +51,7 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   photo is only 180 × 135), and the home page carries its own
   1200 × 630 share image naming the bounty, real favicons, `robots.txt`,
   and a `sitemap.xml` listing
-  the home page, all 26 curated stories, and live visitor posts.
+  the home page, all 36 curated stories, and live visitor posts.
 - **Like counts for everyone:** feed cards show the numeric like count to
   the liker and to other visitors alike; the heart state itself is
   per-visitor.
@@ -242,7 +242,7 @@ terjadi di dunia, dibuat untuk
 [poidh Base Bounty 1627](https://poidh.xyz/base/bounty/1627) dan hidup di
 https://good-news-feed.muizfingerstyle.workers.dev tanpa perlu masuk akun.
 
-Umpan beranda bersifat permanen dengan 26 cerita terkurasi bertautan sumber;
+Umpan beranda bersifat permanen dengan 36 cerita terkurasi bertautan sumber;
 tombol Read story membuka konteks isi berita yang lebih lengkap dalam
 bahasa Inggris dan bahasa Indonesia, dan teksnya dapat digulir ke bawah dan
 ke atas. Tombol tambah hijau membuat postingan umpan permanen, sedangkan

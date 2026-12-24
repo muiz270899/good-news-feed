@@ -133,7 +133,7 @@ await cp(
   join(root, "client/src/assets", "preview-home.jpg"),
   join(assetsOut, "preview-home.jpg"),
 );
-for (let id = 1; id <= 26; id += 1) {
+for (let id = 1; id <= 36; id += 1) {
   await cp(
     join(root, "client/src/assets", `preview-story-${id}.jpg`),
     join(assetsOut, `preview-story-${id}.jpg`),

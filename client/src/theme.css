@@ -365,6 +365,8 @@
   .end-card .hand{font-size:32px;transform:rotate(-2deg);display:inline-block;margin:0 0 6px}
   .end-card h3{font-size:clamp(30px,4vw,42px);line-height:1.05;letter-spacing:-.035em;font-weight:600;margin:0 0 12px}
   .end-card p{color:var(--ink2);font-size:16.5px;line-height:1.6;margin:0 0 20px;max-width:46ch}
+  .end-actions{display:flex;flex-direction:column;gap:10px;max-width:420px}
+  .end-actions .btn{width:100%;justify-content:center;text-align:center}
   .empty-card{background:#fff}
 
   /* ---------- floating bottom nav ---------- */

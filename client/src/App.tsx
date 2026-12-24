@@ -82,6 +82,16 @@ const PHOTO_CREDIT: Record<number, string> = {
   24: "Inside News (Bangladesh)",
   25: "UNICEF/UNI1063433/Tistechok",
   26: "Difusión, via Inforegión",
+  27: "Vincent Horison, Soit, Yanthi (Tzu Chi Medan)",
+  28: "Sasaka Indonesia (photographer not named on source page)",
+  29: "Department of National Parks, Wildlife and Plant Conservation, Thailand",
+  30: "Ufficio Stampa CSS Torino, via TorinoOggi",
+  31: "RwandaLink (photographer not named on source page)",
+  32: "Ministry of Local Government and Community Development, Jamaica",
+  33: "Nature and Culture International (photographer not named on source page)",
+  34: "Counting Coral (photographer not named on source page)",
+  35: "Marc Sanchez / SWNS, via Good News Network",
+  36: "Samuel Moore, via Gavi / VaccinesWork",
 };
 // Muiz's simple date filter (24 Dec 2026) replaces the stacked Hero
 // calendar: Today, 7 days, 30 days, and Pick a date. Ranges are
@@ -277,7 +287,7 @@ const PAGE = {
     pr1h: "Real stories, named sources",
     pr1p: "Every post links to a named publisher — a UN agency, a zoo, a university, a city government. Where an outlet carried another organisation's report, that origin is named on the card too. If you cannot check it, it does not ship.",
     pr2h: "Indonesia first, world included",
-    pr2p: "Eleven of the twenty-six stories are Indonesian: orangutans returning to Kalimantan's forest, students winning robotics medals, 2,018 schools earning environmental awards, and four fishermen brought home safe off Pulau Panjang.",
+    pr2p: "Thirteen of the thirty-six stories are Indonesian: orangutans returning to Kalimantan's forest, students winning robotics medals, 2,018 schools earning environmental awards, four fishermen brought home safe off Pulau Panjang, free cataract operations in Medan, and a new bridge for a remote West Sumatra village.",
     pr3h: "Open to everyone",
     pr3p: "No sign-up, no paywall, no algorithm deciding what you feel. Use the bottom plus button for a permanent home-feed post, or Create story for a separate 24-hour visitor story. Press All for every story, Indonesia for Indonesian stories, or All countries to choose a country. The simple date buttons are Today, 7 days, 30 days, and Pick a date; country, date, and search can narrow the feed together before you read the original in one tap.",
     bbHand: "the usual feed", bbH2: "Too many things pulling you away from what actually matters.",
@@ -288,12 +298,12 @@ const PAGE = {
     faq: [
       ["Do I need an account to read?", "No. The feed is public and free for everyone. No sign-up, no paywall, no tracking — open the page and read. The bottom plus button creates a permanent home-feed post; Create story creates a separate visitor story that every visitor can see for 24 hours before it is deleted. Feed and visitor-story likes and comments are kept separate."],
       ["Are these stories real?", "Yes. Every post is a real reported event linked to a named publisher — a UN agency, a zoo, a university, a government. Tap “Read at the source” on any post and check it yourself."],
-      ["Why so much Indonesia?", "Because good news is local first. Eleven of the twenty-six stories are Indonesian, six more are Southeast Asian (Bhutan counted in WHO's Southeast Asia region), and nine come from the wider world."],
+      ["Why so much Indonesia?", "Because good news is local first. Thirteen of the thirty-six stories are Indonesian, seven more are Southeast Asian (Bhutan counted in WHO's Southeast Asia region), and sixteen come from the wider world."],
       ["How do All, Indonesia, All countries, and the date buttons work?", "All shows every story and Indonesia shows Indonesian stories. All countries opens the list of countries that have stories, each with its count, so you can choose one country. Today means the current Asia/Jakarta date, 7 days means today and the six previous dates, 30 days means today and the twenty-nine previous dates, and Pick a date means one chosen date. Curated stories use their source date and permanent visitor posts use their submission date in Asia/Jakarta. Country, date, and search can narrow the feed together. All clears the country and date choices while keeping the active search; tapping the active date button again, or its marker cross, clears only the date."],
       ["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"],
     ] as [string, string][],
     ctaHand: "one last thing", ctaH2: "End today on a good note.",
-    ctaP: "Twenty-six checked reasons to feel better about the world, each one tap from its named source. Share the feed with someone who keeps doomscrolling.",
+    ctaP: "Thirty-six checked reasons to feel better about the world, each one tap from its named source. Share the feed with someone who keeps doomscrolling.",
     ctaBtn: "Read the feed",
     footBig: "made with hope, in the world.",
     footNote1Pre: "Built for ",
@@ -318,7 +328,7 @@ const PAGE = {
     pr1h: "Cerita nyata, sumber bernama",
     pr1p: "Setiap kiriman tertaut ke penerbit bernama — lembaga PBB, kebun binatang, universitas, pemerintah kota. Jika sebuah media memuat laporan organisasi lain, asal laporan itu juga disebut pada kartu. Jika tidak bisa diperiksa, tidak diterbitkan.",
     pr2h: "Indonesia dulu, dunia ikut",
-    pr2p: "Sebelas dari dua puluh enam cerita berasal dari Indonesia: orangutan kembali ke hutan Kalimantan, siswa memenangkan medali robotik, 2.018 sekolah meraih penghargaan lingkungan, dan empat nelayan dibawa pulang selamat dari Pulau Panjang.",
+    pr2p: "Tiga belas dari tiga puluh enam cerita berasal dari Indonesia: orangutan kembali ke hutan Kalimantan, siswa memenangkan medali robotik, 2.018 sekolah meraih penghargaan lingkungan, empat nelayan dibawa pulang selamat dari Pulau Panjang, operasi katarak gratis di Medan, dan jembatan baru untuk nagari terpencil di Sumatera Barat.",
     pr3h: "Terbuka untuk semua orang",
     pr3p: "Tanpa pendaftaran, tanpa dinding bayar, tanpa algoritma yang menentukan perasaan kamu. Gunakan tombol tambah bawah untuk postingan umpan beranda permanen, atau tombol Buat cerita untuk cerita pengunjung 24 jam yang terpisah. Tekan Semua untuk semua cerita, Indonesia untuk cerita Indonesia, atau Semua negara untuk memilih negara. Tombol tanggal sederhananya adalah Hari ini, 7 hari, 30 hari, dan Pilih tanggal; negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama sebelum kamu membaca sumber aslinya dalam satu ketukan.",
     bbHand: "umpan yang biasa", bbH2: "Terlalu banyak hal menarikmu menjauh dari yang benar-benar penting.",
@@ -329,12 +339,12 @@ const PAGE = {
     faq: [
       ["Apakah saya perlu akun untuk membaca?", "Tidak. Umpannya publik dan gratis untuk siapa pun. Tidak ada pendaftaran, tidak ada dinding bayar, dan tidak ada pelacakan — buka halamannya dan baca. Tombol tambah bawah membuat postingan umpan beranda permanen; tombol Buat cerita membuat cerita pengunjung terpisah yang terlihat semua pengunjung selama 24 jam sebelum terhapus. Suka dan komentar umpan serta cerita pengunjung disimpan terpisah."],
       ["Apakah cerita ini nyata?", "Ya. Setiap kiriman adalah peristiwa nyata yang dilaporkan dan tertaut ke penerbit bernama — lembaga PBB, kebun binatang, universitas, pemerintah. Ketuk “Baca di sumbernya” pada kiriman mana pun dan periksa sendiri."],
-      ["Mengapa banyak Indonesia?", "Karena kabar baik itu lokal dulu. Sebelas dari dua puluh enam cerita berasal dari Indonesia, enam lagi Asia Tenggara (Bhutan dihitung dalam kawasan Asia Tenggara WHO), dan sembilan dari dunia yang lebih luas."],
+      ["Mengapa banyak Indonesia?", "Karena kabar baik itu lokal dulu. Tiga belas dari tiga puluh enam cerita berasal dari Indonesia, tujuh lagi Asia Tenggara (Bhutan dihitung dalam kawasan Asia Tenggara WHO), dan enam belas dari dunia yang lebih luas."],
       ["Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?", "Semua menampilkan semua cerita dan Indonesia menampilkan cerita Indonesia. Semua negara membuka daftar negara yang mempunyai cerita, masing-masing beserta jumlahnya, supaya kamu dapat memilih satu negara. Hari ini berarti tanggal berjalan menurut Asia/Jakarta, 7 hari berarti hari berjalan dan enam tanggal sebelumnya, 30 hari berarti hari berjalan dan dua puluh sembilan tanggal sebelumnya, dan Pilih tanggal berarti satu tanggal pilihan. Cerita pilihan memakai tanggal sumbernya dan postingan permanen pengunjung memakai tanggal pengirimannya menurut Asia/Jakarta. Negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama. Semua menghapus pilihan negara dan tanggal sambil mempertahankan pencarian yang sedang aktif; mengetuk tombol tanggal aktif lagi, atau tanda silang penandanya, hanya menghapus tanggal."],
       ["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"],
     ] as [string, string][],
     ctaHand: "satu hal terakhir", ctaH2: "Akhiri hari ini dengan catatan baik.",
-    ctaP: "Dua puluh enam alasan terperiksa untuk merasa lebih baik tentang dunia, masing-masing satu ketukan dari sumber bernama. Bagikan umpan ini kepada seseorang yang terus doomscrolling.",
+    ctaP: "Tiga puluh enam alasan terperiksa untuk merasa lebih baik tentang dunia, masing-masing satu ketukan dari sumber bernama. Bagikan umpan ini kepada seseorang yang terus doomscrolling.",
     ctaBtn: "Baca umpannya",
     footBig: "dibuat dengan harapan, di dunia.",
     footNote1Pre: "Dibuat untuk ",
@@ -371,7 +381,7 @@ const STR = {
     savedPageHand: "kept for later", savedPageTitle: "Saved feed", savedPageText: "Every story you saved, gathered in one place. Tap the save icon again on a story to take it off this page.",
     backHome: "Back to home", pageCount: (n: number) => (n === 1 ? "1 story" : `${n} stories`),
     likedEndTitle: "That's everything you liked.", savedEndTitle: "That's everything you saved.", pageEndText: "Head back to the main feed for more good things.",
-    endHand: "that's the feed", endTitle: (n: number) => `${n} good things, done.`, endText: "Every story above is real and linked to its named source. Come back tomorrow for more of the good stuff.", again: "Back to the top",
+    endHand: "that's the feed", endTitle: (n: number) => `${n} good things, for now.`, endText: "Every story above is real and linked to its named source. Come back tomorrow for more of the good stuff.", endInvite: "Got good news from your place? Create your own post and share it with every visitor.", endCreate: "Create a post", again: "Back to top",
     copied: "Story link copied", copiedBtn: "Copied", copyFailed: "Could not copy the link",
     likedToast: "Liked", unlikedToast: "Removed from liked", savedToast: "Saved", unsavedToast: "Removed from saved",
     dlgSource: "Open the source", dlgCopy: "Copy link", dlgClose: "Close", shareTitle: "Share this story",
@@ -471,7 +481,7 @@ const STR = {
     savedPageHand: "disimpan untuk nanti", savedPageTitle: "Umpan yang tersimpan", savedPageText: "Semua cerita yang kamu simpan, berkumpul di satu halaman. Ketuk ikon simpan lagi pada sebuah cerita untuk mengeluarkannya dari halaman ini.",
     backHome: "Kembali ke beranda", pageCount: (n: number) => `${n} cerita`,
     likedEndTitle: "Itu semua yang kamu sukai.", savedEndTitle: "Itu semua yang kamu simpan.", pageEndText: "Kembali ke umpan utama untuk kabar baik berikutnya.",
-    endHand: "umpan selesai", endTitle: (n: number) => `${n} kabar baik, selesai.`, endText: "Setiap cerita di atas nyata dan terhubung ke sumbernya yang bernama. Kembali besok untuk kabar baik berikutnya.", again: "Kembali ke atas",
+    endHand: "itulah umpannya", endTitle: (n: number) => `${n} hal baik, sejauh ini.`, endText: "Setiap cerita di atas nyata dan terhubung ke sumbernya yang bernama. Kembali besok untuk kabar baik berikutnya.", endInvite: "Punya kabar baik dari tempatmu? Buat postinganmu sendiri dan bagikan kepada semua pengunjung.", endCreate: "Buat postingan", again: "Kembali ke atas",
     copied: "Tautan cerita disalin", copiedBtn: "Tersalin", copyFailed: "Tautan gagal disalin",
     likedToast: "Disukai", unlikedToast: "Dihapus dari disukai", savedToast: "Tersimpan", unsavedToast: "Dihapus dari tersimpan",
     dlgSource: "Buka sumbernya", dlgCopy: "Salin tautan", dlgClose: "Tutup", shareTitle: "Bagikan cerita ini",
@@ -1603,7 +1613,7 @@ export function App() {
   const isOwnerViewer = data?.viewer.isOwner ?? false;
   const hostName = data?.viewer.name ?? null;
 
-  // Full cards currently loaded: the 26 curated stories, the latest
+  // Full cards currently loaded: the 36 curated stories, the latest
   // 200 visitor posts, and any older visitor posts fetched by id for
   // a search or country choice.
   const stories = useMemo<Story[]>(() => {
@@ -3002,7 +3012,7 @@ export function App() {
       // at the moment covering began was one of the 08.00 defects;
       // here nothing about the layer changes while the card is
       // shrinking or dimming, and only the cards near the pin carry
-      // a layer, never all 26 at once. Covering itself starts one
+      // a layer, never all 36 at once. Covering itself starts one
       // card-gap after the pin, so the layer is always ready first.
       const pinY = m.docTop - m.top;
       const nextDocTop = next ? next.docTop : stackEndTop.current;
@@ -4534,13 +4544,23 @@ export function App() {
         <p className="hand">{t.endHand}</p>
         <h3>{t.endTitle(totalStories)}</h3>
         <p>{t.endText}</p>
-        <button
-          type="button"
-          className="btn dark"
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-        >
-          {t.again} ↑
-        </button>
+        <p>{t.endInvite}</p>
+        <div className="end-actions">
+          <button
+            type="button"
+            className="btn dark"
+            onClick={() => openCreate("feed")}
+          >
+            {t.endCreate}
+          </button>
+          <button
+            type="button"
+            className="btn white"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          >
+            {t.again} ↑
+          </button>
+        </div>
       </section>
     );
   }

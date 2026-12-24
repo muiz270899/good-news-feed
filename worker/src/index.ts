@@ -115,10 +115,10 @@ async function servePhoto(
   return new Response(bytes, { headers });
 }
 
-// Curated stories 23-26 keep their photo on the publisher's server.
+// Curated stories 23-36 keep their photo on the publisher's server.
 // The page image policy allows only same-origin images, and at least
 // one publisher refuses direct hotlinking, so the Worker relays those
-// four named card photos from their publisher addresses and the credit
+// named card photos from their publisher addresses and the credit
 // stays on the card. No other address can be relayed: the map below is
 // the whole allowlist. (Separate static 1200x630 JPEG share previews
 // live under /assets/preview-story-<id>.jpg; see curated-meta.ts.)
@@ -153,6 +153,66 @@ const CURATED_PHOTOS: Record<
     extension: "webp",
     contentType: "image/webp",
   },
+  "27": {
+    url: "https://tzuchimedan.org/wp-content/uploads/2026/12/20-38-768x512.jpg",
+    referer: "https://tzuchimedan.org/dari-kesembuhan-menjadi-kepedulian-di-balik-operasi-katarak-tzu-chi-medan/",
+    extension: "jpg",
+    contentType: "image/jpeg",
+  },
+  "28": {
+    url: "https://sasaka.or.id/web/wp-content/uploads/2025/01/DSC09104-scaled.jpg",
+    referer: "https://sasaka.or.id/peresmian-jembatan-asa-bazma-dan-bps2003/",
+    extension: "jpg",
+    contentType: "image/jpeg",
+  },
+  "29": {
+    url: "https://www.goodnewsnetwork.org/wp-content/uploads/2026/12/Image-from-the-Department-of-National-Parks-Wildlife-and-Plant-Conservation-3.jpg",
+    referer: "https://www.goodnewsnetwork.org/rangers-rescue-elephant-calf-from-elephant-calf-sized-crevice-reuniting-it-with-mom/?shem=aimgspe%2Ci3ppal%2C",
+    extension: "jpg",
+    contentType: "image/jpeg",
+  },
+  "30": {
+    url: "https://www.torinoggi.it/fileadmin/archivio/torinoggi/2026/12/team_trapianti_molinette.jpeg",
+    referer: "https://dev.laviaitalia.com.br/noticias/saude/turim-transplante-dividido-figado-salva-crianca-homem?seo=en",
+    extension: "jpg",
+    contentType: "image/jpeg",
+  },
+  "31": {
+    url: "https://rwandalinkfiles.blob.core.windows.net/images/1797535095266-IMG_2148_jpg.jpg",
+    referer: "https://www.rwandalink.com/articles/kigali-marks-completion-of-wetlands-rehabilitation-project-as-gikondo-wetland-opens-to-the-public",
+    extension: "jpg",
+    contentType: "image/jpeg",
+  },
+  "32": {
+    url: "https://www.localgovjamaica.gov.jm/wp-content/uploads/2026/12/IMG_8836-scaled.jpg",
+    referer: "https://www.localgovjamaica.gov.jm/47-former-shelter-occupants-receive-housing-solutions/",
+    extension: "jpg",
+    contentType: "image/jpeg",
+  },
+  "33": {
+    url: "https://www.natureandculture.org/wp-content/uploads/2026/12/Cruising-the-river-in-Orellana-Nora-Sanchez-1024x768.jpg",
+    referer: "https://www.natureandculture.org/directory_country/ecuador/",
+    extension: "jpg",
+    contentType: "image/jpeg",
+  },
+  "34": {
+    url: "https://static.wixstatic.com/media/6cad85_7a4bff0b34b8482a9b8f14479aabb9f2~mv2.jpg/v1/fill/w_980,h_653,al_c,q_85,usm_0.66_1.00_0.01/6cad85_7a4bff0b34b8482a9b8f14479aabb9f2~mv2.jpg",
+    referer: "https://www.countingcoral.com/post/coral-restoration-fiji-2026-year-in-review",
+    extension: "jpg",
+    contentType: "image/jpeg",
+  },
+  "35": {
+    url: "https://www.goodnewsnetwork.org/wp-content/uploads/2025/06/Strangers-save-dozens-of-whales-in-Iceland-SWNS-e1750943177660-1024x470.jpg",
+    referer: "https://grapevine.is/news/2025/06/23/pilot-whales-stranded-in-olafsfjordur-successfully-returned-to-sea/",
+    extension: "jpg",
+    contentType: "image/jpeg",
+  },
+  "36": {
+    url: "https://www.gavi.org/sites/default/files/vaccineswork/2021/Thumb/RS35127_PHOTO_-Zipline-drone-delivery_h2.jpg",
+    referer: "https://www.gavi.org/vaccineswork/drone-delivered-covid-19-vaccines-take-air",
+    extension: "jpg",
+    contentType: "image/jpeg",
+  },
 };
 
 async function serveCuratedPhoto(
@@ -164,7 +224,7 @@ async function serveCuratedPhoto(
   // unambiguous image URL. The extensionless address published first
   // keeps working for pages already open. A wrong extension is a 404,
   // never a mislabelled image.
-  const match = /^(23|24|25|26)(?:\.([a-z]+))?$/.exec(rawId);
+  const match = /^(2[3-9]|3[0-6])(?:\.([a-z]+))?$/.exec(rawId);
   const photo = match ? CURATED_PHOTOS[match[1] ?? ""] : undefined;
   if (!photo || (match?.[2] && match[2] !== photo.extension)) {
     return jsonResponse(404, { error: "Foto tidak ditemukan." });
@@ -271,7 +331,7 @@ function metaHead(origin: string, meta: PageMeta): string {
   const title = escapedMetaText(meta.title, 140);
   const description = escapedMetaText(meta.description, 220);
   const canonical = escapeHtml(`${origin}${meta.canonicalPath}`);
-  // Curated stories 23-26 keep their photo on the publisher's server,
+  // Curated stories 23-36 keep their photo on the publisher's server,
   // so an already-absolute image address must not gain this origin.
   const image = escapeHtml(
     meta.imagePath.startsWith("https://") || meta.imagePath.startsWith("http://")

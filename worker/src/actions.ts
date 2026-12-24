@@ -1,6 +1,6 @@
 // Shared Good News Feed actions for the Cloudflare Worker.
 //
-// The 26 verified stories ship with the client. Everything a visitor
+// The 36 verified stories ship with the client. Everything a visitor
 // adds — permanent home-feed posts, 24-hour reels, likes, comments, and
 // visitor photos — lives in the one shared D1 database, so every
 // visitor of this public address sees the same feed and a creator's
@@ -150,7 +150,7 @@ async function requireStory(db: Db, storyKey: string): Promise<void> {
   const [kind, rawId] = storyKey.split(":");
   const id = Number(rawId);
   if (kind === "curated") {
-    if (id < 1 || id > 26) throw new Error("Cerita tidak ditemukan.");
+    if (id < 1 || id > 36) throw new Error("Cerita tidak ditemukan.");
     return;
   }
   const rows = await db.query<{ id: number }>(

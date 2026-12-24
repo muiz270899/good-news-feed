@@ -296,7 +296,7 @@ try {
     "story HTML uses the same content-hashed assets as the home page",
   );
   for (const [id, imagePath, type, width, height] of Array.from(
-    { length: 26 },
+    { length: 36 },
     (_, index) => [
       index + 1,
       `/assets/preview-story-${index + 1}.jpg`,
@@ -364,8 +364,8 @@ try {
   const sitemapText = await sitemap.text();
   assert(
     sitemap.ok &&
-      (sitemapText.match(/\/story\/curated-/g) ?? []).length === 26,
-    "sitemap lists all 26 curated story addresses",
+      (sitemapText.match(/\/story\/curated-/g) ?? []).length === 36,
+    "sitemap lists all 36 curated story addresses",
   );
   const missingPage = await fetch(`${base}/alamat-tidak-ada`);
   assert(

@@ -290,10 +290,12 @@ try {
   });
   const { CURATED } = await import(pathToFileURL(storiesBundlePath).href);
   assert(
-    CURATED.length === 26 &&
-      CURATED.filter((story) => story.countryKey === "indonesia").length === 11 &&
-      CURATED.filter((story) => story.countryKey !== "indonesia").length === 15,
-    "curated permanent feed counts All 26, Indonesia 11, and other countries 15 together after the four approved additions",
+    CURATED.length === 36 &&
+      CURATED.filter((story) => story.countryKey === "indonesia").length === 13 &&
+      CURATED.filter((story) => story.countryKey !== "indonesia").length === 23 &&
+      new Set(CURATED.map((story) => story.id)).size === 36 &&
+      new Set(CURATED.map((story) => story.url)).size === 36,
+    "curated permanent feed counts All 36, Indonesia 13, and other countries 23 together after the ten approved additions, with unique ids and source addresses",
   );
   const facetEntries = [
     { countryKey: "indonesia", searchText: "mangrove bogor" },
@@ -367,10 +369,11 @@ try {
   // 2026-12-24, 7 days is 2026-12-18..24, and 30 days is
   // 2026-11-25..2026-12-24. Boundary stories six and twenty-nine
   // days before today are inside; seven and thirty days before are
-  // outside. The curated counts on that date are Today 0, 7 days 4
-  // (two 20 Dec stories plus 23 Dec Bangladesh and Peru; the 17 Dec
-  // Ukraine story is seven days before and outside), and 30 days 22
-  // (all four additions inside; 20 Nov is outside).
+  // outside. The curated counts on that date are Today 0, 7 days 5
+  // (two 20 Dec stories, 20 Dec Turin, plus 23 Dec Bangladesh and
+  // Peru; the 17 Dec Ukraine and Rwanda stories are seven days
+  // before and outside), and 30 days 29 (the seven December 2026
+  // additions inside; 20 Nov and the archive additions are outside).
   const curatedDateKey = (story) =>
     `${Math.floor(story.d / 10000)}-${String(Math.floor(story.d / 100) % 100).padStart(2, "0")}-${String(story.d % 100).padStart(2, "0")}`;
   const inRange = (dateKey, start, end) => dateKey >= start && dateKey <= end;
@@ -387,10 +390,10 @@ try {
       inRange(dateKey, "2026-12-18", "2026-12-24") === days7 &&
       inRange(dateKey, "2026-11-25", "2026-12-24") === days30) &&
       CURATED.filter((story) => curatedDateKey(story) === "2026-12-24").length === 0 &&
-      CURATED.filter((story) => inRange(curatedDateKey(story), "2026-12-18", "2026-12-24")).length === 4 &&
-      CURATED.filter((story) => inRange(curatedDateKey(story), "2026-11-25", "2026-12-24")).length === 22 &&
-      CURATED.filter((story) => story.countryKey === "indonesia" && inRange(curatedDateKey(story), "2026-11-25", "2026-12-24")).length === 11,
-    "simple date boundaries and curated Today 0, 7 days 4, 30 days 22 counts are exact for 24 Dec 2026",
+      CURATED.filter((story) => inRange(curatedDateKey(story), "2026-12-18", "2026-12-24")).length === 5 &&
+      CURATED.filter((story) => inRange(curatedDateKey(story), "2026-11-25", "2026-12-24")).length === 29 &&
+      CURATED.filter((story) => story.countryKey === "indonesia" && inRange(curatedDateKey(story), "2026-11-25", "2026-12-24")).length === 12,
+    "simple date boundaries and curated Today 0, 7 days 5, 30 days 29 counts are exact for 24 Dec 2026",
   );
   assert(
     appSource.includes('todayLabel: "Today"') &&
@@ -858,7 +861,7 @@ try {
   // within 70/200 characters in both languages. Curated-25's card
   // photo is only 180x135, so its preview is the branded image.
   for (const [id, imagePath, type, width, height] of Array.from(
-    { length: 26 },
+    { length: 36 },
     (_, index) => [
       index + 1,
       `/assets/preview-story-${index + 1}.jpg`,
@@ -942,6 +945,15 @@ try {
     ["www.insidenewsbd.com", "image/jpeg"],
     ["www.unicef.org", "image/webp"],
     ["inforegion.pe", "image/webp"],
+    ["tzuchimedan.org", "image/jpeg"],
+    ["sasaka.or.id", "image/jpeg"],
+    ["www.goodnewsnetwork.org", "image/jpeg"],
+    ["www.torinoggi.it", "image/jpeg"],
+    ["rwandalinkfiles.blob.core.windows.net", "image/jpeg"],
+    ["www.localgovjamaica.gov.jm", "image/jpeg"],
+    ["www.natureandculture.org", "image/jpeg"],
+    ["static.wixstatic.com", "image/jpeg"],
+    ["www.gavi.org", "image/jpeg"],
   ]);
   globalThis.fetch = async (input, init) => {
     const target = new URL(
@@ -964,6 +976,10 @@ try {
       ["/curated-photo/25", "image/webp"],
       ["/curated-photo/26.webp", "image/webp"],
       ["/curated-photo/26", "image/webp"],
+      ...Array.from({ length: 10 }, (_, i) => 27 + i).flatMap((id) => [
+        [`/curated-photo/${id}.jpg`, "image/jpeg"],
+        [`/curated-photo/${id}`, "image/jpeg"],
+      ]),
     ]) {
       const getResponse = await worker.fetch(
         new Request(`${base}${path}`, {
@@ -1006,6 +1022,27 @@ try {
   } finally {
     globalThis.fetch = originalFetch;
   }
+
+  // The newest curated story must accept likes and comments: the
+  // curated bound in actions.ts follows the story count (36), the
+  // exact bound that once blocked stories above 22.
+  const like36 = await api("toggleLike", {
+    token: `${randomUUID()}-${randomUUID()}`,
+    storyKey: "curated:36",
+  });
+  assert(like36.status === 200 && like36.json.liked === true,
+    "curated-36 accepts a like");
+  const comment36 = await api("addComment", {
+    token: `${randomUUID()}-${randomUUID()}`,
+    storyKey: "curated:36",
+    body: "Komentar uji lokal untuk cerita terbaru.",
+  });
+  assert(comment36.status === 200, "curated-36 accepts a comment");
+  const like37 = await api("toggleLike", {
+    token: `${randomUUID()}-${randomUUID()}`,
+    storyKey: "curated:37",
+  });
+  assert(like37.status !== 200, "curated-37 does not exist for likes");
 
   const tokenA = `${randomUUID()}-${randomUUID()}`;
   const tokenB = `${randomUUID()}-${randomUUID()}`;
@@ -1211,11 +1248,11 @@ try {
     "visitor description is truncated for the preview head",
   );
 
-  // Sitemap lists home, all 26 curated stories, and live visitor posts.
+  // Sitemap lists home, all 36 curated stories, and live visitor posts.
   const sitemap = await page("/sitemap.xml");
   assert(sitemap.status === 200, "sitemap.xml answers 200");
   assert(
-    (sitemap.text.match(/\/story\/curated-/g) ?? []).length === 26 &&
+    (sitemap.text.match(/\/story\/curated-/g) ?? []).length === 36 &&
       sitemap.text.includes(`http://localhost/story/post-${permanent.json.id}`) &&
       sitemap.text.includes(`http://localhost/story/post-${evil.json.id}`),
     "sitemap lists home stories and live visitor posts",
