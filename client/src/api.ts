@@ -81,10 +81,10 @@ export interface ViewerInfo {
   name: string | null;
 }
 
-// Light index row for every permanent visitor post (all years), used
-// by the View calendar filter for year/month/day counts and for
-// search and source-country matching beyond the latest 200 cards.
-export interface CalendarPostIndex {
+// Light index row for every permanent visitor post, used for total
+// counts, search, and source-country matching beyond the latest 200
+// cards. The response field keeps its old internal calendarPosts name.
+export interface PermanentPostIndex {
   id: number;
   title: string;
   body: string;
@@ -101,7 +101,7 @@ export interface CalendarPostIndex {
 
 export interface ListFeedResponse {
   posts: VisitorPost[];
-  calendarPosts: CalendarPostIndex[];
+  calendarPosts: PermanentPostIndex[];
   likeCounts: Record<string, number>;
   myLikes: string[];
   comments: FeedComment[];

@@ -345,14 +345,14 @@ export const actions = {
     const postRows = await ctx.db.query<PostRow>(
       "SELECT * FROM posts ORDER BY id DESC LIMIT 200",
     );
-    // Calendar index for EVERY permanent visitor post, not only the
-    // latest 200 cards above: light text fields only (never photo
-    // bytes), so the View calendar filter can list every year that
-    // has stories, count every month and day, and match search and
-    // source country against old posts too. Full cards for posts
-    // outside the latest 200 are fetched by id through listFeedPosts
-    // when a calendar/search/country choice actually shows them.
-    const calendarRows = await ctx.db.query<{
+    // Permanent-post index for EVERY permanent visitor post, not only
+    // the latest 200 cards above: light text fields only (never photo
+    // bytes), so total counts, search, and source-country matching
+    // include older posts too. Full cards for posts outside the
+    // latest 200 are fetched by id through listFeedPosts when a
+    // search or country choice actually shows them. The response
+    // field keeps its old internal calendarPosts name.
+    const permanentPostRows = await ctx.db.query<{
       id: number;
       title: string;
       body: string;
@@ -384,7 +384,7 @@ export const actions = {
     }
     return {
       posts: postRows.map((row) => feedPostView(row, who)),
-      calendarPosts: calendarRows.map((row) => ({
+      calendarPosts: permanentPostRows.map((row) => ({
         id: row.id,
         title: row.title,
         body: row.body,
@@ -414,10 +414,9 @@ export const actions = {
   },
 
   // Full cards for permanent posts outside the latest 200, fetched
-  // by id when a calendar, search, or source-country choice (or a
-  // liked/saved list, or a direct story address) shows an old post.
-  // This is what keeps every year in the calendar openable, not only
-  // countable.
+  // by id when a search or source-country choice (or a liked/saved
+  // list, or a direct story address) shows an older post. This keeps
+  // every indexed permanent post openable, not only countable.
   async listFeedPosts(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(
       z.object({

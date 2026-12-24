@@ -22,29 +22,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
 import { CURATED, CURATED_CONTEXT } from "./stories";
 import { shareDestinations, storyShareUrl } from "./share-links";
-import {
-  CALENDAR_MODES,
-  CALENDAR_MODE_LABELS,
-  CALENDAR_MONTH_NAMES,
-  CALENDAR_MONTH_SHORT,
-  CALENDAR_WEEKDAY_SHORT,
-  addMonths,
-  calendarCounts,
-  calendarEmptyText,
-  calendarEmptyTitle,
-  calendarSelectionLabel,
-  dayNumber,
-  formatCalendarDate,
-  inCalendarSelection,
-  jakartaDateParts,
-  monthGrid,
-  partsFromDayNumber,
-  storyCalendarDate,
-  weekStartDayNumber,
-  type CalendarDateParts,
-  type CalendarMode,
-  type CalendarSelection,
-} from "./feed-calendar";
 
 type Lang = "en" | "id";
 type Page = "home" | "liked" | "saved";
@@ -233,7 +210,7 @@ const PAGE = {
     pr2h: "Indonesia first, world included",
     pr2p: "Ten of the first twenty-two stories are Indonesian: orangutans returning to Kalimantan's forest, students winning robotics medals, 2,018 schools earning environmental awards.",
     pr3h: "Open to everyone",
-    pr3p: "No sign-up, no paywall, no algorithm deciding what you feel. Use the bottom plus button for a permanent home-feed post, or Create reel for a separate 24-hour reel. Press All for every story, Indonesia for Indonesian stories, All countries to choose a country, or View calendar to filter by day, week, month, or year; then search and read the original in one tap.",
+    pr3p: "No sign-up, no paywall, no algorithm deciding what you feel. Use the bottom plus button for a permanent home-feed post, or Create reel for a separate 24-hour reel. Press All for every story, Indonesia for Indonesian stories, or All countries to choose a country; then search and read the original in one tap.",
     bbHand: "the usual feed", bbH2: "Too many things pulling you away from what actually matters.",
     dooms: ["another crisis", "more outrage", "who is winning the argument?", "breaking: everything is broken", "doom, updated hourly", "rage bait"],
     bbSwap: "so we built the opposite →", bbCta: "See the good news",
@@ -243,7 +220,7 @@ const PAGE = {
       ["Do I need an account to read?", "No. The feed is public and free for everyone. No sign-up, no paywall, no tracking — open the page and read. The bottom plus button creates a permanent home-feed post; Create reel creates a separate reel that every visitor can see for 24 hours before it is deleted. Feed and reel likes and comments are kept separate."],
       ["Are these stories real?", "Yes. Every post is a real reported event linked to a named publisher — a UN agency, a zoo, a university, a government. Tap “Read at the source” on any post and check it yourself."],
       ["Why so much Indonesia?", "Because good news is local first. Ten of the first twenty-two stories are Indonesian, six more are Southeast Asian (Bhutan counted in WHO's Southeast Asia region), and six come from the wider world."],
-      ["How do All, Indonesia, All countries, and View calendar work?", "All shows every story and Indonesia shows Indonesian stories. All countries opens the list of countries that have stories, each with its count, so you can choose one country. View calendar opens a calendar showing the month name, year, weekday names, and every date: choose Day, Week, Month, or Year, then tap a date, a Monday-to-Sunday week row, or a month. The whole calendar card swipes up and leaves to reveal the previous year\u2019s calendar, and swipes down to bring the newer year back; every year that has stories is in that stack with its count, and country, calendar, and search can narrow the feed together."],
+      ["How do All, Indonesia, and All countries work?", "All shows every story and Indonesia shows Indonesian stories. All countries opens the list of countries that have stories, each with its count, so you can choose one country. Country and search can narrow the feed together, and All clears the country choice while keeping the active search."],
       ["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"],
     ] as [string, string][],
     ctaHand: "one last thing", ctaH2: "End today on a good note.",
@@ -274,7 +251,7 @@ const PAGE = {
     pr2h: "Indonesia dulu, dunia ikut",
     pr2p: "Sepuluh dari dua puluh dua cerita pertama berasal dari Indonesia: orangutan kembali ke hutan Kalimantan, siswa memenangkan medali robotik, 2.018 sekolah meraih penghargaan lingkungan.",
     pr3h: "Terbuka untuk semua orang",
-    pr3p: "Tanpa pendaftaran, tanpa dinding bayar, tanpa algoritma yang menentukan perasaan kamu. Gunakan tombol tambah bawah untuk postingan umpan beranda permanen, atau tombol Buat reels untuk reels 24 jam yang terpisah. Tekan Semua untuk semua cerita, Indonesia untuk cerita Indonesia, Semua negara untuk memilih negara, atau Lihat kalender untuk menyaring menurut hari, minggu, bulan, atau tahun; lalu cari dan baca sumber aslinya dalam satu ketukan.",
+    pr3p: "Tanpa pendaftaran, tanpa dinding bayar, tanpa algoritma yang menentukan perasaan kamu. Gunakan tombol tambah bawah untuk postingan umpan beranda permanen, atau tombol Buat reels untuk reels 24 jam yang terpisah. Tekan Semua untuk semua cerita, Indonesia untuk cerita Indonesia, atau Semua negara untuk memilih negara; lalu cari dan baca sumber aslinya dalam satu ketukan.",
     bbHand: "umpan yang biasa", bbH2: "Terlalu banyak hal menarikmu menjauh dari yang benar-benar penting.",
     dooms: ["krisis lagi", "kemarahan lagi", "siapa menang debat?", "terkini: semua rusak", "malapetaka, diperbarui tiap jam", "umpan kemarahan"],
     bbSwap: "jadi kami membuat kebalikannya →", bbCta: "Lihat kabar baiknya",
@@ -284,7 +261,7 @@ const PAGE = {
       ["Apakah saya perlu akun untuk membaca?", "Tidak. Umpannya publik dan gratis untuk siapa pun. Tidak ada pendaftaran, tidak ada dinding bayar, dan tidak ada pelacakan — buka halamannya dan baca. Tombol tambah bawah membuat postingan umpan beranda permanen; tombol Buat reels membuat reels terpisah yang terlihat semua pengunjung selama 24 jam sebelum terhapus. Suka dan komentar umpan serta reels disimpan terpisah."],
       ["Apakah cerita ini nyata?", "Ya. Setiap kiriman adalah peristiwa nyata yang dilaporkan dan tertaut ke penerbit bernama — lembaga PBB, kebun binatang, universitas, pemerintah. Ketuk “Baca di sumbernya” pada kiriman mana pun dan periksa sendiri."],
       ["Mengapa banyak Indonesia?", "Karena kabar baik itu lokal dulu. Sepuluh dari dua puluh dua cerita pertama berasal dari Indonesia, enam lagi Asia Tenggara (Bhutan dihitung dalam kawasan Asia Tenggara WHO), dan enam dari dunia yang lebih luas."],
-      ["Bagaimana cara kerja Semua, Indonesia, Semua negara, dan Lihat kalender?", "Semua menampilkan semua cerita dan Indonesia menampilkan cerita Indonesia. Semua negara membuka daftar negara yang mempunyai cerita, masing-masing beserta jumlahnya, supaya kamu dapat memilih satu negara. Lihat kalender membuka kalender yang memperlihatkan nama bulan, tahun, nama hari, dan setiap tanggal: pilih Hari, Minggu, Bulan, atau Tahun, lalu ketuk tanggal, baris minggu Senin sampai Minggu, atau bulan. Seluruh kartu kalender digeser ke atas sampai hilang untuk menampilkan kalender tahun sebelumnya, dan digeser ke bawah untuk mengembalikan tahun yang lebih baru; setiap tahun yang mempunyai cerita ada dalam tumpukan itu beserta jumlahnya, dan negara, kalender, serta pencarian dapat mempersempit umpan bersama-sama."],
+      ["Bagaimana cara kerja Semua, Indonesia, dan Semua negara?", "Semua menampilkan semua cerita dan Indonesia menampilkan cerita Indonesia. Semua negara membuka daftar negara yang mempunyai cerita, masing-masing beserta jumlahnya, supaya kamu dapat memilih satu negara. Negara dan pencarian dapat mempersempit umpan bersama-sama, dan Semua menghapus pilihan negara sambil mempertahankan pencarian yang sedang aktif."],
       ["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"],
     ] as [string, string][],
     ctaHand: "satu hal terakhir", ctaH2: "Akhiri hari ini dengan catatan baik.",
@@ -301,20 +278,10 @@ const PAGE = {
 // sentences that described browser-only storage.
 const STR = {
   en: {
-    allLabel: "All", indonesiaLabel: "Indonesia", hideCountries: "Hide countries", viewCalendar: "View calendar", hideCalendar: "Hide calendar",
-    calendarGroup: "Feed calendar filter", calendarModeGroup: "Calendar filter by", calendarHand: "pick a day",
-    calendarHints: {
-      day: "Tap a date with stories to see that day only.",
-      week: "Tap any date to see its whole Monday-to-Sunday week.",
-      month: "Tap a month to see that month only.",
-      year: "Swipe the calendar card up to leave for earlier years, then filter the year in front.",
-    } as Record<CalendarMode, string>,
-    prevMonth: "Previous month", nextMonth: "Next month",
-    chooseYear: "Choose a year", yearList: "Years with stories", yearHand: "year by year", prevYear: "Earlier year", nextYear: "Newer year", filterYear: (year: number) => `Filter year ${year}`, yearDragLabel: "Drag the calendar card up for earlier years or down for newer years", returnHint: (year: number) => `Swipe down for the next year \u00b7 ${year}`, yearStackHint: "Drag the calendar card up by its handle: it leaves and the previous year\u2019s calendar appears. Drag down on the peeking top edge to bring the newer year back, or tap the year number to choose a year directly.",
+    allLabel: "All", indonesiaLabel: "Indonesia", hideCountries: "Hide countries", filterGroup: "Feed filters",
     storiesCount: (n: number) => (n === 1 ? "1 story" : `${n} stories`),
-    calendarActive: (label: string, n: number) => `Calendar: ${label} · ${n === 1 ? "1 story" : `${n} stories`}`,
     countryActive: (label: string, n: number) => `Country: ${label} · ${n === 1 ? "1 story" : `${n} stories`}`,
-    clearCalendar: "Clear calendar filter", clearCountry: "Clear country filter",
+    clearCountry: "Clear country filter",
     seeAllStories: "See all stories", loadingStories: "Loading the stories for this choice…",
     worldCountries: "Countries with stories", allCountries: "All countries",
     cats: { wildlife: "Wildlife", environment: "Environment", community: "Community", health: "Health", innovation: "Innovation", yours: "From you" } as Record<string, string>,
@@ -406,20 +373,10 @@ const STR = {
     prevStory: "Previous story", nextStory: "Next story",
   },
   id: {
-    allLabel: "Semua", indonesiaLabel: "Indonesia", hideCountries: "Sembunyikan negara", viewCalendar: "Lihat kalender", hideCalendar: "Sembunyikan kalender",
-    calendarGroup: "Saringan kalender umpan", calendarModeGroup: "Saring kalender menurut", calendarHand: "pilih harinya",
-    calendarHints: {
-      day: "Ketuk tanggal yang mempunyai cerita untuk melihat hari itu saja.",
-      week: "Ketuk tanggal mana pun untuk melihat seluruh minggunya, Senin sampai Minggu.",
-      month: "Ketuk bulan untuk melihat bulan itu saja.",
-      year: "Geser kartu kalender ke atas sampai hilang untuk tahun sebelumnya, lalu saring tahun yang berada di depan.",
-    } as Record<CalendarMode, string>,
-    prevMonth: "Bulan sebelumnya", nextMonth: "Bulan berikutnya",
-    chooseYear: "Pilih tahun", yearList: "Tahun yang mempunyai cerita", yearHand: "tahun demi tahun", prevYear: "Tahun sebelumnya", nextYear: "Tahun yang lebih baru", filterYear: (year: number) => `Saring tahun ${year}`, yearDragLabel: "Geser kartu kalender ke atas untuk tahun sebelumnya atau ke bawah untuk tahun yang lebih baru", returnHint: (year: number) => `Geser ke bawah untuk tahun berikutnya \u00b7 ${year}`, yearStackHint: "Geser kartu kalender ke atas pada pegangannya: kartu itu hilang dan kalender tahun sebelumnya muncul. Geser ke bawah pada tepi atas yang mengintip untuk mengembalikan tahun yang lebih baru, atau ketuk angka tahun untuk memilih tahun langsung.",
+    allLabel: "Semua", indonesiaLabel: "Indonesia", hideCountries: "Sembunyikan negara", filterGroup: "Saringan umpan",
     storiesCount: (n: number) => `${n} cerita`,
-    calendarActive: (label: string, n: number) => `Kalender: ${label} · ${n} cerita`,
     countryActive: (label: string, n: number) => `Negara: ${label} · ${n} cerita`,
-    clearCalendar: "Hapus saringan kalender", clearCountry: "Hapus saringan negara",
+    clearCountry: "Hapus saringan negara",
     seeAllStories: "Lihat semua cerita", loadingStories: "Memuat cerita untuk pilihan ini…",
     worldCountries: "Negara yang mempunyai cerita", allCountries: "Semua negara",
     cats: { wildlife: "Satwa liar", environment: "Lingkungan", community: "Komunitas", health: "Kesehatan", innovation: "Inovasi", yours: "Dari kamu" } as Record<string, string>,
@@ -1242,43 +1199,14 @@ export function App() {
   const t = STR[lang];
   const pageText = PAGE[lang];
   const [page, setPage] = useState<Page>("home");
-  // Muiz's final filter layout, from his note of 24 Dec 2026:
-  // row one All | Indonesia, row two All countries | View calendar.
-  // No New or World tab and no time-range row; All countries opens
-  // the country list and the calendar filters by day, Monday-Sunday
-  // week, month, or year. Only one of the two panels opens at once.
-  const [calendarOpen, setCalendarOpen] = useState(false);
-  const [calendarMode, setCalendarMode] = useState<CalendarMode>("day");
-  const [calendarView, setCalendarView] = useState(() => {
-    const today = jakartaDateParts(Date.now());
-    return { year: today.year, month: today.month };
-  });
-  const [calendarSelection, setCalendarSelection] =
-    useState<CalendarSelection | null>(null);
+  // Muiz's final filter layout: row one All | Indonesia, row two
+  // All countries across the full filter width, then search below.
+  // No New or World tab and no time-range row.
   const [countryKey, setCountryKey] = useState<string | null>(null);
   const [countryOpen, setCountryOpen] = useState(false);
-  // Whole-calendar-card stack: drag offset in pixels while a finger
-  // or mouse pulls the front calendar card, plus the exit/return
-  // animation state. Swiping up far enough sends the front card out
-  // of the panel entirely; the previous year's calendar behind it
-  // becomes the full front card. Swiping down brings the newer
-  // year's card back in from the top.
-  const [yearDrag, setYearDrag] = useState(0);
-  const [yearCardAnim, setYearCardAnim] = useState<
-    null | "exit-up" | "enter-start" | "enter"
-  >(null);
-  const yearDragStartRef = useRef<number | null>(null);
-  const yearDragOffsetRef = useRef(0);
-  const yearAnimTimerRef = useRef<number | null>(null);
-  // Compact year list opened by tapping the year number, and
-  // whether the visitor has explored away from the selected
-  // period, so closing and reopening the calendar keeps their
-  // place instead of jumping back.
-  const [yearListOpen, setYearListOpen] = useState(false);
-  const calendarExploredRef = useRef(false);
   const [countryAnim, setCountryAnim] = useState(false);
   // Full cards fetched by id for permanent posts outside the latest
-  // 200, when a calendar/search/country choice shows an old year.
+  // 200, when a search or country choice shows an older post.
   const [extraPosts, setExtraPosts] = useState<VisitorPost[]>([]);
   const requestedPostIdsRef = useRef<Set<number>>(new Set());
   const [query, setQuery] = useState("");
@@ -1567,7 +1495,7 @@ export function App() {
 
   // Full cards currently loaded: the 22 curated stories, the latest
   // 200 visitor posts, and any older visitor posts fetched by id for
-  // a calendar/search/country choice.
+  // a search or country choice.
   const stories = useMemo<Story[]>(() => {
     const byKey = new Map<string, Story>();
     for (const story of CURATED.map(curatedStory)) byKey.set(story.key, story);
@@ -1583,12 +1511,11 @@ export function App() {
     [stories],
   );
 
-  // One index entry for EVERY permanent-feed story, across all
-  // years: curated stories from their source day, visitor posts from
-  // the server calendar index (never only the latest 200 cards).
-  // Calendar counts, country counts, search matching, the All count,
-  // statistics, and the SHOWING numbers all read this same index, so
-  // they cannot disagree with each other.
+  // One index entry for EVERY permanent-feed story: curated stories
+  // plus visitor posts from the server permanent-post index (never
+  // only the latest 200 cards). Country counts, search matching, the
+  // All count, statistics, and the SHOWING numbers all read this same
+  // index, so they cannot disagree with each other.
   interface FeedEntry {
     key: string;
     kind: "curated" | "post";
@@ -1830,11 +1757,10 @@ export function App() {
     });
   }, [countries, liveReels, reelData, nowMs, lang]);
 
-  // Search, source country, and calendar narrow one shared index.
-  // Calendar counts are read from the search+country base, country
-  // counts from the search+calendar base, and the visible cards and
-  // the first SHOWING number from all three together, so every
-  // number matches the result it promises. The second SHOWING
+  // Search and source country narrow one shared index. Country
+  // counts are read from the search base, and the visible cards and
+  // the first SHOWING number from search plus country together, so
+  // every number matches the result it promises. The second SHOWING
   // number is always the whole permanent feed.
   const searchEntries = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -1842,26 +1768,7 @@ export function App() {
       ? feedEntries.filter((entry) => entry.searchText.includes(q))
       : feedEntries;
   }, [feedEntries, query]);
-  const calendarBaseEntries = useMemo(
-    () =>
-      countryKey
-        ? searchEntries.filter((entry) => entry.countryKey === countryKey)
-        : searchEntries,
-    [searchEntries, countryKey],
-  );
-  const calendarData = useMemo(
-    () => calendarCounts(calendarBaseEntries),
-    [calendarBaseEntries],
-  );
-  const countryBaseEntries = useMemo(
-    () =>
-      calendarSelection
-        ? searchEntries.filter((entry) =>
-            inCalendarSelection(entry, calendarSelection),
-          )
-        : searchEntries,
-    [searchEntries, calendarSelection],
-  );
+  const countryBaseEntries = searchEntries;
   const visibleEntries = useMemo(
     () =>
       countryKey
@@ -1896,8 +1803,8 @@ export function App() {
   );
 
   // Fetch full cards for old permanent posts a choice is showing
-  // (calendar year/month/week/day, search, country, liked, saved, or
-  // a direct story address) when they sit outside the latest 200.
+  // (search, country, liked, saved, or a direct story address) when
+  // they sit outside the latest 200.
   useEffect(() => {
     if (!data) return;
     const wanted = new Set<number>();
@@ -1936,8 +1843,8 @@ export function App() {
   }, [data, visibleEntries, saved, storyByKey, token]);
 
   // All countries choices: every country in the permanent feed
-  // (Indonesia included), with counts from the search+calendar
-  // base. Countries with no story on that base are not listed.
+  // (Indonesia included), with counts from the search base.
+  // Countries with no story on that base are not listed.
   const countryChips = useMemo(() => {
     const byKey = new Map<string, { key: string; en: string; id: string; n: number }>();
     for (const entry of feedEntries) {
@@ -2103,8 +2010,6 @@ export function App() {
       setCreateError("");
       setFormPhoto(null);
       setQuery("");
-      setCalendarSelection(null);
-      setCalendarOpen(false);
       setCountryKey(null);
       setCountryOpen(false);
       setPage("home");
@@ -2492,30 +2397,11 @@ export function App() {
     if (feedEl) window.scrollTo({ top: feedEl.offsetTop - 70, behavior: "smooth" });
   }
 
-  // All is the reset for country and calendar: every permanent
-  // story on the active search base, both panels closed, and the
-  // calendar never forced open. The empty-state way back and the
-  // brand/home reset also clear the search itself.
+  // All is the reset for the country choice: every permanent story
+  // on the active search base, with the country panel closed. The
+  // empty-state way back and the brand/home reset also clear search.
   function chooseAll(scroll = false, clearSearch = false) {
     if (clearSearch) setQuery("");
-    setCalendarSelection(null);
-    setCalendarOpen(false);
-    setYearListOpen(false);
-    calendarExploredRef.current = false;
-    // All also returns the calendar to the newest year that has
-    // stories on the remaining search base, so reopening View
-    // calendar starts from the newest calendar card again.
-    const base = clearSearch ? feedEntries : searchEntries;
-    const newest = calendarCounts(base).years[0];
-    if (newest) {
-      const latestInYear = base
-        .filter((entry) => storyCalendarDate(entry).year === newest.year)
-        .sort((a, b) => b.sortMs - a.sortMs)[0];
-      setCalendarView({
-        year: newest.year,
-        month: latestInYear ? storyCalendarDate(latestInYear).month : 1,
-      });
-    }
     setCountryKey(null);
     setCountryOpen(false);
     setPage("home");
@@ -2532,7 +2418,7 @@ export function App() {
     showPage("home");
   }
 
-  // Pressing a source-country or calendar choice goes straight to
+  // Pressing a source-country choice goes straight to
   // that choice's feed: once the filtered list is in
   // its final place, scroll the element that actually scrolls (the
   // generated space root, not the window) so the first resulting card
@@ -2596,18 +2482,16 @@ export function App() {
     );
   }
 
-  // All countries and View calendar share one panel space under
-  // the two button rows: opening either one closes the other, and
-  // closing a panel never clears the filter already chosen.
+  // All countries opens or closes the country list under the two
+  // filter rows. Closing it never clears the country already chosen.
   function toggleCountries() {
-    if (!countryOpen) setCalendarOpen(false);
     setCountryOpen((open) => !open);
   }
 
   // Choosing a country (the Indonesia button or a name in the
-  // All countries list) narrows the same feed the calendar and
-  // search are already narrowing, closes the panel, and glides to
-  // the first resulting card (or the empty message).
+  // All countries list) narrows the same feed search is already
+  // narrowing, closes the panel, and glides to the first resulting
+  // card (or the empty message).
   function chooseCountry(chosen: string | null) {
     setCountryKey(chosen);
     setCountryOpen(false);
@@ -2619,205 +2503,6 @@ export function App() {
   function clearCountry() {
     setCountryKey(null);
     glideToFeedStart();
-  }
-
-  // Opening the calendar shows the selected period's month, unless
-  // the visitor has explored to another year or month: closing and
-  // reopening keeps that place. Opening or closing never moves the
-  // page by itself.
-  function toggleCalendar() {
-    if (!calendarOpen) {
-      setCountryOpen(false);
-      if (calendarSelection && !calendarExploredRef.current) {
-        setCalendarMode(calendarSelection.mode);
-        if (calendarSelection.mode === "day" || calendarSelection.mode === "month") {
-          setCalendarView({
-            year: calendarSelection.year,
-            month: calendarSelection.month,
-          });
-        } else if (calendarSelection.mode === "week") {
-          const start = partsFromDayNumber(calendarSelection.startDayNumber);
-          setCalendarView({ year: start.year, month: start.month });
-        } else {
-          const inYear = calendarBaseEntries
-            .filter((entry) => storyCalendarDate(entry).year === calendarSelection.year)
-            .sort((a, b) => b.sortMs - a.sortMs)[0];
-          setCalendarView({
-            year: calendarSelection.year,
-            month: inYear ? storyCalendarDate(inYear).month : 1,
-          });
-        }
-      }
-    } else {
-      setYearListOpen(false);
-      calendarDragCancel();
-    }
-    setCalendarOpen((open) => !open);
-  }
-
-  // Choosing a day, week, month, or year closes the calendar,
-  // narrows the feed, and glides to the first resulting card — or to
-  // the empty message naming the chosen period.
-  function chooseCalendarSelection(selection: CalendarSelection) {
-    setCalendarSelection(selection);
-    setCalendarMode(selection.mode);
-    setCalendarOpen(false);
-    setYearListOpen(false);
-    calendarExploredRef.current = false;
-    glideToFeedStart();
-  }
-
-  function clearCalendarSelection() {
-    setCalendarSelection(null);
-    glideToFeedStart();
-  }
-
-  function chooseCalendarDay(parts: CalendarDateParts) {
-    if (calendarMode === "day") {
-      if (calendarData.dayCount(parts) === 0) return;
-      chooseCalendarSelection({ mode: "day", ...parts });
-    } else if (calendarMode === "week") {
-      const start = weekStartDayNumber(parts);
-      if (calendarData.weekCount(start) === 0) return;
-      chooseCalendarSelection({ mode: "week", startDayNumber: start });
-    } else if (calendarMode === "month") {
-      chooseCalendarSelection({ mode: "month", year: parts.year, month: parts.month });
-    } else {
-      chooseCalendarSelection({ mode: "year", year: parts.year });
-    }
-  }
-
-  function chooseCalendarMonth(year: number, month: number) {
-    if (calendarMode === "month") {
-      chooseCalendarSelection({ mode: "month", year, month });
-    } else {
-      // In Day/Week/Year mode a month chip only moves the opened
-      // month; it never silently becomes a filter.
-      calendarExploredRef.current = true;
-      setCalendarView({ year, month });
-    }
-  }
-
-  // The calendar-card stack: the front card is the whole calendar
-  // for the opened year, shaped like a feed hero card. Behind it,
-  // peeking out at the bottom edge, are the full calendar cards of
-  // the earlier years that have permanent-feed stories, newest of
-  // those first. Empty years never enter the stack behind; the
-  // front card itself can still be an empty opened year reached by
-  // the month arrows, so the general calendar never skips a year.
-  function olderStackYear() {
-    return calendarData.years.find((item) => item.year < calendarView.year);
-  }
-  function newerStackYear() {
-    return [...calendarData.years]
-      .reverse()
-      .find((item) => item.year > calendarView.year);
-  }
-  function moveYearStack(delta: number) {
-    if (yearCardAnim) return;
-    const target = delta > 0 ? olderStackYear() : newerStackYear();
-    if (!target) return;
-    calendarExploredRef.current = true;
-    setYearListOpen(false);
-    const showTarget = () =>
-      setCalendarView((view) => ({ year: target.year, month: view.month }));
-    yearDragOffsetRef.current = 0;
-    setYearDrag(0);
-    if (reducedMotion()) {
-      showTarget();
-      return;
-    }
-    if (delta > 0) {
-      // The front calendar card keeps travelling up until it has
-      // left the panel and disappeared; only then does the earlier
-      // year's calendar behind it become the full front card.
-      setYearCardAnim("exit-up");
-      yearAnimTimerRef.current = window.setTimeout(() => {
-        yearAnimTimerRef.current = null;
-        showTarget();
-        setYearCardAnim(null);
-      }, 380);
-    } else {
-      // The newer year's card returns from above the panel and
-      // settles back into the front, covering the earlier year.
-      showTarget();
-      setYearCardAnim("enter-start");
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          setYearCardAnim("enter");
-          yearAnimTimerRef.current = window.setTimeout(() => {
-            yearAnimTimerRef.current = null;
-            setYearCardAnim(null);
-          }, 420);
-        }),
-      );
-    }
-  }
-  // Dragging happens only on the front card's handle strip, never
-  // on the date grid, so tapping dates and scrolling the page can
-  // never fight the year gesture. A small drag settles back; past
-  // the threshold the card leaves upward (earlier year) or the
-  // newer year returns from the top. One year per completed drag.
-  function calendarDragStart(event: React.PointerEvent<HTMLDivElement>) {
-    if (yearCardAnim) return;
-    yearDragStartRef.current = event.clientY;
-    yearDragOffsetRef.current = 0;
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-  function calendarDragMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (yearDragStartRef.current === null) return;
-    const raw = event.clientY - yearDragStartRef.current;
-    const offset =
-      raw < 0
-        ? Math.max(raw, olderStackYear() ? -260 : -28)
-        : Math.min(raw, newerStackYear() ? 150 : 28);
-    yearDragOffsetRef.current = offset;
-    setYearDrag(offset);
-  }
-  function calendarDragEnd() {
-    if (yearDragStartRef.current === null) return;
-    const offset = yearDragOffsetRef.current;
-    yearDragStartRef.current = null;
-    if (offset <= -72 && olderStackYear()) moveYearStack(1);
-    else if (offset >= 72 && newerStackYear()) moveYearStack(-1);
-    else {
-      yearDragOffsetRef.current = 0;
-      setYearDrag(0);
-    }
-  }
-  function calendarDragCancel() {
-    yearDragStartRef.current = null;
-    yearDragOffsetRef.current = 0;
-    setYearDrag(0);
-  }
-  // Tapping the year number opens a compact list of every year
-  // that has stories; choosing one jumps straight to that year's
-  // calendar card without swiping year by year.
-  function jumpToStackYear(year: number) {
-    calendarExploredRef.current = true;
-    setYearListOpen(false);
-    yearDragOffsetRef.current = 0;
-    setYearDrag(0);
-    setCalendarView((view) => ({ year, month: view.month }));
-  }
-  function chooseCalendarMode(mode: CalendarMode) {
-    setCalendarMode(mode);
-    if (mode !== "year") setYearListOpen(false);
-    if (mode === "year") {
-      // Year filtering only offers years that have stories: if the
-      // opened year is empty on the current search/country base,
-      // step to the nearest listed year instead of filtering to an
-      // empty year by accident.
-      const listed = calendarData.years.some(
-        (item) => item.year === calendarView.year,
-      );
-      if (!listed) {
-        const target = olderStackYear() ?? newerStackYear();
-        if (target) {
-          setCalendarView((view) => ({ year: target.year, month: view.month }));
-        }
-      }
-    }
   }
 
   // The two entrances are deliberately separate. The plus button in
@@ -4250,22 +3935,6 @@ export function App() {
   }
 
   function emptyCard(kind: "home" | "liked" | "saved") {
-    // A calendar period that comes up empty names that period in
-    // words and offers the way back to every story. When search or
-    // source country is also narrowing, the wording names both.
-    if (kind === "home" && calendarSelection) {
-      const hasOtherFilter = query.trim().length > 0 || countryKey !== null;
-      return (
-        <section className="end-card empty-card">
-          <p className="hand">good news</p>
-          <h3>{calendarEmptyTitle(calendarSelection, lang, hasOtherFilter)}</h3>
-          <p>{calendarEmptyText(calendarSelection, lang, hasOtherFilter)}</p>
-          <button type="button" className="btn" onClick={() => chooseAll(false, true)}>
-            {t.seeAllStories}
-          </button>
-        </section>
-      );
-    }
     const title =
       kind === "liked" ? t.likedEmptyTitle : kind === "saved" ? t.savedEmptyTitle : t.emptyTitle;
     const text =
@@ -4286,491 +3955,6 @@ export function App() {
           {t.reset(totalStories)}
         </button>
       </section>
-    );
-  }
-
-  // The calendar panel is a stack of whole calendar cards shaped
-  // like the feed hero cards. The front card is the opened year's
-  // calendar: hand note and drag handle, full month name, big year,
-  // story counts, twelve month choices, weekday abbreviations, and
-  // the date grid. Earlier years' calendar cards peek from behind
-  // its bottom edge. Dragging the front card up by its handle sends
-  // it out of the panel until it disappears, and the previous
-  // year's calendar becomes the full front card; dragging down
-  // brings the newer year's card back from the top. Day/Week/
-  // Month/Year chooses what a tap filters on the front card.
-  function renderCalendarPanel() {
-    const today = jakartaDateParts(nowMs);
-    const todayNumber = dayNumber(today);
-    const frontYear = calendarView.year;
-    const frontYearCount =
-      calendarData.years.find((item) => item.year === frontYear)?.count ?? 0;
-    const olderYears = calendarData.years
-      .filter((item) => item.year < frontYear)
-      .slice(0, 2);
-    const olderYear = olderYears[0];
-    const newerYear = newerStackYear();
-    const stackCards = [
-      { year: frontYear, count: frontYearCount, depth: 0 },
-      ...olderYears.map((item, index) => ({ ...item, depth: index + 1 })),
-    ];
-    const cardColors = ["var(--blue)", "var(--peach)", "var(--sage)"];
-    // Parallax progress is tied directly to the drag distance:
-    // the front card follows the finger in full, the card behind
-    // rises, grows, and brightens more slowly, and the handle,
-    // title, and month chips lag a few pixels behind the card
-    // body. The date grid always moves with the body as one stable
-    // layer. Reduced motion turns the layer offsets off.
-    const parallaxOff = reducedMotion();
-    const dragUpProgress = parallaxOff
-      ? 0
-      : yearCardAnim === "exit-up"
-        ? 1
-        : yearDrag < 0
-          ? Math.min(1, -yearDrag / 220)
-          : 0;
-    const dragDownProgress =
-      parallaxOff || yearDrag <= 0 ? 0 : Math.min(1, yearDrag / 150);
-    const layerTransition =
-      yearDragStartRef.current !== null || yearCardAnim === "enter-start"
-        ? "none"
-        : "transform .38s cubic-bezier(.32,.72,.24,1)";
-    const selectedWeekStart =
-      calendarSelection?.mode === "week" ? calendarSelection.startDayNumber : null;
-
-    function renderYearCard(
-      item: { year: number; count: number },
-      depth: number,
-    ) {
-      const year = item.year;
-      const interactive = depth === 0;
-      const rows = monthGrid(year, calendarView.month);
-      const viewedMonthCount = calendarData.monthCount(year, calendarView.month);
-      const monthName = CALENDAR_MONTH_NAMES[lang][calendarView.month - 1];
-      const selectedYear =
-        calendarSelection?.mode === "year" && calendarSelection.year === year;
-      const frontTransform =
-        yearCardAnim === "exit-up" || yearCardAnim === "enter-start"
-          ? "translateY(-115%)"
-          : yearDrag > 0
-            ? // Dragging down to bring the newer year back: the
-              // current card sinks only part of the way, shrinks,
-              // and dims toward the back of the stack.
-              `translateY(${yearDrag * 0.35}px) scale(${1 - dragDownProgress * 0.012})`
-            : `translateY(${yearDrag}px)`;
-      const behindTransform =
-        yearCardAnim === "enter-start" && depth === 1
-          ? "translateY(46px) scale(0.99)"
-          : depth === 1
-            ? `translateY(${15 * (1 - dragUpProgress)}px) scale(${0.985 + dragUpProgress * 0.015})`
-            : `translateY(${30 - dragUpProgress * 15}px) scale(${0.97 + dragUpProgress * 0.015})`;
-      const cardFilter = interactive
-        ? dragDownProgress > 0
-          ? `brightness(${1 - dragDownProgress * 0.06})`
-          : undefined
-        : `brightness(${0.93 + dragUpProgress * 0.07}) saturate(${0.9 + dragUpProgress * 0.1})`;
-      const cardShadow = !interactive
-        ? undefined
-        : yearCardAnim === "exit-up"
-          ? "0 6px 18px rgba(0,0,0,.08),inset 0 1px 0 rgba(255,255,255,.65)"
-          : `0 ${18 + dragUpProgress * 14}px ${50 + dragUpProgress * 22}px rgba(0,0,0,${0.13 + dragUpProgress * 0.05}),inset 0 1px 0 rgba(255,255,255,.65)`;
-      return (
-        <div
-          key={year}
-          className={
-            interactive
-              ? `calendar-year-card front${selectedYear ? " selected" : ""}`
-              : "calendar-year-card behind"
-          }
-          data-calendar-year={year}
-          aria-hidden={interactive ? undefined : true}
-          inert={!interactive}
-          style={{
-            background: cardColors[(((year + 1) % 3) + 3) % 3],
-            transform: interactive ? frontTransform : behindTransform,
-            filter: cardFilter,
-            boxShadow: cardShadow,
-            zIndex: 3 - depth,
-            transition:
-              interactive &&
-              (yearDragStartRef.current !== null ||
-                yearCardAnim === "enter-start")
-                ? "none"
-                : undefined,
-          }}
-        >
-          <div
-            className="calendar-drag-handle"
-            style={
-              interactive
-                ? {
-                    transform: `translateY(${dragUpProgress * 18 - dragDownProgress * 12}px)`,
-                    transition: layerTransition,
-                  }
-                : undefined
-            }
-            {...(interactive
-              ? {
-                  role: "button",
-                  tabIndex: 0,
-                  "aria-label": `${t.yearDragLabel}: ${year}, ${t.storiesCount(item.count)}`,
-                  onPointerDown: calendarDragStart,
-                  onPointerMove: calendarDragMove,
-                  onPointerUp: calendarDragEnd,
-                  onPointerCancel: calendarDragCancel,
-                  onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
-                    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-                      event.preventDefault();
-                      moveYearStack(event.key === "ArrowUp" ? 1 : -1);
-                      requestAnimationFrame(() => {
-                        document
-                          .querySelector<HTMLElement>(
-                            ".calendar-year-card.front .calendar-drag-handle",
-                          )
-                          ?.focus();
-                      });
-                    } else if (
-                      (event.key === "Enter" || event.key === " ") &&
-                      calendarMode === "year" &&
-                      frontYearCount > 0
-                    ) {
-                      event.preventDefault();
-                      chooseCalendarSelection({ mode: "year", year: frontYear });
-                    }
-                  },
-                }
-              : {})}
-          >
-            <span className="hand calendar-hand" aria-hidden="true">
-              {t.calendarHand}
-            </span>
-            <span className="calendar-grip" aria-hidden="true" />
-            <span className="calendar-year-count">
-              {year} · {t.storiesCount(item.count)}
-            </span>
-          </div>
-
-          <div
-            className="calendar-head"
-            style={
-              interactive
-                ? {
-                    transform: `translateY(${dragUpProgress * 14 - dragDownProgress * 10}px)`,
-                    transition: layerTransition,
-                  }
-                : undefined
-            }
-          >
-            <button
-              type="button"
-              className="calendar-arrow"
-              aria-label={t.prevMonth}
-              onClick={() => {
-                calendarExploredRef.current = true;
-                setCalendarView((view) => addMonths(view, -1));
-              }}
-            >
-              ‹
-            </button>
-            <div className="calendar-title">
-              {calendarMode === "month" && interactive ? (
-                <button
-                  type="button"
-                  className="calendar-month-name"
-                  aria-label={`${monthName} ${year}, ${t.storiesCount(viewedMonthCount)}`}
-                  onClick={() =>
-                    chooseCalendarSelection({
-                      mode: "month",
-                      year,
-                      month: calendarView.month,
-                    })
-                  }
-                >
-                  {monthName}
-                </button>
-              ) : (
-                <span className="calendar-month-name">{monthName}</span>
-              )}
-              <span className="calendar-title-row">
-                <button
-                  type="button"
-                  className="calendar-year-button"
-                  aria-label={`${t.chooseYear}: ${year}`}
-                  aria-expanded={interactive ? yearListOpen : undefined}
-                  aria-controls={interactive ? "calendar-year-list" : undefined}
-                  onClick={() => {
-                    chooseCalendarMode("year");
-                    setYearListOpen((open) => !open);
-                  }}
-                >
-                  {year}
-                </button>
-                <span className="calendar-month-count">
-                  {t.storiesCount(viewedMonthCount)}
-                </span>
-              </span>
-            </div>
-            <button
-              type="button"
-              className="calendar-arrow"
-              aria-label={t.nextMonth}
-              onClick={() => {
-                calendarExploredRef.current = true;
-                setCalendarView((view) => addMonths(view, 1));
-              }}
-            >
-              ›
-            </button>
-          </div>
-
-          <div
-            className="calendar-months"
-            style={
-              interactive
-                ? {
-                    transform: `translateY(${dragUpProgress * 7 - dragDownProgress * 5}px)`,
-                    transition: layerTransition,
-                  }
-                : undefined
-            }
-          >
-            {CALENDAR_MONTH_SHORT[lang].map((shortName, index) => {
-              const month = index + 1;
-              const count = calendarData.monthCount(year, month);
-              const viewed = calendarView.month === month;
-              const selected =
-                calendarSelection?.mode === "month" &&
-                calendarSelection.year === year &&
-                calendarSelection.month === month;
-              return (
-                <button
-                  key={shortName}
-                  type="button"
-                  className={[
-                    "calendar-month-chip",
-                    count > 0 ? "has" : "empty",
-                    viewed ? "viewed" : "",
-                    selected ? "selected" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  aria-pressed={calendarMode === "month" ? selected : undefined}
-                  aria-current={viewed ? "date" : undefined}
-                  aria-label={`${CALENDAR_MONTH_NAMES[lang][index]} ${year}, ${t.storiesCount(count)}`}
-                  onClick={() => chooseCalendarMonth(year, month)}
-                >
-                  <b>{shortName}</b>
-                  <span>{count > 0 ? `● ${count}` : "0"}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="calendar-weekdays" aria-hidden="true">
-            {CALENDAR_WEEKDAY_SHORT[lang].map((name) => (
-              <div key={name}>{name}</div>
-            ))}
-          </div>
-          <div className="calendar-weeks">
-            {rows.map((row) => {
-              const rowStart = row[0]?.dayNumber ?? 0;
-              const rowSelected = selectedWeekStart === rowStart;
-              return (
-                <div
-                  key={rowStart}
-                  className={rowSelected ? "calendar-week selected" : "calendar-week"}
-                >
-                  {row.map((cell) => {
-                    const count = calendarData.dayCount(cell.parts);
-                    const weekCount = calendarData.weekCount(rowStart);
-                    const disabled =
-                      calendarMode === "day"
-                        ? count === 0
-                        : calendarMode === "week"
-                          ? weekCount === 0
-                          : false;
-                    const selectedDay =
-                      calendarSelection?.mode === "day" &&
-                      calendarSelection.year === cell.parts.year &&
-                      calendarSelection.month === cell.parts.month &&
-                      calendarSelection.day === cell.parts.day;
-                    const selectedMonth =
-                      calendarSelection?.mode === "month" &&
-                      calendarSelection.year === cell.parts.year &&
-                      calendarSelection.month === cell.parts.month;
-                    return (
-                      <button
-                        key={cell.dayNumber}
-                        type="button"
-                        disabled={disabled}
-                        className={[
-                          "calendar-day",
-                          cell.inMonth ? "" : "outside",
-                          count > 0 ? "has" : "empty",
-                          cell.dayNumber === todayNumber ? "today" : "",
-                          selectedDay || rowSelected ? "selected" : "",
-                          selectedMonth && cell.inMonth ? "in-selected-month" : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                        aria-pressed={
-                          calendarMode === "day"
-                            ? selectedDay
-                            : calendarMode === "week"
-                              ? rowSelected
-                              : undefined
-                        }
-                        aria-label={`${formatCalendarDate(cell.parts, lang, true)}, ${t.storiesCount(count)}`}
-                        onClick={() => chooseCalendarDay(cell.parts)}
-                      >
-                        <b>{cell.parts.day}</b>
-                        <small>{count > 0 ? `● ${count}` : ""}</small>
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <div
-        className="calendar-panel"
-        id="feed-calendar"
-        role="group"
-        aria-label={t.calendarGroup}
-      >
-        <div className="calendar-modes" role="group" aria-label={t.calendarModeGroup}>
-          {CALENDAR_MODES.map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              className={calendarMode === mode ? "on" : ""}
-              aria-pressed={calendarMode === mode}
-              onClick={() => chooseCalendarMode(mode)}
-            >
-              {CALENDAR_MODE_LABELS[lang][mode]}
-            </button>
-          ))}
-        </div>
-
-        <div
-          className="calendar-stack"
-          role="group"
-          aria-label={t.yearList}
-        >
-          {[...stackCards]
-            .reverse()
-            .map((item) => renderYearCard(item, item.depth))}
-          {(newerYear ||
-            yearCardAnim === "enter-start" ||
-            yearCardAnim === "enter") && (
-            <div
-              className="calendar-return-peek"
-              role="button"
-              tabIndex={newerYear ? 0 : -1}
-              aria-label={t.returnHint(newerYear?.year ?? frontYear)}
-              style={{
-                background:
-                  cardColors[
-                    (((newerYear?.year ?? frontYear) + 1) % 3 + 3) % 3
-                  ],
-                transform: `translateY(${dragDownProgress * 70 - dragUpProgress * 10}px)`,
-                opacity: 1 - dragDownProgress * 0.25,
-                zIndex:
-                  yearCardAnim === "enter-start" || yearCardAnim === "enter"
-                    ? 2
-                    : 4,
-                transition:
-                  yearDragStartRef.current !== null
-                    ? "none"
-                    : "transform .38s cubic-bezier(.32,.72,.24,1),opacity .38s ease",
-              }}
-              onPointerDown={calendarDragStart}
-              onPointerMove={calendarDragMove}
-              onPointerUp={calendarDragEnd}
-              onPointerCancel={calendarDragCancel}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  moveYearStack(-1);
-                }
-              }}
-            >
-              <span className="calendar-grip" aria-hidden="true" />
-              <span>{t.returnHint(newerYear?.year ?? frontYear)}</span>
-            </div>
-          )}
-        </div>
-
-        {yearListOpen && calendarData.years.length > 0 && (
-          <div
-            className="calendar-year-list"
-            id="calendar-year-list"
-            role="group"
-            aria-label={t.yearList}
-          >
-            {calendarData.years.map((item) => (
-              <button
-                key={item.year}
-                type="button"
-                className={item.year === frontYear ? "on" : ""}
-                aria-pressed={item.year === frontYear}
-                onClick={() => jumpToStackYear(item.year)}
-              >
-                {item.year}
-                <span className="n">{item.count}</span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="calendar-year-nav">
-          <button
-            type="button"
-            disabled={!olderYear || yearCardAnim !== null}
-            aria-label={
-              olderYear ? `${t.prevYear}: ${olderYear.year}` : t.prevYear
-            }
-            onClick={() => moveYearStack(1)}
-          >
-            ↑ {t.prevYear}
-            {olderYear ? ` ${olderYear.year}` : ""}
-          </button>
-          <button
-            type="button"
-            disabled={!newerYear || yearCardAnim !== null}
-            aria-label={
-              newerYear ? `${t.nextYear}: ${newerYear.year}` : t.nextYear
-            }
-            onClick={() => moveYearStack(-1)}
-          >
-            ↓ {t.nextYear}
-            {newerYear ? ` ${newerYear.year}` : ""}
-          </button>
-        </div>
-
-        {calendarMode === "year" && (
-          <button
-            type="button"
-            className="calendar-filter-year"
-            disabled={frontYearCount === 0}
-            onClick={() =>
-              chooseCalendarSelection({ mode: "year", year: frontYear })
-            }
-          >
-            {t.filterYear(frontYear)} · {t.storiesCount(frontYearCount)}
-          </button>
-        )}
-
-        <p className="calendar-hint">{t.yearStackHint}</p>
-        <p className="calendar-hint calendar-mode-hint">
-          {t.calendarHints[calendarMode]}
-        </p>
-      </div>
     );
   }
 
@@ -4811,7 +3995,7 @@ export function App() {
   }
 
   const mosaic = useMemo(mosaicTiles, []);
-  const allActive = !calendarSelection && !countryKey;
+  const allActive = !countryKey;
   const indonesiaActive = countryKey === "indonesia";
   const indonesiaCount = feedEntries.filter(
     (entry) => entry.countryKey === "indonesia",
@@ -5096,7 +4280,7 @@ export function App() {
                       )}
                     </section>
 
-                    <div className="feed-filter" role="group" aria-label={t.calendarGroup}>
+                    <div className="feed-filter" role="group" aria-label={t.filterGroup}>
                       <div className="feed-filter-row">
                         <button
                           type="button"
@@ -5117,7 +4301,7 @@ export function App() {
                           <span className="n">{indonesiaCount}</span>
                         </button>
                       </div>
-                      <div className="feed-filter-row">
+                      <div className="feed-filter-row feed-filter-row-wide">
                         <button
                           type="button"
                           className={countryOpen ? "all-countries on" : "all-countries"}
@@ -5139,35 +4323,7 @@ export function App() {
                           </svg>
                           <span>{countryOpen ? t.hideCountries : t.allCountries}</span>
                           <span
-                            className={countryOpen ? "calendar-chevron open" : "calendar-chevron"}
-                            aria-hidden="true"
-                          >
-                            ⌄
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          className={calendarOpen ? "view-calendar on" : "view-calendar"}
-                          aria-expanded={calendarOpen}
-                          aria-controls="feed-calendar"
-                          onClick={toggleCalendar}
-                        >
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            aria-hidden="true"
-                          >
-                            <rect x="3.5" y="5" width="17" height="16" rx="3" />
-                            <path d="M3.5 10h17M8 3v4M16 3v4" />
-                            <path d="M7.5 14h.01M12 14h.01M16.5 14h.01M7.5 17.5h.01M12 17.5h.01" />
-                          </svg>
-                          <span>{calendarOpen ? t.hideCalendar : t.viewCalendar}</span>
-                          <span
-                            className={calendarOpen ? "calendar-chevron open" : "calendar-chevron"}
+                            className={countryOpen ? "filter-chevron open" : "filter-chevron"}
                             aria-hidden="true"
                           >
                             ⌄
@@ -5207,7 +4363,6 @@ export function App() {
                           </div>
                         </div>
                       )}
-                      {calendarOpen && renderCalendarPanel()}
                     </div>
 
                     <label className="search">
@@ -5246,40 +4401,23 @@ export function App() {
                     )}
                   </div>
 
-                  {(calendarSelection || selectedCountryChip) && (
+                  {selectedCountryChip && (
                     <div className="active-filters">
-                      {calendarSelection && (
-                        <span className="active-filter">
-                          {t.calendarActive(
-                            calendarSelectionLabel(calendarSelection, lang),
-                            visibleEntries.length,
-                          )}
-                          <button
-                            type="button"
-                            aria-label={t.clearCalendar}
-                            onClick={clearCalendarSelection}
-                          >
-                            ×
-                          </button>
-                        </span>
-                      )}
-                      {selectedCountryChip && (
-                        <span className="active-filter">
-                          {t.countryActive(
-                            lang === "id"
-                              ? selectedCountryChip.id
-                              : selectedCountryChip.en,
-                            visibleEntries.length,
-                          )}
-                          <button
-                            type="button"
-                            aria-label={t.clearCountry}
-                            onClick={clearCountry}
-                          >
-                            ×
-                          </button>
-                        </span>
-                      )}
+                      <span className="active-filter">
+                        {t.countryActive(
+                          lang === "id"
+                            ? selectedCountryChip.id
+                            : selectedCountryChip.en,
+                          visibleEntries.length,
+                        )}
+                        <button
+                          type="button"
+                          aria-label={t.clearCountry}
+                          onClick={clearCountry}
+                        >
+                          ×
+                        </button>
+                      </span>
                     </div>
                   )}
 

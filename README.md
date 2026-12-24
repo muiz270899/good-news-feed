@@ -63,26 +63,12 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   varied pastel card colours, search, a ticker of full official country
   names, share to Facebook/X/Instagram/Farcaster or copy link, and
   separate Liked and Saved pages. The feed filter has two button rows:
-  All and Indonesia, then All countries and View calendar. All shows
-  every permanent story, Indonesia shows Indonesian stories, All
-  countries opens the list of countries that have stories with their
-  counts, and View calendar opens a calendar for filtering by day,
-  Monday-to-Sunday week, month, or year. The calendar is a stack of
-  whole calendar cards shaped like the feed hero cards: the front
-  card shows the full month name, big year, twelve month choices with
-  counts, weekday abbreviations, and every date with its story count,
-  while earlier years' calendar cards peek from behind it. Dragging
-  the front card up by its handle sends it out of the panel until it
-  disappears and the previous year's calendar becomes the front card,
-  with a parallax lag between the card body, the card behind, and the
-  title layers. The newer year's top edge then peeks above the panel
-  with a "Swipe down for the next year" hint; dragging that edge or
-  the handle down brings the missing card back from the top, and
-  earlier/newer year buttons do the same. Tapping the year number
-  opens a compact list of every year that has permanent-feed stories
-  for a direct jump; closing and reopening the calendar keeps the
-  explored year, and All returns it to the newest year. Country, calendar, and search narrow
-  the same feed together, and their counts match the cards shown.
+  All and Indonesia, then All countries across the full filter width,
+  with search below. All shows every permanent story, Indonesia shows
+  Indonesian stories, and All countries opens the list of countries
+  that have stories with their counts. Country and search narrow the
+  same feed together, All clears the country choice while keeping the
+  active search, and their counts match the cards shown.
   Visitor photos are compressed in the browser and stored as D1
   blobs under D1's row-size limit.
 
@@ -255,29 +241,13 @@ Alamat postingan yang sudah dihapus pembuatnya menjawab 404 tanpa judul,
 isi, atau foto lamanya.
 
 Saringan umpan mempunyai dua baris tombol: Semua dan Indonesia, lalu
-Semua negara dan Lihat kalender. Semua menampilkan semua cerita
-permanen, Indonesia menampilkan cerita Indonesia, Semua negara membuka
-daftar negara yang mempunyai cerita beserta jumlahnya, dan Lihat
-kalender membuka kalender untuk menyaring menurut hari, minggu Senin
-sampai Minggu, bulan, atau tahun. Kalendernya adalah tumpukan kartu
-kalender utuh berbentuk kartu Hero umpan: kartu depan memperlihatkan
-nama bulan penuh, angka tahun besar, dua belas pilihan bulan beserta
-jumlahnya, nama hari singkatan, dan setiap tanggal beserta jumlah
-ceritanya, sedangkan kartu kalender tahun-tahun sebelumnya mengintip
-dari belakangnya. Menggeser kartu depan ke atas pada pegangannya
-membuat kartu itu keluar sampai hilang dan kalender tahun sebelumnya
-menjadi kartu depan, dengan paralaks antara badan kartu, kartu di
-belakangnya, dan lapisan judulnya. Tepi atas tahun yang lebih baru
-kemudian mengintip di atas panel dengan petunjuk "Geser ke bawah
-untuk tahun berikutnya"; menggeser tepi itu atau pegangannya ke
-bawah mengembalikan kartu yang hilang dari atas, dan tombol tahun
-sebelumnya/berikutnya melakukan hal yang sama. Mengetuk angka tahun
-membuka daftar ringkas setiap tahun yang mempunyai cerita umpan
-permanen untuk melompat langsung; menutup lalu membuka lagi kalender
-mempertahankan tahun yang sedang dijelajahi, dan Semua
-mengembalikannya ke tahun terbaru. Negara, kalender,
-dan pencarian mempersempit umpan yang sama bersama-sama, dan
-jumlahnya cocok dengan kartu yang tampil.
+Semua negara selebar daerah saringan, dengan pencarian di bawahnya.
+Semua menampilkan semua cerita permanen, Indonesia menampilkan cerita
+Indonesia, dan Semua negara membuka daftar negara yang mempunyai
+cerita beserta jumlahnya. Negara dan pencarian mempersempit umpan
+yang sama bersama-sama, Semua menghapus pilihan negara sambil
+mempertahankan pencarian yang sedang aktif, dan jumlahnya cocok
+dengan kartu yang tampil.
 
 Batas jujurnya: penemuan cerita terkurasi otomatis terjadwal belum berjalan.
 Cara

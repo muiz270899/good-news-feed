@@ -271,21 +271,11 @@ try {
       decodeURIComponent(reelShare.x).includes("https://example.net/reel-source"),
     "reel sharing remains on the original source address",
   );
-  // The View calendar filter is one pure client module. The 22
-  // curated stories must count December 17, November 2, September 1,
-  // May 2, year 2026 all 22, and the finished Monday-Sunday week
-  // 14-20 Dec 2026 exactly 6, as Muiz was shown before ordering it.
-  const calendarBundlePath = join(tmp, "feed-calendar.mjs");
-  await build({
-    entryPoints: [join(root, "client/src/feed-calendar.ts")],
-    outfile: calendarBundlePath,
-    bundle: true,
-    format: "esm",
-    platform: "neutral",
-    target: ["es2022"],
-    logLevel: "silent",
-  });
-  const cal = await import(pathToFileURL(calendarBundlePath).href);
+  // Muiz removed the calendar on 24 Dec 2026. The remaining filter
+  // is All and Indonesia on row one, All countries across row two,
+  // then search below. Country counts and search still read the same
+  // permanent-feed index, including visitor posts beyond the latest
+  // 200 cards; the server index field keeps its old internal name.
   const storiesBundlePath = join(tmp, "stories.mjs");
   await build({
     entryPoints: [join(root, "client/src/stories.ts")],
@@ -297,187 +287,78 @@ try {
     logLevel: "silent",
   });
   const { CURATED } = await import(pathToFileURL(storiesBundlePath).href);
-  const curatedDated = CURATED.map((story) => ({
-    kind: "curated",
-    sortMs: Date.UTC(
-      Math.floor(story.d / 10000),
-      (Math.floor(story.d / 100) % 100) - 1,
-      story.d % 100,
-    ),
-  }));
-  const counts = cal.calendarCounts(curatedDated);
   assert(
-    counts.total === 22 &&
-      counts.years.length === 1 &&
-      counts.years[0].year === 2026 &&
-      counts.years[0].count === 22 &&
-      counts.monthCount(2026, 12) === 17 &&
-      counts.monthCount(2026, 11) === 2 &&
-      counts.monthCount(2026, 9) === 1 &&
-      counts.monthCount(2026, 5) === 2 &&
-      counts.dayCount({ year: 2026, month: 12, day: 16 }) === 3 &&
-      counts.weekCount(cal.dayNumber({ year: 2026, month: 12, day: 14 })) === 6,
-    "calendar counts curated stories: total/year 22, Dec 17, Nov 2, Sep 1, May 2, 16 Dec 3, week 14-20 Dec 6",
+    CURATED.length === 22 &&
+      CURATED.filter((story) => story.countryKey === "indonesia").length === 10 &&
+      CURATED.filter((story) => story.countryKey !== "indonesia").length === 12,
+    "curated permanent feed still counts All 22, Indonesia 10, and other countries 12 together",
   );
-  const decGrid = cal.monthGrid(2026, 12);
-  assert(
-    decGrid[0].map((cell) => cell.parts.day).join(",") === "30,1,2,3,4,5,6" &&
-      decGrid[0][0].parts.month === 11 &&
-      decGrid.at(-1).map((cell) => cell.parts.day).join(",") === "28,29,30,31,1,2,3" &&
-      decGrid.at(-1).at(-1).parts.year === 2027 &&
-      cal.CALENDAR_WEEKDAY_SHORT.id.join("|") === "Sen|Sel|Rab|Kam|Jum|Sab|Min" &&
-      cal.CALENDAR_WEEKDAY_SHORT.en.join("|") === "Mon|Tue|Wed|Thu|Fri|Sat|Sun" &&
-      cal.CALENDAR_MONTH_SHORT.id.join("|") ===
-        "Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des" &&
-      cal.CALENDAR_MONTH_SHORT.en.join("|") ===
-        "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec" &&
-      cal.CALENDAR_MONTH_NAMES.id[11] === "Desember" &&
-      cal.CALENDAR_MONTH_NAMES.en[11] === "December",
-    "December 2026 grid shows weekday names, full month name, month abbreviations, and neighbouring-month dates across the year edge",
-  );
-  const curatedOn = (year, month, day) => ({
-    kind: "curated",
-    sortMs: Date.UTC(year, month - 1, day),
-  });
-  const weekSelection = {
-    mode: "week",
-    startDayNumber: cal.dayNumber({ year: 2026, month: 12, day: 28 }),
-  };
-  assert(
-    !cal.inCalendarSelection(curatedOn(2026, 12, 27), weekSelection) &&
-      cal.inCalendarSelection(curatedOn(2026, 12, 28), weekSelection) &&
-      cal.inCalendarSelection(curatedOn(2027, 1, 3), weekSelection) &&
-      !cal.inCalendarSelection(curatedOn(2027, 1, 4), weekSelection) &&
-      cal.inCalendarSelection(curatedOn(2024, 2, 29), {
-        mode: "day",
-        year: 2024,
-        month: 2,
-        day: 29,
-      }) &&
-      cal.monthGrid(2024, 2).flat().some(
-        (cell) => cell.inMonth && cell.parts.day === 29,
-      ) &&
-      cal.inCalendarSelection(curatedOn(2026, 11, 30), {
-        mode: "month",
-        year: 2026,
-        month: 11,
-      }) &&
-      !cal.inCalendarSelection(curatedOn(2026, 12, 1), {
-        mode: "month",
-        year: 2026,
-        month: 11,
-      }) &&
-      cal.inCalendarSelection(curatedOn(2025, 12, 31), {
-        mode: "year",
-        year: 2025,
-      }) &&
-      !cal.inCalendarSelection(curatedOn(2026, 1, 1), {
-        mode: "year",
-        year: 2025,
-      }),
-    "day, Monday-Sunday week across month/year edges, leap February, month, and year selections include exactly their period",
-  );
-  const visitorAt = (ms) => ({ kind: "post", sortMs: ms });
-  const jakartaNewYear = visitorAt(Date.UTC(2026, 11, 31, 17, 0, 0));
-  const mixedYears = [
-    curatedOn(2019, 3, 4),
-    curatedOn(2026, 12, 20),
-    jakartaNewYear,
-  ];
-  const mixedCounts = cal.calendarCounts(mixedYears);
-  assert(
-    cal.storyCalendarDate(jakartaNewYear).year === 2027 &&
-      cal.storyCalendarDate(jakartaNewYear).month === 1 &&
-      cal.storyCalendarDate(jakartaNewYear).day === 1 &&
-      mixedCounts.years.map((item) => `${item.year}:${item.count}`).join("|") ===
-        "2027:1|2026:1|2019:1" &&
-      cal.calendarCounts(mixedYears.slice(1)).years.every(
-        (item) => item.year !== 2019,
-      ),
-    "visitor posts use the Asia/Jakarta calendar day; every year with stories is listed newest first and a deleted sole story removes its year",
-  );
-  assert(
-    cal.calendarSelectionLabel(
-      { mode: "day", year: 2026, month: 12, day: 24 },
-      "id",
-    ) === "Kamis, 24 Desember 2026" &&
-      cal.calendarSelectionLabel(
-        { mode: "day", year: 2026, month: 12, day: 24 },
-        "en",
-      ) === "Thursday, 24 December 2026" &&
-      cal.calendarSelectionLabel(
-        {
-          mode: "week",
-          startDayNumber: cal.dayNumber({ year: 2026, month: 12, day: 14 }),
-        },
-        "id",
-      ) === "Minggu Senin 14 Desember 2026 sampai Minggu 20 Desember 2026" &&
-      cal.calendarSelectionLabel({ mode: "month", year: 2026, month: 11 }, "en") ===
-        "November 2026" &&
-      cal.calendarSelectionLabel({ mode: "year", year: 2019 }, "id") ===
-        "Tahun 2019" &&
-      cal.calendarEmptyTitle({ mode: "month", year: 2026, month: 10 }, "id", false) ===
-        "Belum ada cerita pada Oktober 2026",
-    "active-filter and empty wording name the chosen day, week, month, and year in clear words in both languages",
-  );
-  // Search + source country narrow the same base the calendar counts.
   const facetEntries = [
-    { ...curatedOn(2026, 12, 20), countryKey: "indonesia", searchText: "mangrove bogor" },
-    { ...curatedOn(2026, 12, 17), countryKey: "thailand", searchText: "tiger sanctuary" },
-    { ...curatedOn(2026, 11, 30), countryKey: "thailand", searchText: "tiger return" },
+    { countryKey: "indonesia", searchText: "mangrove bogor" },
+    { countryKey: "thailand", searchText: "tiger sanctuary" },
+    { countryKey: "thailand", searchText: "tiger return" },
   ];
-  const facetBase = facetEntries.filter(
-    (entry) => entry.countryKey === "thailand" && entry.searchText.includes("tiger"),
+  const searchBase = facetEntries.filter((entry) =>
+    entry.searchText.includes("tiger"),
   );
-  const facetCounts = cal.calendarCounts(facetBase);
+  const countryCounts = new Map();
+  for (const entry of searchBase) {
+    countryCounts.set(entry.countryKey, (countryCounts.get(entry.countryKey) ?? 0) + 1);
+  }
   assert(
-    facetCounts.total === 2 &&
-      facetCounts.monthCount(2026, 12) === 1 &&
-      facetCounts.monthCount(2026, 11) === 1 &&
-      facetBase.filter((entry) =>
-        cal.inCalendarSelection(entry, { mode: "month", year: 2026, month: 12 }),
-      ).length === facetCounts.monthCount(2026, 12),
-    "calendar counts from the search+country base match the cards that choice shows",
+    searchBase.length === 2 &&
+      countryCounts.get("thailand") === 2 &&
+      !countryCounts.has("indonesia") &&
+      searchBase.filter((entry) => entry.countryKey === "thailand").length ===
+        countryCounts.get("thailand"),
+    "country counts from the search base match the cards that country choice shows",
   );
   const appSource = await readFile(join(root, "client/src/App.tsx"), "utf8");
+  const themeSource = await readFile(
+    join(root, "client/src/theme.css"),
+    "utf8",
+  );
+  const readmeSource = await readFile(join(root, "README.md"), "utf8");
   assert(
-    appSource.includes('viewCalendar: "View calendar"') &&
-      appSource.includes('viewCalendar: "Lihat kalender"') &&
-      appSource.includes('hideCalendar: "Hide calendar"') &&
-      appSource.includes('hideCalendar: "Sembunyikan kalender"') &&
-      appSource.includes('className={allActive ? "all-button on" : "all-button"}') &&
+    appSource.includes('allLabel: "All"') &&
+      appSource.includes('allLabel: "Semua"') &&
       appSource.includes('indonesiaLabel: "Indonesia"') &&
+      appSource.includes('className={allActive ? "all-button on" : "all-button"}') &&
       appSource.includes('className={indonesiaActive ? "indonesia-button on" : "indonesia-button"}') &&
       appSource.includes('onClick={() => chooseCountry("indonesia")}') &&
       appSource.includes('hideCountries: "Hide countries"') &&
       appSource.includes('hideCountries: "Sembunyikan negara"') &&
+      appSource.includes('className="feed-filter-row feed-filter-row-wide"') &&
       appSource.includes('className={countryOpen ? "all-countries on" : "all-countries"}') &&
       appSource.includes("aria-expanded={countryOpen}") &&
       appSource.includes('aria-controls="all-countries"') &&
       appSource.includes("onClick={toggleCountries}") &&
       appSource.includes("function toggleCountries()") &&
-      appSource.includes("aria-expanded={calendarOpen}") &&
-      appSource.includes('aria-controls="feed-calendar"') &&
-      appSource.includes("renderCalendarPanel()") &&
-      appSource.includes("CALENDAR_MODES.map") &&
-      appSource.includes("calendar-stack") &&
-      appSource.includes("calendar-year-card front") &&
-      appSource.includes("calendar-drag-handle") &&
-      appSource.includes("exit-up") &&
-      appSource.includes("enter-start") &&
-      appSource.includes("moveYearStack(1)") &&
-      appSource.includes("moveYearStack(-1)") &&
-      appSource.includes("calendar-filter-year") &&
-      appSource.includes("calendar-return-peek") &&
-      appSource.includes("calendar-year-list") &&
-      appSource.includes("Swipe down for the next year") &&
-      appSource.includes("Geser ke bawah untuk tahun berikutnya") &&
-      appSource.includes("dragUpProgress") &&
-      appSource.includes("calendarExploredRef") &&
-      appSource.includes("clearCalendarSelection") &&
       appSource.includes("chooseCountry(chip.key)") &&
-      appSource.includes("t.count(visibleEntries.length, totalStories)"),
-    "All, Indonesia, All countries, View calendar, Day/Week/Month/Year modes, whole-calendar-card year stack that leaves upward, country list, active markers, and SHOWING count are wired together",
+      appSource.includes("chooseCountry(null)") &&
+      appSource.includes("const countryBaseEntries = searchEntries") &&
+      appSource.includes("const allActive = !countryKey") &&
+      appSource.includes("t.count(visibleEntries.length, totalStories)") &&
+      themeSource.includes(".feed-filter-row-wide{grid-template-columns:1fr}"),
+    "All, Indonesia, full-width All countries, country list, search base, active markers, and SHOWING count are wired together",
+  );
+  assert(
+    !appSource.includes("View calendar") &&
+      !appSource.includes("Lihat kalender") &&
+      !appSource.includes("Hide calendar") &&
+      !appSource.includes("Sembunyikan kalender") &&
+      !appSource.includes("renderCalendarPanel") &&
+      !appSource.includes("calendarSelection") &&
+      !appSource.includes("calendarOpen") &&
+      !appSource.includes("feed-calendar") &&
+      !appSource.includes("calendar-stack") &&
+      !appSource.includes("calendar-year-card") &&
+      !appSource.includes("CALENDAR_MODES") &&
+      !themeSource.includes(".calendar-") &&
+      !themeSource.includes(".view-calendar") &&
+      !readmeSource.includes("View calendar") &&
+      !readmeSource.includes("Lihat kalender"),
+    "calendar button, panel, year stack, day/week/month/year modes, chip, styles, and explanations are removed",
   );
   assert(
     !appSource.includes("All newest") &&
@@ -487,20 +368,20 @@ try {
       !appSource.includes("new-ranges") &&
       !appSource.includes('worldCountries: "Source countries"') &&
       !appSource.includes("country-toggle"),
-    "the five old time-range choices and the separate source-country toggle no longer appear in the filter area",
+    "the five old time-range choices and the separate source-country toggle do not return in the filter area",
   );
-  const toggleSource = appSource.slice(
-    appSource.indexOf("function toggleCalendar()"),
-    appSource.indexOf("function chooseCalendarSelection"),
+  const chooseAllSource = appSource.slice(
+    appSource.indexOf("function chooseAll("),
+    appSource.indexOf("function showPage("),
   );
   assert(
-    toggleSource.length > 0 &&
-      !toggleSource.includes("scrollToFeedStart") &&
-      toggleSource.includes("setCountryOpen(false)") &&
-      appSource.includes("if (!countryOpen) setCalendarOpen(false)") &&
-      appSource.includes("function chooseCalendarSelection(selection: CalendarSelection)") &&
+    chooseAllSource.includes("if (clearSearch) setQuery(\"\")") &&
+      chooseAllSource.includes("setCountryKey(null)") &&
+      chooseAllSource.includes("setCountryOpen(false)") &&
+      (chooseAllSource.match(/setQuery\(""\);/g) ?? []).length === 1 &&
+      appSource.includes("function chooseCountry(chosen: string | null)") &&
       appSource.includes("glideToFeedStart();"),
-    "opening or closing the calendar never moves the page; choosing a period glides to its first card or empty message",
+    "All clears the country choice and panel while keeping active search unless a full reset asks to clear it",
   );
   // Muiz underlined “Bounty 1627” in the last FAQ answer on 24 Dec
   // 2026: the exact phrase “poidh Base Bounty 1627” must be the link
@@ -512,18 +393,18 @@ try {
       '["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"]',
     ) &&
       appSource.includes('question === "What is this for?"') &&
-      appSource.includes("How do All, Indonesia, All countries, and View calendar work?") &&
-      appSource.includes("every year that has stories is in that stack with its count"),
-    "English FAQ keeps its exact sentence, enables the bounty link, and explains All, Indonesia, All countries, and View calendar",
+      appSource.includes("How do All, Indonesia, and All countries work?") &&
+      appSource.includes("Country and search can narrow the feed together"),
+    "English FAQ keeps its exact sentence, enables the bounty link, and explains All, Indonesia, and All countries without a calendar",
   );
   assert(
     appSource.includes(
       '["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"]',
     ) &&
       appSource.includes('question === "Untuk apa halaman ini?"') &&
-      appSource.includes("Bagaimana cara kerja Semua, Indonesia, Semua negara, dan Lihat kalender?") &&
-      appSource.includes("setiap tahun yang mempunyai cerita ada dalam tumpukan itu beserta jumlahnya"),
-    "Indonesian FAQ keeps its exact sentence, enables the bounty link, and explains Semua, Indonesia, Semua negara, dan Lihat kalender",
+      appSource.includes("Bagaimana cara kerja Semua, Indonesia, dan Semua negara?") &&
+      appSource.includes("Negara dan pencarian dapat mempersempit umpan bersama-sama"),
+    "Indonesian FAQ keeps its exact sentence, enables the bounty link, and explains Semua, Indonesia, dan Semua negara without a calendar",
   );
   assert(
     (appSource.match(/className="faq-bounty-link"/g) ?? []).length === 1 &&
@@ -540,10 +421,6 @@ try {
       ) &&
       !appSource.includes('<a\n          className="faq-card"'),
     "only the named FAQ phrase is linked, never the whole answer card",
-  );
-  const themeSource = await readFile(
-    join(root, "client/src/theme.css"),
-    "utf8",
   );
   assert(
     themeSource.includes(".faq-bounty-link{") &&
@@ -607,7 +484,7 @@ try {
       appSource.includes("data?.calendarPosts") &&
       appSource.includes("const totalStories = feedEntries.length") &&
       appSource.includes("<b>{totalStories}</b>"),
-    "statistics count is every permanent story in the calendar index from the 30-second feed refresh",
+    "statistics count is every permanent story in the permanent-post index from the 30-second feed refresh",
   );
   assert(
     appSource.includes("const statisticsLive =") &&
@@ -900,12 +777,12 @@ try {
   assert(seenByB.canDelete === false, "visitor B gets no delete right on A's post");
   assert(
     feedB.json.calendarPosts.some((p) => p.id === postId),
-    "the calendar index carries the new permanent post for every visitor",
+    "the permanent-post index carries the new permanent post for every visitor",
   );
   const fetchedById = await api("listFeedPosts", { token: tokenB, ids: [postId] });
   assert(
     fetchedById.json.posts.length === 1 && fetchedById.json.posts[0].id === postId,
-    "a permanent post card can be fetched by id for an old calendar choice",
+    "a permanent post card can be fetched by id for an older search or country choice",
   );
   const feedA = await api("listFeed", { token: tokenA });
   assert(
@@ -1007,7 +884,7 @@ try {
   assert(
     !feedBAfterDelete.json.posts.some((p) => p.id === postId) &&
       !feedBAfterDelete.json.calendarPosts.some((p) => p.id === postId),
-    "visitor B no longer sees the deleted post or its calendar index entry",
+    "visitor B no longer sees the deleted post or its permanent-post index entry",
   );
   const gonePhoto = await worker.fetch(new Request(`${base}${seenByB.photoUrl}`), env);
   assert(gonePhoto.status === 404, "deleted post photo is gone for everyone");
@@ -1099,7 +976,7 @@ try {
   assert(
     !feedWithReel.json.posts.some((p) => p.title === "Uji reels bersama") &&
       !feedWithReel.json.calendarPosts.some((p) => p.title === "Uji reels bersama"),
-    "reel never enters the home feed or its calendar",
+    "reel never enters the home feed or its permanent-post index",
   );
   await api("toggleReelLike", { token: tokenB, reelId: reel.json.id });
   await api("addReelComment", {
@@ -1163,9 +1040,9 @@ try {
   );
   assert(purgeOpen.status === 200, "purge endpoint works with the secret");
 
-  // Every year stays in the calendar even beyond the latest 200
+  // Every permanent post stays in the index even beyond the latest 200
   // cards: seed 205 old permanent posts directly in the local test
-  // database, prove the card list caps at 200 while the calendar
+  // database, prove the card list caps at 200 while the permanent-post
   // index still carries the oldest year, and fetch its card by id.
   const oldBase = Date.UTC(2019, 0, 1, 5, 0, 0);
   for (let i = 0; i < 205; i += 1) {
@@ -1173,9 +1050,9 @@ try {
       `INSERT INTO posts (title, body, place, country_code, country_key,
          country_en, country_id, region, source_url, photo_id,
          author_name, author_key, created_at)
-       VALUES (?, 'Isi lama uji kalender.', 'Bogor, Indonesia', 'ID',
+       VALUES (?, 'Isi lama uji indeks permanen.', 'Bogor, Indonesia', 'ID',
          'indonesia', 'Indonesia', 'Indonesia', 'id',
-         'https://example.org/old', NULL, NULL, 'guest:calendar-test', ?)`,
+         'https://example.org/old', NULL, NULL, 'guest:permanent-index-test', ?)`,
       [`Uji tahun lama ${i}`, oldBase + i * 86_400_000],
     );
   }
@@ -1188,7 +1065,7 @@ try {
       feedOldYears.json.calendarPosts.length === 206 &&
       Boolean(oldestIndex) &&
       !feedOldYears.json.posts.some((p) => p.id === oldestIndex.id),
-    "latest cards cap at 200 while the calendar index still carries every old year",
+    "latest cards cap at 200 while the permanent-post index still carries every older post",
   );
   const oldestCard = await api("listFeedPosts", {
     token: tokenB,
@@ -1197,9 +1074,9 @@ try {
   assert(
     oldestCard.json.posts.length === 1 &&
       oldestCard.json.posts[0].title === "Uji tahun lama 0",
-    "the oldest calendar year's card is fetched by id and can be opened",
+    "the oldest permanent post card is fetched by id and can be opened",
   );
-  d1.exec("DELETE FROM posts WHERE author_key = 'guest:calendar-test'");
+  d1.exec("DELETE FROM posts WHERE author_key = 'guest:permanent-index-test'");
 
   // Clean the permanent test post as its creator.
   const cleanupDelete = await api("deletePost", {
