@@ -2717,8 +2717,31 @@ export function App() {
     top: number;
     h: number;
     docTop: number;
+    // Last values actually written to this card's DOM. updateStack
+    // compares against these instead of reading styles back from
+    // the DOM for every card on every frame: those reads, repeated
+    // for the whole list inside the scroll handler, cost main-
+    // thread time on Muiz's phone, frames were missed while the
+    // covering card kept moving on the compositor, and the dim
+    // then caught up in one larger step — the darkening looked
+    // broken/pulsing ("patah-patah", 24 Dec 2026). Cards far from
+    // the stack whose desired state already matches the cache are
+    // not touched at all.
+    wTransform: string;
+    wScale: number;
+    wDim: number;
+    wClip: string;
+    wVisibility: string;
+    wPointerEvents: string;
+    wReady: boolean;
   }
   const stackMeta = useRef<StackCard[]>([]);
+  // Scroll position the stack state was last applied for. The
+  // state is a pure function of position + measurements, so a
+  // repeat call at the same position (scroll event plus animation
+  // frame, or the window and scroller both firing) is a no-op.
+  // layoutStack resets this after re-measuring.
+  const stackLastY = useRef(Number.NaN);
   const stackEndTop = useRef<number | null>(null);
   const stackObserver = useRef<ResizeObserver | null>(null);
   const stackContainerH = useRef(0);
@@ -2822,10 +2845,12 @@ export function App() {
     [scrollPosition],
   );
 
-  const updateStack = useCallback(() => {
+  const updateStack = useCallback((force = false) => {
     const meta = stackMeta.current;
     if (!meta.length) return;
     const y = scrollPosition();
+    if (!force && y === stackLastY.current) return;
+    stackLastY.current = y;
     const viewH = stackLayoutH.current || window.innerHeight;
     // First pass: covering progress for every card, purely from the
     // scroll position, with the 08.00 formula. Every card pins at
@@ -2901,30 +2926,61 @@ export function App() {
           ? nextDocTop - (m.top + 0.015 * m.h)
           : pinY + m.h;
       const ready = y >= pinY - viewH * 1.5 && y <= coverEndY + viewH * 0.5;
-      if (m.el.classList.contains("stack-ready") !== ready) {
+      if (m.wReady !== ready) {
+        m.wReady = ready;
         m.el.classList.toggle("stack-ready", ready);
       }
-      const transform =
-        ready || p > 0 ? `scale(${Number(scale.toFixed(4))})` : "";
-      const visibility = covered ? "hidden" : "";
-      const pointerEvents = covered ? "none" : "";
-      const clipPath =
-        clipBottom > 0.5 && !covered
-          ? `inset(0 0 ${clipBottom.toFixed(1)}px 0)`
-          : "";
+      // Scale and dim are written as continuous values with six
+      // decimals, never quantised. The dim used to be rounded to
+      // 0.005 steps (Math.round(0.42 * p * 200) / 200): only about
+      // 84 levels from clear to the 0.42 maximum, so on a slow
+      // scroll the old card held one darkness for ~11px of travel
+      // and then jumped to the next — Muiz saw the darkening (and
+      // the brightening on the way back up) as broken/pulsing on
+      // every card. At six decimals the dim moves by ~0.00046 per
+      // scroll pixel on a 915px card, in step with the scale, so
+      // both flow at the finger's rate in both directions. The
+      // maximum stays exactly 0.42 and the end scale 0.945.
       const style = m.el.style;
-      if (style.transform !== transform) style.transform = transform;
-      if (style.visibility !== visibility) style.visibility = visibility;
-      if (style.pointerEvents !== pointerEvents) {
+      if (ready || p > 0) {
+        if (Math.abs(scale - m.wScale) > 0.000001 || m.wTransform === "") {
+          m.wScale = scale;
+          m.wTransform = `scale(${scale.toFixed(6)})`;
+          style.transform = m.wTransform;
+        }
+      } else if (m.wTransform !== "") {
+        m.wTransform = "";
+        m.wScale = 1;
+        style.transform = "";
+      }
+      const visibility = covered ? "hidden" : "";
+      if (m.wVisibility !== visibility) {
+        m.wVisibility = visibility;
+        style.visibility = visibility;
+      }
+      const pointerEvents = covered ? "none" : "";
+      if (m.wPointerEvents !== pointerEvents) {
+        m.wPointerEvents = pointerEvents;
         style.pointerEvents = pointerEvents;
       }
-      if (style.clipPath !== clipPath) style.clipPath = clipPath;
+      // Clip only a real protrusion below the covering card, and
+      // only rewrite it when it moves by at least half a pixel:
+      // a clip-path write can force the whole large card to
+      // repaint, which is exactly the frame cost that made the
+      // dim catch up in steps.
+      const clipPath =
+        clipBottom > 0.5 && !covered
+          ? `inset(0 0 ${(Math.round(clipBottom * 2) / 2).toFixed(1)}px 0)`
+          : "";
+      if (m.wClip !== clipPath) {
+        m.wClip = clipPath;
+        style.clipPath = clipPath;
+      }
       if (m.dim) {
-        const dimOpacity = String(
-          Number((Math.round(0.42 * p * 200) / 200).toFixed(3)),
-        );
-        if (m.dim.style.opacity !== dimOpacity) {
-          m.dim.style.opacity = dimOpacity;
+        const dimOpacity = 0.42 * p;
+        if (Math.abs(dimOpacity - m.wDim) > 0.000001) {
+          m.wDim = dimOpacity;
+          m.dim.style.opacity = dimOpacity.toFixed(6);
         }
       }
     }
@@ -2943,6 +2999,7 @@ export function App() {
     stackScroller.current = resolveScroller(container);
     stackMeta.current = [];
     stackEndTop.current = null;
+    stackLastY.current = Number.NaN;
     if (reducedMotion()) {
       stackObserver.current?.disconnect();
       stackObserver.current = null;
@@ -3044,6 +3101,15 @@ export function App() {
         top: sharedTop,
         h,
         docTop,
+        // The clear loop above just reset the card to exactly
+        // this state, so the write cache starts truthful.
+        wTransform: "",
+        wScale: 1,
+        wDim: 0,
+        wClip: "",
+        wVisibility: "",
+        wPointerEvents: "",
+        wReady: false,
       });
       docTop += h + (margins[i] ?? 0);
     });
@@ -3068,7 +3134,7 @@ export function App() {
       observer.observe(container);
       stackObserver.current = observer;
     }
-    updateStack();
+    updateStack(true);
   }, [page, resolveScroller, updateStack]);
   layoutStackRef.current = layoutStack;
 
@@ -3092,53 +3158,63 @@ export function App() {
   }, [layoutStack, visible, likedStories, savedStories, lang, countryAnim]);
 
   useEffect(() => {
-    // The stack state is applied synchronously inside the scroll
-    // event, before the browser paints that scroll position, so a
-    // fast fling can never paint a frame where a covered card is
-    // still visible. An animation-frame loop then keeps deriving the
-    // state from the live scroll position on every frame while the
-    // position is still moving (momentum included, where scroll
-    // events can be throttled), and stops a few frames after the
-    // position settles. scrollend settles the final state.
+    // The stack state is applied once per animation frame, from
+    // the live scroll position, in the same rendering update that
+    // paints that position — so the covered card's scale and dim
+    // move in the same frame as the covering card, in both scroll
+    // directions, and a fast fling never paints a frame where a
+    // covered card is still visible. It used to also run
+    // synchronously inside every scroll event (and read/write the
+    // whole list's styles there): on Muiz's phone that main-thread
+    // work missed frames while the covering card kept moving, and
+    // the dim caught up in one larger step, which read as the
+    // darkening/brightening pulsing in steps. Scroll events now
+    // only schedule the frame; the loop keeps running while the
+    // position moves (momentum included, where scroll events can
+    // be throttled) and stops a few frames after it settles, with
+    // the final state exact for the resting position. No
+    // transition or damping is added: at rest the dim is still,
+    // and reversing direction reverses it in the same frame.
     let raf = 0;
-    let lastY = scrollPosition();
+    let lastY = Number.NaN;
     let stillFrames = 0;
+    let lastProgress = "";
+    const applyFrame = () => {
+      const y = scrollPosition();
+      if (y === lastY) return false;
+      lastY = y;
+      updateIsland(y);
+      updateStack();
+      if (progressRef.current) {
+        const scroller = stackScroller.current;
+        const max = scroller
+          ? scroller.scrollHeight - scroller.clientHeight
+          : document.documentElement.scrollHeight - window.innerHeight;
+        const width = `${max > 0 ? Math.min(100, (y / max) * 100) : 0}%`;
+        if (width !== lastProgress) {
+          lastProgress = width;
+          progressRef.current.style.width = width;
+        }
+      }
+      return true;
+    };
     const scheduleUpdate = () => {
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
-        const y = scrollPosition();
-        updateIsland(y);
-        updateStack();
-        if (y !== lastY) {
-          lastY = y;
+        if (applyFrame()) {
           stillFrames = 0;
         } else {
           stillFrames += 1;
         }
-        if (stillFrames < 4) scheduleUpdate();
+        if (stillFrames < 3) scheduleUpdate();
       });
     };
     const onScroll = () => {
-      const scroller = stackScroller.current;
-      const max = scroller
-        ? scroller.scrollHeight - scroller.clientHeight
-        : document.documentElement.scrollHeight - window.innerHeight;
-      if (progressRef.current) {
-        progressRef.current.style.width = `${
-          max > 0 ? Math.min(100, (scrollPosition() / max) * 100) : 0
-        }%`;
-      }
-      updateIsland();
-      updateStack();
-      lastY = scrollPosition();
       stillFrames = 0;
       scheduleUpdate();
     };
     const onScrollEnd = () => {
-      updateIsland();
-      updateStack();
-      lastY = scrollPosition();
       stillFrames = 0;
       scheduleUpdate();
     };
