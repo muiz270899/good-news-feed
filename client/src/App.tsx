@@ -1536,6 +1536,7 @@ export function App() {
   const createClosingRef = useRef(false);
   const createSettleTimer = useRef<number | undefined>(undefined);
   const createCloseCleanupRef = useRef<(() => void) | null>(null);
+  const createCloseDoneRef = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     if (createOpen && createSheetRef.current) {
       createSheetRef.current.scrollTop = 0;
@@ -2146,25 +2147,27 @@ export function App() {
   const createPostMutation = useMutation({
     mutationFn: (args: Parameters<typeof api.createPost>[0]) => api.createPost(args),
     onSuccess: async () => {
-      setCreateOpen(false);
-      setFormTitle("");
-      setFormPlace("");
-      setSelectedCountry(null);
-      setFormBody("");
-      setFormSource("");
-      setSourceErrorShown(false);
-      setCreateAttempted(false);
-      setCreateError("");
-      setFormPhoto(null);
-      setQuery("");
-      setCountryKey(null);
-      setCountryOpen(false);
-      setPage("home");
-      showToast(t.createFeedToast);
-      await invalidate();
-      window.setTimeout(() => {
-        scrollToFeedStart();
-      }, 60);
+      animateCreateClose(() => {
+        setFormTitle("");
+        setFormPlace("");
+        setSelectedCountry(null);
+        setFormBody("");
+        setFormSource("");
+        setSourceErrorShown(false);
+        setCreateAttempted(false);
+        setCreateError("");
+        setFormPhoto(null);
+        setQuery("");
+        setCountryKey(null);
+        setCountryOpen(false);
+        setPage("home");
+        showToast(t.createFeedToast);
+        void invalidate().then(() => {
+          window.setTimeout(() => {
+            scrollToFeedStart();
+          }, 60);
+        });
+      });
     },
     onError: (error) =>
       setCreateError(error instanceof Error ? error.message : t.loadError),
@@ -2173,19 +2176,21 @@ export function App() {
   const createReelMutation = useMutation({
     mutationFn: (args: Parameters<typeof api.createReel>[0]) => api.createReel(args),
     onSuccess: async (_result, args) => {
-      setCreateOpen(false);
-      setFormTitle("");
-      setFormPlace("");
-      setSelectedCountry(null);
-      setFormBody("");
-      setFormSource("");
-      setSourceErrorShown(false);
-      setCreateAttempted(false);
-      setCreateError("");
-      setFormPhoto(null);
-      showToast(t.createReelToast);
-      await invalidateReels();
-      setReelViewerState({ countryKey: args.countryKey, index: 0 });
+      animateCreateClose(() => {
+        setFormTitle("");
+        setFormPlace("");
+        setSelectedCountry(null);
+        setFormBody("");
+        setFormSource("");
+        setSourceErrorShown(false);
+        setCreateAttempted(false);
+        setCreateError("");
+        setFormPhoto(null);
+        showToast(t.createReelToast);
+        void invalidateReels().then(() => {
+          setReelViewerState({ countryKey: args.countryKey, index: 0 });
+        });
+      });
     },
     onError: (error) =>
       setCreateError(error instanceof Error ? error.message : t.loadError),
@@ -2692,6 +2697,7 @@ export function App() {
     window.clearTimeout(createSettleTimer.current);
     createCloseCleanupRef.current?.();
     createCloseCleanupRef.current = null;
+    createCloseDoneRef.current = null;
     createClosingRef.current = false;
     const sheet = createSheetRef.current;
     if (sheet) {
@@ -3584,6 +3590,9 @@ export function App() {
     }
     setCreateOpen(false);
     createClosingRef.current = false;
+    const done = createCloseDoneRef.current;
+    createCloseDoneRef.current = null;
+    done?.();
     document.body.style.removeProperty("--create-dim");
     document.body.style.removeProperty("--create-blur");
     if (sheet) {
@@ -3595,8 +3604,15 @@ export function App() {
       });
     }
   }
-  function animateCreateClose() {
-    if (!createOpen || createClosingRef.current) return;
+  function animateCreateClose(onDone?: () => void) {
+    if (onDone) createCloseDoneRef.current = onDone;
+    if (!createOpen) {
+      const done = createCloseDoneRef.current;
+      createCloseDoneRef.current = null;
+      done?.();
+      return;
+    }
+    if (createClosingRef.current) return;
     createClosingRef.current = true;
     const sheet = createSheetRef.current;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -5902,7 +5918,7 @@ export function App() {
             <button
               type="button"
               className="btn ghost"
-              onClick={animateCreateClose}
+              onClick={() => animateCreateClose()}
             >
               {t.dlgClose}
             </button>
