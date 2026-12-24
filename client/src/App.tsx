@@ -2679,24 +2679,38 @@ export function App() {
   // untappable. The stack therefore reads and listens to the element
   // that actually scrolls.
   // Scroll mechanism: one source of truth. layoutStack measures each
-  // card's natural position and height once and pins every card
-  // bottom-aligned at its own sticky top; updateStack then derives
-  // the covered card's shrink, dim, clip, and covered state purely
-  // from the current scroll position. This restores yesterday's
-  // look (Muiz, 24 Dec 2026: the covered card gradually shrinks to
-  // scale 0.945 and dims under a 0.42 black overlay) without the
-  // old defects. The old code toggled will-change on exactly when
-  // covering started, wrote a CSS-variable dim that repainted the
-  // card, and never clipped the covered card at the covering
-  // card's top edge, so on Muiz's phone the text showed doubled,
-  // jumped, and a dark strip peeked into the gap. Here the card's
-  // compositor layer is prepared well before covering starts (the
-  // stack-ready class, only for the two or three cards near the
-  // pin), scale and overlay opacity are compositor properties on
-  // that prepared layer, and the covered card stays clipped at
-  // the covering card's clean top edge, so the dim can never paint
-  // into the gap. A fully covered card is hidden and removed from
-  // hit testing, so it can neither show through nor be tapped.
+  // card's natural position and height once and pins EVERY card at
+  // one shared sticky top, derived from the tallest card in the
+  // visible list; updateStack then derives the covered card's
+  // shrink, dim, and covered state purely from the current scroll
+  // position. This is the geometry Muiz chose again on 24 Dec 2026:
+  // the effect as it was that morning at 08.00 WIB, where the old
+  // card stays pinned behind at the shared top, full width, while
+  // the next card rises over it like a sheet with a long overlap —
+  // summary, hashtags, and Like/Comment/Share stay visible above
+  // the covering card, and scrolling back up lowers the covering
+  // card so Read story / Read at the source show again. The covered
+  // card shrinks from its centre-top origin to scale 0.945 and dims
+  // under a 0.42 black overlay, and hides at 98.5% covered. A
+  // bottom-aligned per-card pin with the covered card clipped at
+  // the covering card's top edge was tried at 11.56 and Muiz
+  // rejected it: it killed the long overlap. What is NOT restored
+  // is the 08.00 code's defects: it toggled will-change on exactly
+  // when covering started and dimmed through a CSS variable, which
+  // repainted a frame behind the scroll on Muiz's phone and showed
+  // the covered card's text doubled and jumping; and a taller card
+  // behind a shorter one protruded below the shorter card's bottom
+  // edge, its dim painting a dark strip into the gap. Here the
+  // card's compositor layer is prepared well before covering starts
+  // (the stack-ready class, only for the two or three cards near
+  // the pin), scale and overlay opacity are compositor properties
+  // on that prepared layer, and a covered card is clipped ONLY
+  // below its direct covering card's bottom edge — never at the
+  // covering card's top edge — so the long overlap above that edge
+  // behaves exactly as at 08.00 while nothing paints into the gap
+  // below the covering card. A fully covered card is hidden and
+  // removed from hit testing, so it can neither show through nor
+  // be tapped.
   interface StackCard {
     el: HTMLElement;
     dim: HTMLElement | null;
@@ -2813,64 +2827,79 @@ export function App() {
     if (!meta.length) return;
     const y = scrollPosition();
     const viewH = stackLayoutH.current || window.innerHeight;
+    // First pass: covering progress for every card, purely from the
+    // scroll position, with the 08.00 formula. Every card pins at
+    // the same shared top (m.top is identical for the whole list);
+    // the next card rises until it pins at that same top, and p is
+    // how much of this card's height the next card's top edge has
+    // travelled past this card's bottom edge. For the last card the
+    // end card is not sticky and keeps rising over it. At 98.5%
+    // covered only a sliver of the stack edge remains; hiding there
+    // keeps the edge visible for the whole rise while guaranteeing
+    // a covered card never lingers into the next frame.
+    const progress: number[] = [];
+    const nextTops: number[] = [];
+    for (let i = 0; i < meta.length; i += 1) {
+      const m = meta[i];
+      if (!m) {
+        progress.push(0);
+        nextTops.push(Number.POSITIVE_INFINITY);
+        continue;
+      }
+      const next = meta[i + 1];
+      const nextDocTop = next ? next.docTop : stackEndTop.current;
+      let p = 0;
+      let nextTop = Number.POSITIVE_INFINITY;
+      if (nextDocTop !== null && m.h > 0) {
+        nextTop = next ? Math.max(m.top, nextDocTop - y) : nextDocTop - y;
+        p = Math.max(0, Math.min(1, (m.top + m.h - nextTop) / m.h));
+      }
+      progress.push(p);
+      nextTops.push(nextTop);
+    }
     for (let i = 0; i < meta.length; i += 1) {
       const m = meta[i];
       if (!m) continue;
-      const next = meta[i + 1];
-      const nextDocTop = next ? next.docTop : stackEndTop.current;
-      const prevTop = Math.max(m.top, m.docTop - y);
-      // Covering progress, purely from the scroll position: p is 0
-      // when the next card's top edge reaches this pinned card's
-      // bottom edge, and 1 when the next card has pinned or has
-      // risen over this card's shrunken top edge, whichever comes
-      // first. For the last card the end card plays the covering
-      // role and p reaches 1 at 98.5% covered, as yesterday.
-      let p = 0;
-      let covered = false;
+      const p = progress[i] ?? 0;
+      const covered = p >= 0.985;
+      const scale = 1 - 0.055 * p;
+      // Anti-dark-strip clip, and nothing more: if this card is
+      // taller than the card directly covering it, its bottom can
+      // protrude below the covering card's bottom edge into the
+      // gap before the following card, where its dim overlay read
+      // as a dark strip on Muiz's phone (the LCA1 -> UNICEF Ukraine
+      // gap). Clip only that protrusion, at the covering card's
+      // bottom edge, in this card's own unscaled coordinates so the
+      // clipped edge lands exactly on that line after the shrink
+      // from the centre-top origin. Everything above the covering
+      // card's top edge — the long overlap Muiz asked for — and
+      // everything behind the covering card itself is untouched.
       let clipBottom = 0;
-      let coverEndY = Number.POSITIVE_INFINITY;
-      if (nextDocTop !== null && m.h > 0) {
-        const nextTop = next
-          ? Math.max(next.top, nextDocTop - y)
-          : nextDocTop - y;
-        const coverStartY = nextDocTop - (m.top + m.h);
-        const endNextTop = next
-          ? Math.max(next.top, m.top + 0.0275 * m.h)
-          : m.top + 0.015 * m.h;
-        coverEndY = nextDocTop - endNextTop;
-        p = Math.max(
-          0,
-          Math.min(1, (y - coverStartY) / Math.max(1, coverEndY - coverStartY)),
-        );
-        covered = y >= coverEndY - 0.5;
-        // Clip this card at the next card's top edge, in the card's
-        // own unscaled coordinates so the clipped edge lands exactly
-        // on that line after the shrink transform. Without the clip
-        // a taller covered card keeps painting below the covering
-        // card: Muiz's 11.02 screenshot shows that strip, darkened
-        // by the dim overlay, as a ragged band in the gap between
-        // the LCA1 card and the UNICEF Ukraine card. Clipped, the
-        // covered card and its dim are only ever visible above the
-        // covering card's clean top edge, the rounded corner
-        // cutouts show plain panel, and the gap stays clean.
-        const scale = 1 - 0.055 * p;
+      const next = meta[i + 1];
+      const nextTop = nextTops[i] ?? Number.POSITIVE_INFINITY;
+      if (next && p > 0 && !covered && Number.isFinite(nextTop)) {
+        const nextScale = 1 - 0.055 * (progress[i + 1] ?? 0);
+        const coverBottom = nextTop + next.h * nextScale;
+        const ownTop = Math.max(m.top, m.docTop - y);
         clipBottom = Math.max(
           0,
-          Math.min(
-            m.h,
-            m.h / 2 - (nextTop - prevTop - m.h / 2) / scale,
-          ),
+          Math.min(m.h, m.h - (coverBottom - ownTop) / scale),
         );
       }
-      const scale = 1 - 0.055 * p;
       // Prepare the compositor layer long before covering starts:
       // from one and a half viewports before the card pins until
       // half a viewport after it is covered. Toggling will-change
-      // at the moment covering began was one of yesterday's
-      // defects; here nothing about the layer changes while the
-      // card is shrinking or dimming, and only the cards near the
-      // pin carry a layer, never all 26 at once.
+      // at the moment covering began was one of the 08.00 defects;
+      // here nothing about the layer changes while the card is
+      // shrinking or dimming, and only the cards near the pin carry
+      // a layer, never all 26 at once. Covering itself starts one
+      // card-gap after the pin, so the layer is always ready first.
       const pinY = m.docTop - m.top;
+      const nextDocTop = next ? next.docTop : stackEndTop.current;
+      const coverEndY =
+        nextDocTop !== null
+          ? nextDocTop - (m.top + 0.015 * m.h)
+          : pinY + m.h;
       const ready = y >= pinY - viewH * 1.5 && y <= coverEndY + viewH * 0.5;
       if (m.el.classList.contains("stack-ready") !== ready) {
         m.el.classList.toggle("stack-ready", ready);
@@ -2929,16 +2958,22 @@ export function App() {
       }
       return;
     }
-    // Fixed clearances, never measured from the live capsule: the
-    // capsule shrinks and hides while scrolling, so measuring its
-    // current bottom would move short cards' sticky tops whenever a
-    // re-measure happened mid-scroll. 76px phone / 88px desktop is
-    // the expanded capsule's bottom plus 14px.
+    // The 08.00 clearances, kept stable: topClear was the top nav's
+    // bottom edge plus 14px (96px when no nav was found) and
+    // botClear the distance from the bottom nav's top edge to the
+    // viewport bottom plus 36px (116px fallback). Measuring the
+    // live capsule would move the shared pin whenever a re-measure
+    // happened while it was shrunk or hidden, and measuring the
+    // bottom nav against a moving innerHeight would shift it with
+    // the phone's address bar, so topClear is the expanded
+    // capsule's bottom plus 14px as a fixed value (76px phone:
+    // 10px offset + 52px capsule + 14px; 88px desktop: 14 + 60 +
+    // 14) and botClear is the bottom nav's height plus the gap
+    // under it plus 36px — the same quantity the 08.00 formula
+    // computed, in a form the address bar cannot move.
     const topClear = window.innerWidth <= 820 ? 76 : 88;
     const bottomNav = document.querySelector(".bottom-nav");
     const botRect = bottomNav?.getBoundingClientRect();
-    // Height plus the gap under the nav: both are stable while the
-    // phone's address bar comes and goes, unlike the nav's top.
     const botClear = botRect
       ? Math.round(
           botRect.height + (window.innerHeight - botRect.bottom),
@@ -2977,15 +3012,19 @@ export function App() {
     const margins = computed.map(
       (style) => parseFloat(style.marginBottom) || 0,
     );
-    // Each card pins bottom-aligned: its bottom edge stops botClear
-    // above the viewport bottom, clear of the floating bottom nav,
-    // whatever its own height. The old code derived one top from
-    // the TALLEST card and applied it to every card, so shorter
-    // cards pinned hundreds of pixels too high, their buttons were
-    // covered long before the card reached the reading position,
-    // and the next card overlapped a half-empty strip. A short
-    // card still never pins above the header capsule.
-    const bottomLine = layoutH - botClear;
+    // One shared sticky top for the whole visible list, exactly as
+    // at 08.00: the tallest card in the list decides how high every
+    // card pins, so even the tallest card's bottom edge stops
+    // botClear above the viewport bottom, clear of the floating
+    // bottom nav, and no card ever pins below the expanded header
+    // capsule. On a phone the shared top is usually negative: the
+    // pinned card's top sits above the viewport while its summary,
+    // hashtags, and actions stay visible behind the next card as
+    // that card rises over it — the long overlap Muiz asked to
+    // have back. A per-card bottom-aligned pin was tried at 11.56
+    // and rejected for killing that overlap.
+    const tallest = heights.reduce((max, h) => Math.max(max, h), 0);
+    const sharedTop = Math.min(topClear, layoutH - tallest - botClear);
     // Natural document position of the feed from the offset chain.
     // Unlike a bounding rect this is not shifted by an ancestor's
     // transform (page-in or sheet parallax) or by how far the page
@@ -2998,12 +3037,11 @@ export function App() {
     }
     cards.forEach((card, i) => {
       const h = heights[i] ?? 0;
-      const top = Math.min(topClear, bottomLine - h);
-      card.style.top = `${top}px`;
+      card.style.top = `${sharedTop}px`;
       stackMeta.current.push({
         el: card,
         dim: card.querySelector<HTMLElement>(".post-dim"),
-        top,
+        top: sharedTop,
         h,
         docTop,
       });

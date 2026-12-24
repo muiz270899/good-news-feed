@@ -257,24 +257,29 @@
   .collection-meta{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:22px}
 
   /* ---------- feed posts: colourful stacked cards ----------
-     Every post is sticky: it pins once its bottom edge sits clear of the
-     floating bottom nav (its top offset is set per card in layoutStack),
-     then the next card rises over it while it shrinks a little and dims. */
+     Every post is sticky at one shared top offset (set for the whole
+     list in layoutStack from the tallest card): the old card stays
+     pinned behind while the next card rises over it like a sheet,
+     with a long overlap, and the covered card shrinks a little and
+     dims. This is the geometry of 24 Dec 2026 08.00 WIB, which Muiz
+     chose again that day at 12.02. */
   .feed{display:block;padding-bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   .post{position:sticky;top:96px;background:var(--c);border:1.5px solid #000;border-radius:30px;padding:20px;margin-bottom:24px;box-shadow:0 4px 14px rgba(0,0,0,.07);scroll-margin-top:110px}
-  /* Yesterday's shrink-and-dim stack, rebuilt cleanly (Muiz,
-     24 Dec 2026): the covered card shrinks to scale 0.945 and dims
+  /* The 08.00 shrink-and-dim, rebuilt cleanly: the covered card
+     shrinks from its centre-top origin to scale 0.945 and dims
      under the .post-dim overlay up to opacity 0.42, both derived
-     from the scroll position in updateStack. The old code toggled
+     from the scroll position in updateStack. The 08.00 code toggled
      will-change exactly when covering started and dimmed through a
      CSS variable, which repainted a frame behind the scroll on
      Muiz's phone and showed the covered card doubled. Here the
      layer is prepared well before covering (stack-ready, only for
      cards near the pin), scale and overlay opacity are compositor
-     properties on that prepared layer, and updateStack clips the
-     covered card at the covering card's top edge so the dim never
-     paints into the gap. A fully covered card is hidden. */
-  .post{transform-origin:50% 50%}
+     properties on that prepared layer, and updateStack clips a
+     covered card only below its direct covering card's bottom
+     edge, so a taller card behind a shorter one never paints its
+     dim into the gap, while the long overlap above the covering
+     card's top edge is untouched. A card covered 98.5% is hidden. */
+  .post{transform-origin:50% 0}
   .post.stack-ready{will-change:transform;animation:none}
   .post-dim{position:absolute;inset:0;border-radius:inherit;background:#000;opacity:0;pointer-events:none;z-index:8}
   .post.stack-ready .post-dim{will-change:opacity}
