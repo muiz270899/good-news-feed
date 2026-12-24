@@ -1,6 +1,6 @@
 // Shared Good News Feed actions for the Cloudflare Worker.
 //
-// The 22 verified stories ship with the client. Everything a visitor
+// The 26 verified stories ship with the client. Everything a visitor
 // adds — permanent home-feed posts, 24-hour reels, likes, comments, and
 // visitor photos — lives in the one shared D1 database, so every
 // visitor of this public address sees the same feed and a creator's
@@ -8,7 +8,14 @@
 // per-browser token (only its hash is stored) proves who created an
 // item, and the optional OWNER_TOKEN secret recognises the feed owner.
 
-import { z } from "zod";
+import {
+  array as zArray,
+  enum as zEnum,
+  number as zNumber,
+  object as zObject,
+  string as zString,
+  type ZodType,
+} from "zod";
 import { checkerBot, type AiRunner } from "./checker";
 import type { Config } from "./env";
 import type { Db } from "./db";
@@ -22,8 +29,8 @@ export interface ActionContext {
   headers: Record<string, string | undefined>;
 }
 
-const tokenField = z.string().min(32).max(128);
-const storyKeyField = z.string().regex(/^(curated|post):[0-9]{1,10}$/);
+const tokenField = zString().min(32).max(128);
+const storyKeyField = zString().regex(/^(curated|post):[0-9]{1,10}$/);
 const REEL_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
 // Which curated stories belong to each legacy reel list (the client
@@ -143,7 +150,7 @@ async function requireStory(db: Db, storyKey: string): Promise<void> {
   const [kind, rawId] = storyKey.split(":");
   const id = Number(rawId);
   if (kind === "curated") {
-    if (id < 1 || id > 22) throw new Error("Cerita tidak ditemukan.");
+    if (id < 1 || id > 26) throw new Error("Cerita tidak ditemukan.");
     return;
   }
   const rows = await db.query<{ id: number }>(
@@ -275,24 +282,24 @@ async function storeRequiredPhoto(
   return photoId;
 }
 
-const createContentSchema = z.object({
+const createContentSchema = zObject({
   token: tokenField,
-  title: z.string().trim().min(1).max(110),
-  body: z.string().trim().min(1).max(320),
-  place: z.string().trim().min(1).max(60),
-  countryCode: z.string().regex(/^[A-Z]{2}$/),
-  countryKey: z.string().trim().min(1).max(60),
-  countryEn: z.string().trim().min(1).max(80),
-  countryId: z.string().trim().min(1).max(80),
-  region: z.enum(["id", "sea", "world"]),
-  sourceUrl: z.string().trim().max(500).default(""),
-  photo: z.object({
-    dataBase64: z.string().min(1).max(2_100_000),
-    mimeType: z.string().max(40),
+  title: zString().trim().min(1).max(110),
+  body: zString().trim().min(1).max(320),
+  place: zString().trim().min(1).max(60),
+  countryCode: zString().regex(/^[A-Z]{2}$/),
+  countryKey: zString().trim().min(1).max(60),
+  countryEn: zString().trim().min(1).max(80),
+  countryId: zString().trim().min(1).max(80),
+  region: zEnum(["id", "sea", "world"]),
+  sourceUrl: zString().trim().max(500).default(""),
+  photo: zObject({
+    dataBase64: zString().min(1).max(2_100_000),
+    mimeType: zString().max(40),
   }),
 });
 
-function parseArgs<T>(schema: z.ZodType<T>, raw: unknown): T {
+function parseArgs<T>(schema: ZodType<T>, raw: unknown): T {
   const result = schema.safeParse(raw);
   if (!result.success) {
     const issue = result.error.issues[0];
@@ -339,7 +346,7 @@ function feedPostView(row: PostRow, who: Identity) {
 
 export const actions = {
   async listFeed(ctx: ActionContext, raw: unknown) {
-    const args = parseArgs(z.object({ token: tokenField }), raw);
+    const args = parseArgs(zObject({ token: tokenField }), raw);
     const who = await identity(ctx.config, args.token);
     await cleanupExpiredReels(ctx.db);
     const postRows = await ctx.db.query<PostRow>(
@@ -419,9 +426,9 @@ export const actions = {
   // every indexed permanent post openable, not only countable.
   async listFeedPosts(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(
-      z.object({
+      zObject({
         token: tokenField,
-        ids: z.array(z.number().int().positive()).max(1000),
+        ids: zArray(zNumber().int().positive()).max(1000),
       }),
       raw,
     );
@@ -467,7 +474,7 @@ export const actions = {
 
   async deletePost(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(
-      z.object({ token: tokenField, id: z.number().int().positive() }),
+      zObject({ token: tokenField, id: zNumber().int().positive() }),
       raw,
     );
     const who = await identity(ctx.config, args.token);
@@ -496,7 +503,7 @@ export const actions = {
 
   async toggleLike(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(
-      z.object({ token: tokenField, storyKey: storyKeyField }),
+      zObject({ token: tokenField, storyKey: storyKeyField }),
       raw,
     );
     const who = await identity(ctx.config, args.token);
@@ -519,10 +526,10 @@ export const actions = {
 
   async addComment(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(
-      z.object({
+      zObject({
         token: tokenField,
         storyKey: storyKeyField,
-        body: z.string().trim().min(1).max(500),
+        body: zString().trim().min(1).max(500),
       }),
       raw,
     );
@@ -539,7 +546,7 @@ export const actions = {
 
   async deleteComment(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(
-      z.object({ token: tokenField, id: z.number().int().positive() }),
+      zObject({ token: tokenField, id: zNumber().int().positive() }),
       raw,
     );
     const who = await identity(ctx.config, args.token);
@@ -556,7 +563,7 @@ export const actions = {
   },
 
   async listReels(ctx: ActionContext, raw: unknown) {
-    const args = parseArgs(z.object({ token: tokenField }), raw);
+    const args = parseArgs(zObject({ token: tokenField }), raw);
     const who = await identity(ctx.config, args.token);
     await cleanupExpiredReels(ctx.db);
     const now = Date.now();
@@ -708,7 +715,7 @@ export const actions = {
 
   async deleteReel(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(
-      z.object({ token: tokenField, id: z.number().int().positive() }),
+      zObject({ token: tokenField, id: zNumber().int().positive() }),
       raw,
     );
     const who = await identity(ctx.config, args.token);
@@ -722,7 +729,7 @@ export const actions = {
 
   async toggleReelLike(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(
-      z.object({ token: tokenField, reelId: z.number().int().positive() }),
+      zObject({ token: tokenField, reelId: zNumber().int().positive() }),
       raw,
     );
     const who = await identity(ctx.config, args.token);
@@ -745,10 +752,10 @@ export const actions = {
 
   async addReelComment(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(
-      z.object({
+      zObject({
         token: tokenField,
-        reelId: z.number().int().positive(),
-        body: z.string().trim().min(1).max(500),
+        reelId: zNumber().int().positive(),
+        body: zString().trim().min(1).max(500),
       }),
       raw,
     );
@@ -765,7 +772,7 @@ export const actions = {
 
   async deleteReelComment(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(
-      z.object({ token: tokenField, id: z.number().int().positive() }),
+      zObject({ token: tokenField, id: zNumber().int().positive() }),
       raw,
     );
     const who = await identity(ctx.config, args.token);
@@ -784,11 +791,11 @@ export const actions = {
 
   async addLegacyReelComment(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(
-      z.object({
+      zObject({
         token: tokenField,
-        countryKey: z.string().trim().min(1).max(60),
+        countryKey: zString().trim().min(1).max(60),
         storyKey: storyKeyField,
-        body: z.string().trim().min(1).max(500),
+        body: zString().trim().min(1).max(500),
       }),
       raw,
     );
@@ -806,7 +813,7 @@ export const actions = {
 
   async deleteLegacyReelComment(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(
-      z.object({ token: tokenField, id: z.number().int().positive() }),
+      zObject({ token: tokenField, id: zNumber().int().positive() }),
       raw,
     );
     const who = await identity(ctx.config, args.token);

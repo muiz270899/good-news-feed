@@ -14,7 +14,7 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
 
 ## What it does
 
-- **Permanent home feed** with 22 curated, source-linked good-news stories
+- **Permanent home feed** with 26 curated, source-linked good-news stories
   from Indonesia and around the world, in English and Indonesian, with
   source photographs, publisher names, and links to the original reporting.
 - **Read story panel:** each curated story opens a panel with fuller context
@@ -46,7 +46,7 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   post's address answers an honest 404 with none of its old title, body,
   or photo. The home page carries its own 1200 × 630 share image naming
   the bounty, real favicons, `robots.txt`, and a `sitemap.xml` listing
-  the home page, all 22 curated stories, and live visitor posts.
+  the home page, all 26 curated stories, and live visitor posts.
 - **Like counts for everyone:** feed cards show the numeric like count to
   the liker and to other visitors alike; the heart state itself is
   per-visitor.
@@ -65,7 +65,11 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   separate Liked and Saved pages. The feed filter rows are All and
   Indonesia, All countries across the full filter width, Today,
   7 days, and 30 days in one row, then Pick a date across the full
-  filter width, with search below. All shows every permanent story,
+  filter width, with search below. The seven filter buttons use
+  varied pastel colours — light green, soft coral, sky blue, mint,
+  butter yellow, lavender, and soft pink — and a selected button
+  uses the deeper shade of its own colour with a firmer black
+  border and a small check badge. All shows every permanent story,
   Indonesia shows Indonesian stories, and All countries opens the
   list of countries that have stories with their counts. Today is
   the current Asia/Jakarta date, 7 days is today plus the six
@@ -231,7 +235,7 @@ terjadi di dunia, dibuat untuk
 [poidh Base Bounty 1627](https://poidh.xyz/base/bounty/1627) dan hidup di
 https://good-news-feed.muizfingerstyle.workers.dev tanpa perlu masuk akun.
 
-Umpan beranda bersifat permanen dengan 22 cerita terkurasi bertautan sumber;
+Umpan beranda bersifat permanen dengan 26 cerita terkurasi bertautan sumber;
 tombol Read story membuka konteks isi berita yang lebih lengkap dalam
 bahasa Inggris dan bahasa Indonesia, dan teksnya dapat digulir ke bawah dan
 ke atas. Tombol tambah hijau membuat postingan umpan permanen, sedangkan
@@ -255,7 +259,12 @@ isi, atau foto lamanya.
 Baris saringan umpan adalah Semua dan Indonesia, Semua negara
 selebar daerah saringan, Hari ini, 7 hari, dan 30 hari dalam satu
 baris, lalu Pilih tanggal selebar daerah saringan, dengan pencarian
-di bawahnya. Semua menampilkan semua cerita permanen, Indonesia
+di bawahnya. Ketujuh tombol saringan memakai warna pastel
+bervariasi — hijau muda, koral lembut, biru langit, mint, kuning
+mentega, lavender, dan merah muda lembut — dan tombol terpilih
+memakai warna lebih pekat dari keluarga warnanya sendiri dengan
+garis tepi hitam lebih tegas dan tanda centang kecil. Semua
+menampilkan semua cerita permanen, Indonesia
 menampilkan cerita Indonesia, dan Semua negara membuka daftar negara
 yang mempunyai cerita beserta jumlahnya. Hari ini adalah tanggal
 berjalan menurut Asia/Jakarta, 7 hari adalah hari berjalan dan enam

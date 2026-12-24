@@ -170,36 +170,51 @@
   .reels-stories{margin-top:12px;padding-bottom:2px}
   /* Muiz's filter rows: All | Indonesia, All countries across the
      full filter width, Today | 7 days | 30 days, then Pick a date
-     across the full filter width, with search below. The active
-     date pill is strong green with white text, as in Muiz's
-     screenshot. No New or World tab, no second All button, and no
-     stacked calendar panel. */
+     across the full filter width, with search below. Each circled
+     filter button has its own pastel family; the selected state is
+     the deeper shade of that same family with black text, a firmer
+     black border, and a small check badge positioned absolutely so
+     it never shifts the label, the count, or the row height. No New
+     or World tab, no second All button, and no stacked calendar. */
   .feed-filter{display:grid;gap:8px;margin-top:10px;min-width:0}
   .feed-filter-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
   .feed-filter-row-wide{grid-template-columns:1fr}
   .feed-filter-row-date{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .date-button,.pick-date-button{width:100%;min-width:0;min-height:50px;border:1.5px solid #000;border-radius:999px;background:#fff;color:var(--ink);font-size:14px;font-weight:700;line-height:1.15;display:flex;align-items:center;justify-content:center;gap:4px;padding:9px 3px;text-align:center;white-space:nowrap;transition:background .15s ease,color .15s ease}
+  .all-button,.indonesia-button,.all-countries,.date-button,.pick-date-button{position:relative;width:100%;min-width:0;min-height:50px;border:1.5px solid #000;border-radius:999px;color:#000;font-weight:700;line-height:1.15;display:flex;align-items:center;justify-content:center;text-align:center;transition:background-color .15s ease,filter .15s ease,transform .12s ease}
+  .all-button,.indonesia-button,.all-countries{font-size:15px;gap:6px;padding:9px 10px}
+  .date-button,.pick-date-button{font-size:14px;gap:4px;padding:9px 3px;white-space:nowrap}
   .date-button{cursor:pointer}
-  .date-button:not(.on):hover,.pick-date-button:not(.on):hover{background:var(--lime2)}
-  .date-button.on,.pick-date-button.on{background:#527a00;color:#fff}
-  .date-button .n{opacity:.68;font-weight:650}
-  .date-button.on .n{opacity:.9}
-  .pick-date-button{position:relative;cursor:pointer;overflow:hidden}
-  .pick-date-button svg{width:20px;height:20px;flex:none}
-  .date-picker-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-  .pick-date-button:focus-within{outline:3px solid #4d7c0f;outline-offset:2px}
-  .all-button,.indonesia-button,.all-countries{width:100%;min-width:0;min-height:50px;border:1.5px solid #000;border-radius:999px;background:#fff;color:var(--ink);font-size:15px;font-weight:700;line-height:1.15;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;text-align:center;transition:background .15s ease}
-  .all-button:hover,.indonesia-button:hover,.all-countries:hover{background:var(--lime2)}
-  .all-button.on,.indonesia-button.on{background:#000;color:#fff}
-  .all-button .n,.indonesia-button .n{opacity:.55;font-weight:600}
-  .all-countries svg{width:20px;height:20px;flex:none}
-  .all-countries.on{background:var(--lime2)}
+  .all-button{background:#dff3b8}
+  .indonesia-button{background:#ffd9d2}
+  .all-countries{background:#d7ecff}
+  .date-today{background:#d2f2df}
+  .date-7{background:#fff0b8}
+  .date-30{background:#e7ddff}
+  .pick-date-button{background:#ffdce9;cursor:pointer;overflow:hidden}
+  .all-button:not(.on):hover,.indonesia-button:not(.on):hover,.all-countries:not(.on):hover,.date-button:not(.on):hover,.pick-date-button:not(.on):hover{filter:brightness(.965)}
+  .all-button:active,.indonesia-button:active,.all-countries:active,.date-button:active,.pick-date-button:active{transform:scale(.985)}
+  .all-button.on,.indonesia-button.on,.all-countries.on,.date-button.on,.pick-date-button.on{border-width:2.5px;color:#000;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75)}
+  .all-button.on{background:#a8dd6e}
+  .indonesia-button.on{background:#ff9d8f}
+  .all-countries.on{background:#8fc7f5}
+  .date-today.on{background:#7fd8a4}
+  .date-7.on{background:#ffd95e}
+  .date-30.on{background:#bda6f2}
+  .pick-date-button.on{background:#ffa8c5}
+  .all-button.on::after,.indonesia-button.on::after,.all-countries.on::after,.date-button.on::after,.pick-date-button.on::after{content:"✓";position:absolute;top:1px;right:2px;width:16px;height:16px;border:1.5px solid #fff;border-radius:50%;background:#000;color:#fff;font-size:10px;font-weight:800;line-height:13px;display:grid;place-items:center;pointer-events:none;z-index:2}
+  .all-button .n,.indonesia-button .n,.date-button .n{opacity:.78;font-weight:750}
+  .all-button.on .n,.indonesia-button.on .n,.date-button.on .n{opacity:.95}
+  .all-countries svg,.pick-date-button svg{width:20px;height:20px;flex:none}
+  .date-picker-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:3}
+  .pick-date-button:focus-within{outline:3px solid #000;outline-offset:2px}
   .filter-chevron{display:inline-block;font-size:19px;line-height:1;transition:transform .18s ease}
   .filter-chevron.open{transform:rotate(180deg)}
-  .feed-filter button:focus-visible,.active-filter button:focus-visible{outline:3px solid #4d7c0f;outline-offset:2px}
+  .feed-filter button:focus-visible,.active-filter button:focus-visible{outline:3px solid #000;outline-offset:2px}
   .active-filters{display:flex;flex-wrap:wrap;gap:8px;margin:22px 2px 0}
-  .active-filter{display:inline-flex;align-items:center;gap:9px;max-width:100%;background:#000;color:#fff;border-radius:999px;padding:7px 7px 7px 15px;font-size:13.5px;font-weight:650;line-height:1.35}
-  .active-filter button{width:30px;height:30px;flex:none;border:0;border-radius:50%;background:var(--lime);color:#000;font-size:19px;line-height:1;display:grid;place-items:center;padding:0 0 2px}
+  .active-filter{display:inline-flex;align-items:center;gap:9px;max-width:100%;border:2px solid #000;color:#000;border-radius:999px;padding:7px 7px 7px 15px;font-size:13.5px;font-weight:700;line-height:1.35}
+  .country-active-filter{background:#8fc7f5}
+  .date-active-filter{background:#ffa8c5}
+  .active-filter button{width:30px;height:30px;flex:none;border:1.5px solid #000;border-radius:50%;background:#fff;color:#000;font-size:19px;line-height:1;display:grid;place-items:center;padding:0 0 2px}
   .active-filters + .feed-count{margin-top:16px}
   /* All countries panel, opened from the full-width second filter row */
   .world-countries{margin-top:0;border:1.5px solid #000;border-radius:20px;background:var(--lime2);padding:14px;transform-origin:50% 0;animation:world-countries-in .3s cubic-bezier(.32,.72,.24,1) both}
@@ -663,6 +678,8 @@
     h1 .rot span,.btn,.toast,.faq-a,.faq-card,.faq-q .plus{transition:none}
     .nav,.brand,.brand .sun,.nav-links,.nav-links button,.lang,.lang button,.nav .btn{transition:none}
     .page-in{animation:none}
+    .all-button,.indonesia-button,.all-countries,.date-button,.pick-date-button{transition:none}
+    .all-button:active,.indonesia-button:active,.all-countries:active,.date-button:active,.pick-date-button:active{transform:none}
     .world-countries,.post.country-in{animation:none}
     .burst.go{animation:none;opacity:0}
     .post{position:relative;top:auto!important;transform:none!important}

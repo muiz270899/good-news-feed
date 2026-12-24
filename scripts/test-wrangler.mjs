@@ -305,8 +305,8 @@ try {
   const sitemapText = await sitemap.text();
   assert(
     sitemap.ok &&
-      (sitemapText.match(/\/story\/curated-/g) ?? []).length === 22,
-    "sitemap lists all 22 curated story addresses",
+      (sitemapText.match(/\/story\/curated-/g) ?? []).length === 26,
+    "sitemap lists all 26 curated story addresses",
   );
   const missingPage = await fetch(`${base}/alamat-tidak-ada`);
   assert(

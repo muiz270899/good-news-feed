@@ -290,10 +290,10 @@ try {
   });
   const { CURATED } = await import(pathToFileURL(storiesBundlePath).href);
   assert(
-    CURATED.length === 22 &&
-      CURATED.filter((story) => story.countryKey === "indonesia").length === 10 &&
-      CURATED.filter((story) => story.countryKey !== "indonesia").length === 12,
-    "curated permanent feed still counts All 22, Indonesia 10, and other countries 12 together",
+    CURATED.length === 26 &&
+      CURATED.filter((story) => story.countryKey === "indonesia").length === 11 &&
+      CURATED.filter((story) => story.countryKey !== "indonesia").length === 15,
+    "curated permanent feed counts All 26, Indonesia 11, and other countries 15 together after the four approved additions",
   );
   const facetEntries = [
     { countryKey: "indonesia", searchText: "mangrove bogor" },
@@ -331,7 +331,7 @@ try {
       appSource.includes('hideCountries: "Hide countries"') &&
       appSource.includes('hideCountries: "Sembunyikan negara"') &&
       appSource.includes('className="feed-filter-row feed-filter-row-wide"') &&
-      appSource.includes('className={countryOpen ? "all-countries on" : "all-countries"}') &&
+      appSource.includes('className={countryOpen || (countryKey && countryKey !== "indonesia") ? "all-countries on" : "all-countries"}') &&
       appSource.includes("aria-expanded={countryOpen}") &&
       appSource.includes('aria-controls="all-countries"') &&
       appSource.includes("onClick={toggleCountries}") &&
@@ -367,10 +367,10 @@ try {
   // 2026-12-24, 7 days is 2026-12-18..24, and 30 days is
   // 2026-11-25..2026-12-24. Boundary stories six and twenty-nine
   // days before today are inside; seven and thirty days before are
-  // outside. The curated counts on that date are Today 0, 7 days 1
-  // (20 Dec only; 17 Dec is seven days before and outside), and
-  // 30 days 18 (seventeen December stories plus 30 Nov; 20 Nov is
-  // outside).
+  // outside. The curated counts on that date are Today 0, 7 days 4
+  // (two 20 Dec stories plus 23 Dec Bangladesh and Peru; the 17 Dec
+  // Ukraine story is seven days before and outside), and 30 days 22
+  // (all four additions inside; 20 Nov is outside).
   const curatedDateKey = (story) =>
     `${Math.floor(story.d / 10000)}-${String(Math.floor(story.d / 100) % 100).padStart(2, "0")}-${String(story.d % 100).padStart(2, "0")}`;
   const inRange = (dateKey, start, end) => dateKey >= start && dateKey <= end;
@@ -387,10 +387,10 @@ try {
       inRange(dateKey, "2026-12-18", "2026-12-24") === days7 &&
       inRange(dateKey, "2026-11-25", "2026-12-24") === days30) &&
       CURATED.filter((story) => curatedDateKey(story) === "2026-12-24").length === 0 &&
-      CURATED.filter((story) => inRange(curatedDateKey(story), "2026-12-18", "2026-12-24")).length === 1 &&
-      CURATED.filter((story) => inRange(curatedDateKey(story), "2026-11-25", "2026-12-24")).length === 18 &&
-      CURATED.filter((story) => story.countryKey === "indonesia" && inRange(curatedDateKey(story), "2026-11-25", "2026-12-24")).length === 10,
-    "simple date boundaries and curated Today 0, 7 days 1, 30 days 18 counts are exact for 24 Dec 2026",
+      CURATED.filter((story) => inRange(curatedDateKey(story), "2026-12-18", "2026-12-24")).length === 4 &&
+      CURATED.filter((story) => inRange(curatedDateKey(story), "2026-11-25", "2026-12-24")).length === 22 &&
+      CURATED.filter((story) => story.countryKey === "indonesia" && inRange(curatedDateKey(story), "2026-11-25", "2026-12-24")).length === 11,
+    "simple date boundaries and curated Today 0, 7 days 4, 30 days 22 counts are exact for 24 Dec 2026",
   );
   assert(
     appSource.includes('todayLabel: "Today"') &&
@@ -419,12 +419,28 @@ try {
       appSource.includes("t.dateActive(dateFilterLabel, visibleEntries.length)") &&
       appSource.includes("onClick={clearDateFilter}") &&
       themeSource.includes(".feed-filter-row-date{grid-template-columns:repeat(3,minmax(0,1fr))}") &&
-      themeSource.includes(".date-button.on,.pick-date-button.on{background:#527a00;color:#fff}") &&
+      themeSource.includes(".all-button{background:#dff3b8}") &&
+      themeSource.includes(".indonesia-button{background:#ffd9d2}") &&
+      themeSource.includes(".all-countries{background:#d7ecff}") &&
+      themeSource.includes(".date-today{background:#d2f2df}") &&
+      themeSource.includes(".date-7{background:#fff0b8}") &&
+      themeSource.includes(".date-30{background:#e7ddff}") &&
+      themeSource.includes(".pick-date-button{background:#ffdce9") &&
+      themeSource.includes(".all-button.on{background:#a8dd6e}") &&
+      themeSource.includes(".indonesia-button.on{background:#ff9d8f}") &&
+      themeSource.includes(".all-countries.on{background:#8fc7f5}") &&
+      themeSource.includes(".date-today.on{background:#7fd8a4}") &&
+      themeSource.includes(".date-7.on{background:#ffd95e}") &&
+      themeSource.includes(".date-30.on{background:#bda6f2}") &&
+      themeSource.includes(".pick-date-button.on{background:#ffa8c5}") &&
+      themeSource.includes('content:"✓"') &&
+      appSource.includes('countryKey !== "indonesia"') &&
+      appSource.includes("country-active-filter") &&
       readmeSource.includes("Today,\n  7 days, and 30 days") &&
       readmeSource.includes("Hari ini, 7 hari, dan 30 hari") &&
       readmeSource.includes("no second All button") &&
       readmeSource.includes("tidak ada tombol Semua kedua"),
-    "Today, 7 days, 30 days, native Pick a date, green active pill, date marker, and bilingual explanations are wired together",
+    "Today, 7 days, 30 days, native Pick a date, varied pastel filter buttons with deeper selected shades and check badges, date marker, and bilingual explanations are wired together",
   );
   assert(
     !appSource.slice(appSource.indexOf('className="feed-filter-row feed-filter-row-date"'), appSource.indexOf('className="search"')).includes("{t.allLabel}") &&
@@ -1008,11 +1024,11 @@ try {
     "visitor description is truncated for the preview head",
   );
 
-  // Sitemap lists home, all 22 curated stories, and live visitor posts.
+  // Sitemap lists home, all 26 curated stories, and live visitor posts.
   const sitemap = await page("/sitemap.xml");
   assert(sitemap.status === 200, "sitemap.xml answers 200");
   assert(
-    (sitemap.text.match(/\/story\/curated-/g) ?? []).length === 22 &&
+    (sitemap.text.match(/\/story\/curated-/g) ?? []).length === 26 &&
       sitemap.text.includes(`http://localhost/story/post-${permanent.json.id}`) &&
       sitemap.text.includes(`http://localhost/story/post-${evil.json.id}`),
     "sitemap lists home stories and live visitor posts",
