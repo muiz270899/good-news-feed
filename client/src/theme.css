@@ -178,7 +178,7 @@
   .feed-filter-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
   .feed-filter-row-wide{grid-template-columns:1fr}
   .feed-filter-row-date{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .date-button,.pick-date-button{width:100%;min-width:0;min-height:50px;border:1.5px solid #000;border-radius:999px;background:#fff;color:var(--ink);font-size:15px;font-weight:700;line-height:1.15;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 6px;text-align:center;white-space:nowrap;transition:background .15s ease,color .15s ease}
+  .date-button,.pick-date-button{width:100%;min-width:0;min-height:50px;border:1.5px solid #000;border-radius:999px;background:#fff;color:var(--ink);font-size:14px;font-weight:700;line-height:1.15;display:flex;align-items:center;justify-content:center;gap:4px;padding:9px 3px;text-align:center;white-space:nowrap;transition:background .15s ease,color .15s ease}
   .date-button{cursor:pointer}
   .date-button:not(.on):hover,.pick-date-button:not(.on):hover{background:var(--lime2)}
   .date-button.on,.pick-date-button.on{background:#527a00;color:#fff}
