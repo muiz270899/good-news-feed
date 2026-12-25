@@ -865,20 +865,42 @@ assert(
       '["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"]',
     ) &&
       appSource.includes('question === "What is this for?"') &&
-      appSource.includes("How do All, Indonesia, All countries, and the date buttons work?") &&
-      appSource.includes("The date buttons follow the date each post was first created in this feed") &&
-      appSource.includes("Country, date, and search can narrow the feed together"),
-    "English FAQ keeps its exact sentence, enables the bounty link, and explains All, Indonesia, All countries, and the simple date buttons without a stacked calendar",
+      !appSource.includes("How do All, Indonesia, All countries, and the date buttons work?") &&
+      appSource.includes("How does the All button work?") &&
+      appSource.includes("What is My interests?") &&
+      appSource.includes("How does the Indonesia button work?") &&
+      appSource.includes("How does All countries work?") &&
+      appSource.includes("How do the date buttons work?") &&
+      appSource.indexOf("How does the All button work?") < appSource.indexOf("What is My interests?") &&
+      appSource.indexOf("What is My interests?") < appSource.indexOf("How does the Indonesia button work?") &&
+      appSource.indexOf("How does the Indonesia button work?") < appSource.indexOf("How does All countries work?") &&
+      appSource.indexOf("How does All countries work?") < appSource.indexOf("How do the date buttons work?") &&
+      appSource.includes("category OR its country is one of your choices") &&
+      appSource.includes("stored only on your device, with no account, and are not sent to the server") &&
+      appSource.includes("filter by the date each story was posted in Good News Feed, not by the date of the original news") &&
+      appSource.includes("country filter can be combined with interests, date, and search"),
+    "English FAQ keeps its exact sentence, enables the bounty link, and splits the dense filter question into five light questions in order: All, My interests, Indonesia, All countries, date",
   );
   assert(
     appSource.includes(
       '["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"]',
     ) &&
       appSource.includes('question === "Untuk apa halaman ini?"') &&
-      appSource.includes("Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?") &&
-      appSource.includes("Tombol tanggal mengikuti tanggal postingan pertama dibuat di umpan ini") &&
-      appSource.includes("Negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama"),
-    "Indonesian FAQ keeps its exact sentence, enables the bounty link, and explains Semua, Indonesia, Semua negara, and the simple date buttons without a stacked calendar",
+      !appSource.includes("Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?") &&
+      appSource.includes("Bagaimana cara kerja tombol Semua?") &&
+      appSource.includes("Apa itu Minat saya?") &&
+      appSource.includes("Bagaimana cara kerja tombol Indonesia?") &&
+      appSource.includes("Bagaimana cara kerja Semua negara?") &&
+      appSource.includes("Bagaimana cara kerja tombol tanggal?") &&
+      appSource.indexOf("Bagaimana cara kerja tombol Semua?") < appSource.indexOf("Apa itu Minat saya?") &&
+      appSource.indexOf("Apa itu Minat saya?") < appSource.indexOf("Bagaimana cara kerja tombol Indonesia?") &&
+      appSource.indexOf("Bagaimana cara kerja tombol Indonesia?") < appSource.indexOf("Bagaimana cara kerja Semua negara?") &&
+      appSource.indexOf("Bagaimana cara kerja Semua negara?") < appSource.indexOf("Bagaimana cara kerja tombol tanggal?") &&
+      appSource.includes("kategorinya ATAU negaranya sesuai pilihanmu") &&
+      appSource.includes("hanya tersimpan di perangkatmu, tanpa akun, dan tidak dikirim ke server") &&
+      appSource.includes("menyaring menurut tanggal cerita diposting di Good News Feed, bukan tanggal berita aslinya") &&
+      appSource.includes("Filter negara dapat digabung dengan minat, tanggal, dan pencarian"),
+    "Indonesian FAQ keeps its exact sentence, enables the bounty link, and splits the dense filter question into five light questions in order: Semua, Minat saya, Indonesia, Semua negara, tanggal",
   );
   assert(
     (appSource.match(/className="faq-bounty-link"/g) ?? []).length === 1 &&
