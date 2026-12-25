@@ -1380,3 +1380,35 @@
     .interest-button:active{transform:none}
     .interest-button.pulse{animation:none}
   }
+
+  /* Cute flower refresh sticker (Muiz, 26 Dec 2026: mini,
+     transparent, follows the scroll, two curved arrows like his
+     picture, "tapi di kasih bentuk dan warna lucu"). A scalloped
+     pastel mint-to-cream-yellow glass flower, 42px on phones and
+     at most 44px on desktop, pinned to the top right of the feed
+     column under the floating header while cards scroll beneath.
+     The blurred disc behind the translucent petals keeps the dark
+     green arrows readable over bright, dark, and busy cards. */
+  .feed-refresh{position:fixed;z-index:58;top:calc(84px + env(safe-area-inset-top,0px));right:16px;width:42px;height:42px;padding:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;opacity:0;visibility:hidden;transform:translateY(-6px) scale(.92);transition:opacity .22s ease,transform .28s cubic-bezier(.34,1.56,.64,1),visibility 0s linear .22s}
+  .feed-refresh::before{content:"";position:absolute;inset:4px;border-radius:50%;background:rgba(255,248,220,.34);backdrop-filter:blur(9px) saturate(1.45);-webkit-backdrop-filter:blur(9px) saturate(1.45)}
+  .feed-refresh.show{opacity:1;visibility:visible;transform:translateY(0) scale(1);transition:opacity .22s ease,transform .28s cubic-bezier(.34,1.56,.64,1),visibility 0s}
+  .feed-refresh:active{transform:scale(.88) rotate(-7deg)}
+  .feed-refresh:focus-visible{outline:3px solid #14532d;outline-offset:3px;border-radius:50%}
+  .feed-refresh-flower{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 4px 9px rgba(20,60,30,.28));pointer-events:none}
+  .feed-refresh.busy .feed-refresh-flower{filter:drop-shadow(0 4px 9px rgba(20,60,30,.34)) saturate(1.25) brightness(1.04)}
+  .feed-refresh-icon{position:absolute;left:50%;top:50%;width:25px;height:25px;transform:translate(-50%,-50%);pointer-events:none}
+  .feed-refresh.busy .feed-refresh-icon{animation:feed-refresh-spin .85s linear infinite}
+  @keyframes feed-refresh-spin{from{transform:translate(-50%,-50%) rotate(0deg)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+  .feed-refresh-badge{position:absolute;top:-4px;right:-5px;z-index:2;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#e23b6e;color:#fff;border:1.5px solid #fff;font-size:11px;font-weight:850;line-height:15px;display:grid;place-items:center;box-shadow:0 3px 8px rgba(0,0,0,.28);pointer-events:none}
+  .feed-refresh-note{position:fixed;z-index:58;top:calc(132px + env(safe-area-inset-top,0px));right:14px;max-width:calc(100vw - 28px);background:rgba(20,45,26,.92);color:#fff;border:1.5px solid rgba(255,255,255,.65);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:750;white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,.24);opacity:0;visibility:hidden;transform:translateY(-5px);transition:opacity .22s ease,transform .22s ease,visibility 0s linear .22s;pointer-events:none}
+  .feed-refresh-note.show{opacity:1;visibility:visible;transform:translateY(0);transition:opacity .22s ease,transform .22s ease,visibility 0s}
+  @media (min-width:821px){
+    .feed-refresh{width:44px;height:44px;right:max(38px,calc((100vw - 1340px) / 2 + 38px))}
+    .feed-refresh-icon{width:26px;height:26px}
+    .feed-refresh-note{right:max(36px,calc((100vw - 1340px) / 2 + 36px))}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .feed-refresh,.feed-refresh-note{transition:none}
+    .feed-refresh:active{transform:none}
+    .feed-refresh.busy .feed-refresh-icon{animation:none}
+  }

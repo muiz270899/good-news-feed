@@ -258,6 +258,13 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   further, and All returns to the whole feed without erasing the
   saved choices. Interests never filter or count 24-hour visitor
   stories and do not change the discovery bot or the statistics.
+  A mini transparent pastel flower refresh sticker pinned to the
+  top right of the feed follows the scroll; tapping it fetches the
+  latest permanent feed and 24-hour stories already on the server
+  at once without reloading or losing filter, interest, search, or
+  scroll place, a pink badge counts new stories that entered the
+  active view while reading deep in the feed, and it never orders
+  the discovery bot to search for news.
   The displayed visitor photo is the matched source image, stored as a
   D1 blob under D1's row-size limit, with its bot-written credit in the
   white box that follows the credit text length.
@@ -576,6 +583,13 @@ tampilan minat mati), negara, tanggal, dan pencarian mempersempit hasil
 minat lebih lanjut, dan Semua kembali ke seluruh umpan tanpa menghapus
 pilihan tersimpan. Minat tidak pernah menyaring atau menghitung cerita
 pengunjung 24 jam dan tidak mengubah bot penemuan atau statistik.
+Stiker segarkan bunga pastel mini transparan yang menempel di kanan
+atas umpan mengikuti guliran; mengetuknya mengambil umpan permanen
+dan cerita 24 jam terbaru yang sudah ada di server seketika tanpa
+memuat ulang dan tanpa menghilangkan saringan, minat, pencarian,
+atau posisi gulir, lencana merah muda menghitung cerita baru yang
+masuk tampilan aktif selagi membaca jauh di dalam umpan, dan tombol
+itu tidak pernah memerintahkan bot penemuan mencari berita.
 
 Statistiknya hidup: angka hero, lima kotak statistik Tentang (cerita,
 negara, postingan pengunjung, ditemukan otomatis, terkurasi), jumlah

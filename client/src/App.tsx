@@ -439,7 +439,7 @@ const PAGE = {
       ["Do I need an account to read?", "No. The feed is public and free for everyone. No sign-up, no paywall, no tracking — open the page and read. The bottom plus button creates a permanent home-feed post; Create story creates a separate visitor story that every visitor can see for 24 hours before it is deleted. Feed and visitor-story likes and comments are kept separate."],
       ["Are these stories real?", "The permanent feed is: every feed post is a real reported event linked to a named publisher — a UN agency, a zoo, a university, a government — and you can open its source yourself. A 24-hour visitor story with a source link is checked the same way and labelled Source checked. A 24-hour visitor story without a link is that visitor’s own moment, labelled Visitor story · no source link; its title, description, and chip are lightly checked before it goes live, and it is not called verified."],
       ["Where do these stories come from?", "From places across Southeast Asia and other countries where the good news happened."],
-      ["How do All, Indonesia, All countries, and the date buttons work?", "All shows every story and Indonesia shows Indonesian stories. All countries opens the list of countries that have stories, each with its count, so you can choose one country. Today means the current Asia/Jakarta date, 7 days means today and the six previous dates, 30 days means today and the twenty-nine previous dates, and Pick a date means one chosen date. The date buttons follow the date each post was first created in this feed in Asia/Jakarta, including curated, visitor, and automatically discovered posts; the News date on a card is the original source date and the Posted date beside it is the feed date. Country, date, and search can narrow the feed together. All clears the country and date choices while keeping the active search; tapping the active date button again, or its marker cross, clears only the date. The one \u2665 My interests button beside All opens favourite categories and countries saved only on this device; a story matches when its category or country is chosen, the button number counts matching permanent-feed stories live, and All returns to the whole feed without erasing those choices."],
+      ["How do All, Indonesia, All countries, and the date buttons work?", "All shows every story and Indonesia shows Indonesian stories. All countries opens the list of countries that have stories, each with its count, so you can choose one country. Today means the current Asia/Jakarta date, 7 days means today and the six previous dates, 30 days means today and the twenty-nine previous dates, and Pick a date means one chosen date. The date buttons follow the date each post was first created in this feed in Asia/Jakarta, including curated, visitor, and automatically discovered posts; the News date on a card is the original source date and the Posted date beside it is the feed date. Country, date, and search can narrow the feed together. All clears the country and date choices while keeping the active search; tapping the active date button again, or its marker cross, clears only the date. The one \u2665 My interests button beside All opens favourite categories and countries saved only on this device; a story matches when its category or country is chosen, the button number counts matching permanent-feed stories live, and All returns to the whole feed without erasing those choices. The small flower refresh button at the top right of the feed fetches the latest stories already on the server at once, without reloading the page; it never orders the discovery bot to search for news, and the bot keeps its own spaced schedule."],
       ["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"],
     ] as [string, string][],
     ctaHand: "one last thing", ctaH2: "End today on a good note.",
@@ -479,7 +479,7 @@ const PAGE = {
       ["Apakah saya perlu akun untuk membaca?", "Tidak. Umpannya publik dan gratis untuk siapa pun. Tidak ada pendaftaran, tidak ada dinding bayar, dan tidak ada pelacakan — buka halamannya dan baca. Tombol tambah bawah membuat postingan umpan beranda permanen; tombol Buat cerita membuat cerita pengunjung terpisah yang terlihat semua pengunjung selama 24 jam sebelum terhapus. Suka dan komentar umpan serta cerita pengunjung disimpan terpisah."],
       ["Apakah cerita ini nyata?", "Umpan permanennya nyata: setiap postingan umpan adalah peristiwa nyata yang dilaporkan dan tertaut ke penerbit bernama — lembaga PBB, kebun binatang, universitas, pemerintah — dan sumbernya dapat kamu buka sendiri. Cerita pengunjung 24 jam dengan tautan sumber diperiksa dengan cara yang sama dan berlabel Sumber diperiksa. Cerita pengunjung 24 jam tanpa tautan adalah momen pengunjung itu sendiri, berlabel Cerita pengunjung · tanpa tautan sumber; judul, deskripsi, dan kepingnya diperiksa ringan sebelum tayang, dan cerita itu tidak disebut terverifikasi."],
       ["Dari mana saja cerita ini berasal?", "Dari tempat-tempat di Asia Tenggara dan negara lain tempat kabar baik itu terjadi."],
-      ["Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?", "Semua menampilkan semua cerita dan Indonesia menampilkan cerita Indonesia. Semua negara membuka daftar negara yang mempunyai cerita, masing-masing beserta jumlahnya, supaya kamu dapat memilih satu negara. Hari ini berarti tanggal berjalan menurut Asia/Jakarta, 7 hari berarti hari berjalan dan enam tanggal sebelumnya, 30 hari berarti hari berjalan dan dua puluh sembilan tanggal sebelumnya, dan Pilih tanggal berarti satu tanggal pilihan. Tombol tanggal mengikuti tanggal postingan pertama dibuat di umpan ini menurut Asia/Jakarta, termasuk cerita terkurasi, postingan pengunjung, dan postingan yang ditemukan otomatis; tanggal Berita pada kartu adalah tanggal sumber aslinya dan tanggal Diposting di sampingnya adalah tanggal masuk umpan. Negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama. Semua menghapus pilihan negara dan tanggal sambil mempertahankan pencarian yang sedang aktif; mengetuk tombol tanggal aktif lagi, atau tanda silang penandanya, hanya menghapus tanggal. Satu tombol \u2665 Minat saya di samping Semua membuka kategori dan negara kesukaan yang tersimpan hanya di perangkat ini; cerita cocok bila kategorinya atau negaranya dipilih, angka pada tombol menghitung cerita umpan permanen yang cocok secara hidup, dan Semua kembali ke seluruh umpan tanpa menghapus pilihan itu."],
+      ["Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?", "Semua menampilkan semua cerita dan Indonesia menampilkan cerita Indonesia. Semua negara membuka daftar negara yang mempunyai cerita, masing-masing beserta jumlahnya, supaya kamu dapat memilih satu negara. Hari ini berarti tanggal berjalan menurut Asia/Jakarta, 7 hari berarti hari berjalan dan enam tanggal sebelumnya, 30 hari berarti hari berjalan dan dua puluh sembilan tanggal sebelumnya, dan Pilih tanggal berarti satu tanggal pilihan. Tombol tanggal mengikuti tanggal postingan pertama dibuat di umpan ini menurut Asia/Jakarta, termasuk cerita terkurasi, postingan pengunjung, dan postingan yang ditemukan otomatis; tanggal Berita pada kartu adalah tanggal sumber aslinya dan tanggal Diposting di sampingnya adalah tanggal masuk umpan. Negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama. Semua menghapus pilihan negara dan tanggal sambil mempertahankan pencarian yang sedang aktif; mengetuk tombol tanggal aktif lagi, atau tanda silang penandanya, hanya menghapus tanggal. Satu tombol \u2665 Minat saya di samping Semua membuka kategori dan negara kesukaan yang tersimpan hanya di perangkat ini; cerita cocok bila kategorinya atau negaranya dipilih, angka pada tombol menghitung cerita umpan permanen yang cocok secara hidup, dan Semua kembali ke seluruh umpan tanpa menghapus pilihan itu. Tombol segarkan bunga kecil di kanan atas umpan mengambil cerita terbaru yang sudah ada di server seketika, tanpa memuat ulang halaman; tombol itu tidak pernah memerintahkan bot penemuan mencari berita, dan bot tetap bekerja menurut jadwal berjaraknya sendiri."],
       ["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"],
     ] as [string, string][],
     ctaHand: "satu hal terakhir", ctaH2: "Akhiri hari ini dengan catatan baik.",
@@ -497,6 +497,8 @@ const STR = {
   en: {
     allLabel: "All", indonesiaLabel: "Indonesia", hideCountries: "Hide countries", filterGroup: "Feed filters",
     interestBtn: "My interests", interestForMe: "For me", interestNew: "New",
+    refreshFeed: "Refresh feed", refreshUpToDate: "\u2713 Already up to date", refreshFailed: "Could not refresh. Try again.",
+    refreshNewStories: (n: number) => (n === 1 ? "1 new story" : `${n} new stories`),
     interestTitle: "My interests",
     interestIntro: "For the main feed. Your choices are saved only on this device — no account, and nothing is sent to the server. 24-hour visitor stories are not filtered or counted here.",
     interestCatsLabel: "Choose one or more of your interests", interestCountriesLabel: "Favourite countries (choose any number)",
@@ -685,6 +687,8 @@ const STR = {
   id: {
     allLabel: "Semua", indonesiaLabel: "Indonesia", hideCountries: "Sembunyikan negara", filterGroup: "Saringan umpan",
     interestBtn: "Minat saya", interestForMe: "Untuk saya", interestNew: "Baru",
+    refreshFeed: "Segarkan umpan", refreshUpToDate: "\u2713 Sudah paling baru", refreshFailed: "Tidak dapat menyegarkan. Coba lagi.",
+    refreshNewStories: (n: number) => `${n} cerita baru`,
     interestTitle: "Minat saya",
     interestIntro: "Untuk umpan utama. Pilihanmu tersimpan hanya di perangkat ini — tanpa akun, dan tidak ada yang dikirim ke server. Cerita pengunjung 24 jam tidak disaring dan tidak dihitung di sini.",
     interestCatsLabel: "Pilih satu atau beberapa minatmu", interestCountriesLabel: "Negara kesukaan (boleh lebih dari satu)",
@@ -1908,6 +1912,20 @@ export function App() {
   const [interestQuery, setInterestQuery] = useState("");
   const [interestNew, setInterestNew] = useState(false);
   const [interestPulse, setInterestPulse] = useState(false);
+  // Cute flower refresh button (Muiz, 26 Dec 2026): a mini
+  // transparent scalloped flower sticker pinned to the top right
+  // of the main feed, following the screen while cards scroll
+  // beneath it. Its badge counts permanent stories that arrived
+  // in the active filtered view while the reader was deep in the
+  // feed; zero is never written.
+  const [refreshBusy, setRefreshBusy] = useState(false);
+  const [refreshNew, setRefreshNew] = useState(0);
+  const [refreshNote, setRefreshNote] = useState("");
+  const [feedInView, setFeedInView] = useState(false);
+  const refreshNoteTimer = useRef<number | undefined>(undefined);
+  const refreshSeenRef = useRef<{ sig: string; keys: Set<string> } | null>(null);
+  const refreshResetRef = useRef(false);
+  const visibleKeysRef = useRef<string[]>([]);
   useEffect(() => {
     try {
       window.localStorage.setItem(
@@ -2775,16 +2793,102 @@ export function App() {
     const previous = interestScrollRef.current;
     const height = list.offsetHeight;
     interestScrollRef.current = { keys, height };
-    if (!previous || !interestActive || interestOpen || page !== "home") return;
+    if (!previous || interestOpen || page !== "home") return;
     const previousKeys = new Set(previous.keys.split(",").filter(Boolean));
+    const currentKeys = new Set(visibleEntries.map((entry) => entry.key));
     const added = visibleEntries.filter(
       (entry) => !previousKeys.has(entry.key),
     ).length;
+    const removed = [...previousKeys].filter(
+      (key) => !currentKeys.has(key),
+    ).length;
     const delta = height - previous.height;
-    if (added > 0 && added <= 2 && delta > 0 && window.scrollY > 700) {
+    // A fresh card arriving above a deep reader (interest view or
+    // not) must not throw their place away: move by exactly the
+    // height the new card added, before paint. Filter changes,
+    // which remove many keys at once, never take this path.
+    if (
+      added > 0 &&
+      added <= 10 &&
+      removed === 0 &&
+      delta > 0 &&
+      window.scrollY > 700
+    ) {
       window.scrollTo(0, window.scrollY + delta);
     }
-  }, [visibleEntries, interestActive, interestOpen, page]);
+  }, [visibleEntries, interestOpen, page]);
+
+  // Refresh badge life: stories that enter the active filtered
+  // view (same interest, country, date, and search choices) while
+  // the reader is deep in the feed raise the flower badge by
+  // themselves, including arrivals from the 20-second automatic
+  // check. Near the top of the list they are simply seen, so the
+  // baseline follows; changing any filter choice re-baselines
+  // silently, and a story outside the active view never counts.
+  const refreshFilterSig = [
+    interestActive ? interestsSignature(interests) : "",
+    countryKey ?? "",
+    dateFilter ? JSON.stringify(dateFilter) : "",
+    query.trim().toLowerCase(),
+  ].join("|");
+  useEffect(() => {
+    visibleKeysRef.current = visibleEntries.map((entry) => entry.key);
+    if (page !== "home" || !data) return;
+    const keys = visibleKeysRef.current;
+    const listTop = feedListRef.current?.getBoundingClientRect().top ?? 9999;
+    const nearTop = listTop > -260;
+    const previous = refreshSeenRef.current;
+    if (
+      refreshResetRef.current ||
+      !previous ||
+      previous.sig !== refreshFilterSig ||
+      nearTop
+    ) {
+      refreshResetRef.current = false;
+      refreshSeenRef.current = { sig: refreshFilterSig, keys: new Set(keys) };
+      setRefreshNew(0);
+      return;
+    }
+    const added = keys.filter((key) => !previous.keys.has(key)).length;
+    setRefreshNew(added);
+  }, [visibleEntries, refreshFilterSig, page, data]);
+  // Scrolling back near the top by hand also clears the badge:
+  // the new stories are in front of the reader now.
+  useEffect(() => {
+    if (refreshNew === 0) return;
+    const onScroll = () => {
+      const listTop = feedListRef.current?.getBoundingClientRect().top ?? 9999;
+      if (listTop > -260) {
+        refreshSeenRef.current = {
+          sig: refreshFilterSig,
+          keys: new Set(visibleKeysRef.current),
+        };
+        setRefreshNew(0);
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [refreshNew, refreshFilterSig]);
+  // The flower only follows the main feed itself: it appears once
+  // the feed section reaches the upper screen and leaves again
+  // when the About section takes over.
+  useEffect(() => {
+    if (page !== "home") {
+      setFeedInView(false);
+      return;
+    }
+    const section = document.getElementById("feed");
+    if (!section || !("IntersectionObserver" in window)) {
+      setFeedInView(page === "home");
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => setFeedInView(entries.some((entry) => entry.isIntersecting)),
+      { rootMargin: "-70px 0px -55% 0px" },
+    );
+    io.observe(section);
+    return () => io.disconnect();
+  }, [page]);
 
   // Foto-cepat experiment only. The first three visible cards load
   // eagerly in renderPost; the next six are prefetched one by one
@@ -3835,6 +3939,66 @@ export function App() {
     setInterestActive(false);
     setInterestNew(false);
   }
+  // Flower refresh: fetch the latest permanent feed and 24-hour
+  // stories already on the server at once, without reloading and
+  // without losing filter, interest, search, language, or scroll
+  // place. It never orders the discovery bot to search; the bot
+  // keeps its own spaced schedule. A failed fetch keeps the last
+  // correct data on screen and says so beside the button.
+  function showRefreshNote(message: string) {
+    setRefreshNote(message);
+    window.clearTimeout(refreshNoteTimer.current);
+    refreshNoteTimer.current = window.setTimeout(
+      () => setRefreshNote(""),
+      2600,
+    );
+  }
+  async function pressFeedRefresh() {
+    if (refreshBusy) return;
+    const hadBadge = refreshNew > 0;
+    const beforePosts = new Set((data?.calendarPosts ?? []).map((post) => post.id));
+    const beforeReels = new Set((reelData?.reels ?? []).map((reel) => reel.id));
+    setRefreshBusy(true);
+    setRefreshNote("");
+    try {
+      const [feedResult, reelsResult] = await Promise.allSettled([
+        api.listFeed({ token }),
+        api.listReels({ token }),
+      ]);
+      let changed = false;
+      if (feedResult.status === "fulfilled") {
+        queryClient.setQueryData(["feed", token], feedResult.value);
+        changed =
+          changed ||
+          feedResult.value.calendarPosts.some(
+            (post) => !beforePosts.has(post.id),
+          ) ||
+          feedResult.value.calendarPosts.length !== beforePosts.size;
+      }
+      if (reelsResult.status === "fulfilled") {
+        queryClient.setQueryData(["reels", token], reelsResult.value);
+        changed =
+          changed ||
+          reelsResult.value.reels.some((reel) => !beforeReels.has(reel.id));
+      }
+      if (feedResult.status === "rejected" || reelsResult.status === "rejected") {
+        showRefreshNote(t.refreshFailed);
+        return;
+      }
+      if (hadBadge) {
+        // The reader asked for the new stories: glide up to them
+        // and clear the badge; the next data arrival re-baselines.
+        refreshResetRef.current = true;
+        setRefreshNew(0);
+        glideToFeedStart();
+      } else if (!changed) {
+        showRefreshNote(t.refreshUpToDate);
+      }
+    } finally {
+      setRefreshBusy(false);
+    }
+  }
+
   // The one interest button: no choices yet opens the panel;
   // choices saved but the view off turns the view on; tapping the
   // active button opens the panel to change the choices.
@@ -9489,6 +9653,99 @@ export function App() {
           </div>
         )}
       </SheetDialog>
+
+      {page === "home" && (
+        <>
+          <button
+            type="button"
+            className={`feed-refresh${refreshBusy ? " busy" : ""}${
+              feedInView &&
+              !interestOpen &&
+              !createOpen &&
+              !infoOpen &&
+              !detail &&
+              !commentStory &&
+              !shareStoryState &&
+              shareReelId === null &&
+              !storyOpen &&
+              !reelViewerState &&
+              !legacyViewerStory &&
+              !deleteTarget &&
+              !reelDeleteTarget &&
+              !commentDeleteTarget
+                ? " show"
+                : ""
+            }`}
+            aria-label={
+              refreshNew > 0
+                ? `${t.refreshFeed} \u00b7 ${t.refreshNewStories(refreshNew)}`
+                : t.refreshFeed
+            }
+            title={t.refreshFeed}
+            aria-busy={refreshBusy}
+            disabled={refreshBusy}
+            onClick={() => void pressFeedRefresh()}
+          >
+            <svg
+              className="feed-refresh-flower"
+              viewBox="-1 -1 50 50"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id="feed-refresh-pastel" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="#a7f3c9" stopOpacity="0.82" />
+                  <stop offset="0.55" stopColor="#fff6d8" stopOpacity="0.78" />
+                  <stop offset="1" stopColor="#ffe89a" stopOpacity="0.82" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M20.6 4.3 Q24.0 0.8 27.4 4.3 Q30.7 7.7 35.6 7.7 Q40.4 7.6 40.3 12.4 Q40.3 17.3 43.7 20.6 Q47.2 24.0 43.7 27.4 Q40.3 30.7 40.3 35.6 Q40.4 40.4 35.6 40.3 Q30.7 40.3 27.4 43.7 Q24.0 47.2 20.6 43.7 Q17.3 40.3 12.4 40.3 Q7.6 40.4 7.7 35.6 Q7.7 30.7 4.3 27.4 Q0.8 24.0 4.3 20.6 Q7.7 17.3 7.7 12.4 Q7.6 7.6 12.4 7.7 Q17.3 7.7 20.6 4.3 Z"
+                fill="url(#feed-refresh-pastel)"
+                stroke="#14532d"
+                strokeWidth="1.7"
+                strokeLinejoin="round"
+              />
+              <ellipse cx="17" cy="13" rx="7" ry="4" fill="#ffffff" opacity="0.38" transform="rotate(-24 17 13)" />
+              <circle cx="14.5" cy="31.5" r="1.7" fill="#f9a8d4" opacity="0.85" />
+              <circle cx="33.5" cy="31.5" r="1.7" fill="#f9a8d4" opacity="0.85" />
+            </svg>
+            <svg
+              className="feed-refresh-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                d="M5.6 9.6 A7 7 0 0 1 17.6 6.4"
+                fill="none"
+                stroke="#14532d"
+                strokeWidth="2.9"
+                strokeLinecap="round"
+              />
+              <path d="M19.1 3.2 L19.4 8.7 L14.1 7.5 Z" fill="#14532d" />
+              <path
+                d="M18.4 14.4 A7 7 0 0 1 6.4 17.6"
+                fill="none"
+                stroke="#14532d"
+                strokeWidth="2.9"
+                strokeLinecap="round"
+              />
+              <path d="M4.9 20.8 L4.6 15.3 L9.9 16.5 Z" fill="#14532d" />
+            </svg>
+            {refreshNew > 0 && (
+              <span className="feed-refresh-badge" aria-hidden="true">
+                {refreshNew}
+              </span>
+            )}
+          </button>
+          <div
+            className={refreshNote ? "feed-refresh-note show" : "feed-refresh-note"}
+            role="status"
+            aria-live="polite"
+          >
+            {refreshNote}
+          </div>
+        </>
+      )}
 
       <div className={toast ? "toast show" : "toast"} role="status">
         {toast}
