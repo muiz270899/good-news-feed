@@ -61,8 +61,13 @@ export interface VisitorReel {
   countryEn: string;
   countryId: string;
   region: "id" | "sea" | "world";
-  sourceUrl: string;
-  photoUrl: string;
+  /** Null on a visitor's own story shared without a source link. */
+  sourceUrl: string | null;
+  /** True only when a pasted source link passed the checker bot and
+   * photo match. A no-link story is never verified. */
+  sourceChecked: boolean;
+  photoUrl: string | null;
+  bgColor: string | null;
   photoCredit: string | null;
   category: string | null;
   authorName: string | null;
@@ -167,6 +172,44 @@ export interface CreateContentArgs {
   photoMatch: { sessionId: string; candidateIndex: number; score: number };
 }
 
+// Camera-first 24-hour visitor story (Muiz, 26 Dec 2026): caption
+// and place may be empty, no headline is forced, and the source link
+// is optional. With a link, photoMatch proves the photo came from
+// that source page. Without a link, photoData carries the visitor's
+// own compressed photo and the story is labelled as having no
+// source link. The permanent feed post args above are unchanged.
+export interface CreateReelArgs {
+  token: string;
+  title: string;
+  body: string;
+  place: string;
+  countryCode: string;
+  countryKey: string;
+  countryEn: string;
+  countryId: string;
+  region: "id" | "sea" | "world";
+  sourceUrl: string;
+  intent?:
+    | "good-moment"
+    | "helping"
+    | "nature"
+    | "family"
+    | "animals-plants"
+    | "small-win"
+    | "health"
+    | "learning"
+    | "food-harvest"
+    | "places"
+    | "creativity"
+    | "sport"
+    | "community-teamwork"
+    | "grateful";
+  intentLabel?: string;
+  bgColor?: "green" | "blue" | "yellow" | "pink" | "purple" | "cream";
+  photoMatch?: { sessionId: string; candidateIndex: number; score: number };
+  photoData?: { dataBase64: string; mimeType: string };
+}
+
 export interface PhotoCandidate {
   index: number;
   credit: string;
@@ -201,8 +244,8 @@ interface ActionMap {
   deleteComment: { args: { token: string; id: number }; response: { ok: true } };
   listReels: { args: { token: string }; response: ListReelsResponse };
   createReel: {
-    args: CreateContentArgs;
-    response: { id: number; expiresAt: string };
+    args: CreateReelArgs;
+    response: { id: number; expiresAt: string; sourceChecked: boolean };
   };
   deleteReel: { args: { token: string; id: number }; response: { ok: true } };
   toggleReelLike: {

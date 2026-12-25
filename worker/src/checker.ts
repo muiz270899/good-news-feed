@@ -1227,3 +1227,65 @@ export async function checkerBot(
     categorySource: evidence.category ? "evidence" : "none",
   };
 }
+
+// Light good-news check for 24-hour visitor stories (Muiz, 26 Dec
+// 2026): making a story must stay effortless, so only a caption or
+// intent chip that is CLEARLY not a good thing — violence, death or
+// tragedy as the main content, hate, sexual content, scams,
+// gambling, advertising or spam — is rejected before it goes live.
+// Anything doubtful, short, emoji-only, or chip-only passes as a
+// visitor story; nobody is asked to explain again and again. The bot
+// judges the caption and chip (and the source page when a link is
+// given, through checkerBot above); it does not reliably judge the
+// camera photo itself, and About/FAQ say so honestly.
+export const VISITOR_STORY_REJECT_MESSAGE =
+  "Cerita ini belum dapat tayang karena keterangannya jelas bukan hal baik. Ubah keterangannya menjadi momen baik, lalu ketuk Bagikan 24 jam lagi — foto dan isianmu tetap utuh.";
+
+const CLEAR_BAD_PATTERNS: RegExp[] = [
+  /\b(judi|slot gacor|togel|casino|kasino|betting|taruhan bola|situs judi)\b/i,
+  /\b(porno|porn|bokep|video mesum|open bo)\b/i,
+  /\b(pinjaman online|pinjol|klik link|click here to win|menang besar|hadiah gratis|free money|earn money fast|penghasilan cepat tanpa modal)\b/i,
+  /\b(bunuh dia|bunuh mereka|kill them|kill him|kill her|pembunuhan sadis|mayat bergelimpangan|korban tewas|banyak yang mati)\b/i,
+  /\b(beli sekarang|buy now|promo besar|diskon besar|order sekarang|wa\.me\/|t\.me\/)/i,
+];
+
+export async function checkVisitorStoryText(
+  ai: AiRunner | undefined,
+  config: Config,
+  caption: string,
+  intentLabel: string,
+): Promise<void> {
+  const text = `${intentLabel} ${caption}`.trim();
+  if (!text) return;
+  if (CLEAR_BAD_PATTERNS.some((pattern) => pattern.test(text))) {
+    throw new Error(VISITOR_STORY_REJECT_MESSAGE);
+  }
+  // Emoji-only or very short captions pass without a model call:
+  // doubtful is allowed, only the clearly bad is stopped.
+  const letters = text.replace(/[^\p{L}\p{N}]/gu, "");
+  if (letters.length < 12 || !ai || !checkerConfigured(ai, config)) return;
+  try {
+    const payload = (await ai.run(config.checkerModel as string, {
+      messages: [
+        {
+          role: "system",
+          content:
+            "You guard a good-news feed's 24-hour visitor stories. Reply with exactly CLEAR_BAD only when the caption is clearly violence, death or tragedy as the main content, hate toward a group, sexual content, a scam, gambling, or advertising/spam. Ordinary sad moments, short or ambiguous captions, and anything merely unclear are OK. Reply with exactly OK otherwise. One word only.",
+        },
+        { role: "user", content: text.slice(0, 400) },
+      ],
+      temperature: 0,
+      max_tokens: 8,
+    })) as { response?: unknown; choices?: { message?: { content?: unknown } }[] };
+    const content = payload?.response ?? payload?.choices?.[0]?.message?.content;
+    if (typeof content === "string" && /\bCLEAR_BAD\b/.test(content)) {
+      throw new Error(VISITOR_STORY_REJECT_MESSAGE);
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message === VISITOR_STORY_REJECT_MESSAGE) {
+      throw error;
+    }
+    // Model unavailable: the deterministic clear-bad gate above has
+    // already run, and doubtful stories are allowed by design.
+  }
+}

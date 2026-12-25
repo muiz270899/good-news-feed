@@ -919,7 +919,8 @@ try {
     (await readFile(join(root, "migrations/0002_photo_credit.sql"), "utf8")) +
     (await readFile(join(root, "migrations/0003_bot_category.sql"), "utf8")) +
     (await readFile(join(root, "migrations/0004_auto_discovery.sql"), "utf8")) +
-    (await readFile(join(root, "migrations/0005_ready_queue.sql"), "utf8"));
+    (await readFile(join(root, "migrations/0005_ready_queue.sql"), "utf8")) +
+    (await readFile(join(root, "migrations/0006_text_story.sql"), "utf8"));
 
   const ownerToken = `owner-test-${randomUUID()}-${randomUUID()}`;
   d1 = new LocalD1(join(tmp, "test.db"), migrationSql);
@@ -1756,6 +1757,418 @@ try {
     { "x-purge-secret": "purge-test-secret" },
   );
   assert(purgeOpen.status === 200, "purge endpoint works with the secret");
+  // 6. Camera-first 24-hour visitor story (Muiz, 26 Dec 2026):
+  // optional title, optional description, one-tap intent chip,
+  // optional source link, light good-news check before going live.
+  // A different visitor network address, so the retained per-address
+  // creation rate limit (already exercised above) does not mask the
+  // story rules under test here.
+  const storyApi = (name, args) =>
+    api(name, args, { "cf-connecting-ip": "203.0.113.7" });
+  const storyArgs = (overrides = {}) => ({
+    token: tokenA,
+    title: "",
+    body: "",
+    place: "",
+    countryCode: "JP",
+    countryKey: "japan",
+    countryEn: "Japan",
+    countryId: "Jepang",
+    region: "world",
+    sourceUrl: "",
+    photoData: PHOTO,
+    ...overrides,
+  });
+  const feedBeforeStories = await api("listFeed", { token: tokenB });
+  const feedCountBefore =
+    feedBeforeStories.json.posts.length +
+    feedBeforeStories.json.calendarPosts.length;
+
+  // Fastest path: photo only, no title, no description, no chip, no
+  // link. Still publishes as the visitor's own story, never verified.
+  const fastest = await storyApi("createReel", storyArgs());
+  assert(
+    fastest.status === 200 && fastest.json.sourceChecked === false,
+    "fastest path photo-only no-link story publishes without source check",
+  );
+  let storyList = await api("listReels", { token: tokenB });
+  assert(
+    storyList.json.reels[0]?.id === fastest.json.id,
+    "newest visitor story is first in the list without reloading",
+  );
+  const fastestSeen = storyList.json.reels[0];
+  assert(
+    fastestSeen.sourceUrl === null &&
+      fastestSeen.sourceChecked === false &&
+      fastestSeen.category === null &&
+      fastestSeen.photoCredit === null &&
+      fastestSeen.region === "world" &&
+      fastestSeen.countryKey === "japan",
+    "no-link story is unlabelled-verified: no source, no bot credit, region from country",
+  );
+  assert(
+    new Date(fastestSeen.expiresAt).getTime() -
+      new Date(fastestSeen.createdAt).getTime() ===
+      86_400_000 &&
+      fastest.json.expiresAt === fastestSeen.expiresAt,
+    "confirmation expiry equals upload plus exactly 24 hours",
+  );
+
+  // Chip only: intent becomes body/title and starting category.
+  const chipOnly = await storyApi("createReel",
+    storyArgs({
+      countryCode: "ID",
+      countryKey: "indonesia",
+      countryEn: "Indonesia",
+      countryId: "Indonesia",
+      region: "id",
+      intent: "helping",
+      intentLabel: "Membantu sesama",
+    }),
+  );
+  assert(chipOnly.status === 200, "chip-only story publishes");
+  storyList = await api("listReels", { token: tokenB });
+  const chipSeen = storyList.json.reels.find((r) => r.id === chipOnly.json.id);
+  assert(
+    chipSeen.title === "Membantu sesama" &&
+      chipSeen.body === "Membantu sesama" &&
+      chipSeen.category === "community" &&
+      chipSeen.region === "id",
+    "intent chip becomes the story intent and starting category",
+  );
+
+  // One of the eight extra chips behind More also works alone.
+  const healthChip = await storyApi(
+    "createReel",
+    storyArgs({ intent: "health", intentLabel: "Kesehatan dan semangat" }),
+  );
+  assert(healthChip.status === 200, "extra More chip story publishes");
+  storyList = await api("listReels", { token: tokenB });
+  const healthSeen = storyList.json.reels.find((r) => r.id === healthChip.json.id);
+  assert(
+    healthSeen.title === "Kesehatan dan semangat" &&
+      healthSeen.category === "health",
+    "extra chip becomes intent and starting category",
+  );
+
+  // Title + description + emoji, only title, only description.
+  const titled = await storyApi("createReel",
+    storyArgs({
+      title: "Panen pagi ini 🌱",
+      body: "Tetangga ikut membantu memanen. 😊 #gotongroyong",
+      intent: "helping",
+      intentLabel: "Membantu sesama",
+    }),
+  );
+  const onlyTitle = await storyApi("createReel",
+    storyArgs({ title: "Judul saja yang baik" }),
+  );
+  const onlyBody = await storyApi("createReel",
+    storyArgs({ body: "Deskripsi saja tentang taman yang bersih." }),
+  );
+  assert(
+    titled.status === 200 && onlyTitle.status === 200 && onlyBody.status === 200,
+    "title+description, only title, and only description all publish",
+  );
+  storyList = await api("listReels", { token: tokenB });
+  const titledSeen = storyList.json.reels.find((r) => r.id === titled.json.id);
+  const onlyTitleSeen = storyList.json.reels.find((r) => r.id === onlyTitle.json.id);
+  const onlyBodySeen = storyList.json.reels.find((r) => r.id === onlyBody.json.id);
+  assert(
+    titledSeen.title === "Panen pagi ini 🌱" &&
+      titledSeen.body === "Tetangga ikut membantu memanen. 😊 #gotongroyong",
+    "filled title and description with emoji are stored exactly",
+  );
+  assert(
+    onlyTitleSeen.title === "Judul saja yang baik" && onlyTitleSeen.body === "",
+    "only-title story keeps its title and empty description",
+  );
+  assert(
+    onlyBodySeen.title === "Deskripsi saja tentang taman yang bersih." &&
+      onlyBodySeen.body === "Deskripsi saja tentang taman yang bersih.",
+    "only-description story derives its display title from the description",
+  );
+
+  // Description boundary: 320 accepted, 321 rejected.
+  const body320 = await storyApi("createReel",
+    storyArgs({ body: "baik ".repeat(64).trim().padEnd(320, "x") }),
+  );
+  const body321 = await storyApi("createReel",
+    storyArgs({ body: "x".repeat(321) }),
+  );
+  assert(body320.status === 200, "320-character description is accepted");
+  assert(body321.status === 400, "321-character description is rejected");
+
+  // Clearly bad title or description is rejected before going live,
+  // and stored nowhere. Emoji-only passes.
+  const badTitle = await storyApi("createReel",
+    storyArgs({ title: "Judi online slot gacor menang besar" }),
+  );
+  const badBody = await storyApi("createReel",
+    storyArgs({ body: "Promo besar, beli sekarang, klik link ini" }),
+  );
+  const emojiOnly = await storyApi("createReel", storyArgs({ body: "🌱😊✨" }));
+  assert(
+    badTitle.status === 400 && badTitle.json.error.includes("jelas bukan hal baik"),
+    "clearly bad title is rejected before going live",
+  );
+  assert(
+    badBody.status === 400 && badBody.json.error.includes("jelas bukan hal baik"),
+    "clearly bad description is rejected before going live",
+  );
+  assert(emojiOnly.status === 200, "emoji-only story passes the light check");
+  storyList = await api("listReels", { token: tokenB });
+  assert(
+    !storyList.json.reels.some((r) => r.title.includes("Judi online")) &&
+      !storyList.json.reels.some((r) => r.body.includes("klik link")),
+    "rejected clearly-bad stories are stored nowhere",
+  );
+
+  // Filled link that fails never silently becomes a no-link story.
+  const reelCountBeforeBadLink = storyList.json.reels.length;
+  const invalidLink = await storyApi("createReel",
+    storyArgs({ sourceUrl: "javascript:alert(1)", photoData: undefined }),
+  );
+  const unmatchedLink = await storyApi("createReel",
+    storyArgs({ sourceUrl: `${sourceBase}/good-news`, photoData: undefined }),
+  );
+  assert(invalidLink.status === 400, "invalid filled source link is rejected");
+  assert(
+    unmatchedLink.status === 400,
+    "filled source link without a matched photo is rejected",
+  );
+  storyList = await api("listReels", { token: tokenB });
+  assert(
+    storyList.json.reels.length === reelCountBeforeBadLink,
+    "failed filled-link stories are not stored as no-link stories",
+  );
+
+  // With a valid link and matched photo: source checked.
+  const checkedSession = await storyApi("photoCandidates", {
+    token: tokenA,
+    sourceUrl: `${sourceBase}/good-news`,
+  });
+  assert(checkedSession.status === 200, "photo-source bot opens a candidate session for the checked story");
+  const checkedStory = await storyApi(
+    "createReel",
+    contentArgs(tokenA, "Cerita sumber diperiksa", `${sourceBase}/good-news`, {
+      sessionId: checkedSession.json.sessionId,
+      candidateIndex: 0,
+      score: 0.999,
+    }),
+  );
+  assert(
+    checkedStory.status === 200 && checkedStory.json.sourceChecked === true,
+    "valid link plus matched photo becomes source checked",
+  );
+  storyList = await api("listReels", { token: tokenB });
+  const checkedSeen = storyList.json.reels.find((r) => r.id === checkedStory.json.id);
+  assert(
+    checkedSeen.sourceChecked === true &&
+      checkedSeen.sourceUrl === `${sourceBase}/good-news` &&
+      checkedSeen.photoCredit === "Dokumentasi Warga Sungai",
+    "source-checked story carries source link and bot credit",
+  );
+
+  // Invalid photo bytes on the no-link path are rejected.
+  const fakePhoto = await storyApi("createReel",
+    storyArgs({
+      photoData: {
+        dataBase64: Buffer.from("not an image at all").toString("base64"),
+        mimeType: "image/jpeg",
+      },
+    }),
+  );
+  assert(fakePhoto.status === 400, "non-image photo bytes are rejected");
+
+  // Permanent feed counts never move because of 24-hour stories, and
+  // the permanent feed still requires its source link.
+  const feedAfterStories = await api("listFeed", { token: tokenB });
+  assert(
+    feedAfterStories.json.posts.length +
+      feedAfterStories.json.calendarPosts.length ===
+      feedCountBefore,
+    "24-hour stories never change permanent feed counts",
+  );
+  const feedNoSource = await storyApi("createPost", {
+    ...contentArgs(tokenA, "Umpan tanpa sumber", ""),
+  });
+  assert(
+    feedNoSource.status === 400,
+    "permanent feed post without a source link is still rejected",
+  );
+
+
+  // Text-only stories (Muiz, 26 Dec 2026): photo optional, writing
+  // on a chosen background colour, at least one of title,
+  // description, emoji, or chip required.
+  const textArgs = (overrides = {}) =>
+    storyArgs({ photoData: undefined, bgColor: "blue", ...overrides });
+  const textChip = await storyApi(
+    "createReel",
+    textArgs({ intent: "grateful", intentLabel: "Syukur hari ini" }),
+  );
+  const textTitle = await storyApi(
+    "createReel",
+    textArgs({ title: "Judul tulisan saja", bgColor: "pink" }),
+  );
+  const textBody = await storyApi(
+    "createReel",
+    textArgs({ body: "Deskripsi tulisan saja tentang pagi yang tenang." }),
+  );
+  const textEmoji = await storyApi(
+    "createReel",
+    textArgs({ body: "🌱😊✨", bgColor: "yellow" }),
+  );
+  assert(
+    textChip.status === 200 &&
+      textTitle.status === 200 &&
+      textBody.status === 200 &&
+      textEmoji.status === 200,
+    "text-only chip, title, description, and emoji stories all publish",
+  );
+  storyList = await api("listReels", { token: tokenB });
+  const textChipSeen = storyList.json.reels.find((r) => r.id === textChip.json.id);
+  const textTitleSeen = storyList.json.reels.find((r) => r.id === textTitle.json.id);
+  assert(
+    textChipSeen.photoUrl === null &&
+      textChipSeen.bgColor === "blue" &&
+      textChipSeen.title === "Syukur hari ini" &&
+      textChipSeen.sourceChecked === false &&
+      textTitleSeen.bgColor === "pink",
+    "text story carries its chosen background colour and no photo",
+  );
+  assert(
+    storyList.json.reels[0]?.id === textEmoji.json.id,
+    "newest text story is first in its country list",
+  );
+  const textEmpty = await storyApi("createReel", textArgs());
+  assert(
+    textEmpty.status === 400 &&
+      textEmpty.json.error.includes("pilih satu keping dahulu"),
+    "completely empty text story is rejected with the friendly message",
+  );
+  const textBad = await storyApi(
+    "createReel",
+    textArgs({ title: "Judi online slot gacor", body: "klik link menang besar" }),
+  );
+  assert(
+    textBad.status === 400 && textBad.json.error.includes("jelas bukan hal baik"),
+    "clearly bad text story without photo is rejected before going live",
+  );
+  const badColor = await storyApi(
+    "createReel",
+    textArgs({ title: "Warna bebas", bgColor: "red; background:url(evil)" }),
+  );
+  assert(badColor.status === 400, "free-form background colour is rejected");
+  // Text-only with a link: source page checked, no photo match, no
+  // photo credit. A failing link rejects and stores nothing.
+  const textChecked = await storyApi(
+    "createReel",
+    textArgs({
+      title: "Tulisan dengan sumber",
+      sourceUrl: `${sourceBase}/good-news`,
+      bgColor: "cream",
+    }),
+  );
+  assert(
+    textChecked.status === 200 && textChecked.json.sourceChecked === true,
+    "text story with a passing source link becomes source checked",
+  );
+  storyList = await api("listReels", { token: tokenB });
+  const textCheckedSeen = storyList.json.reels.find(
+    (r) => r.id === textChecked.json.id,
+  );
+  assert(
+    textCheckedSeen.photoUrl === null &&
+      textCheckedSeen.photoCredit === null &&
+      textCheckedSeen.category === "environment" &&
+      textCheckedSeen.bgColor === "cream",
+    "source-checked text story has bot category and no photo credit",
+  );
+  const textBadLink = await storyApi(
+    "createReel",
+    textArgs({
+      title: "Tulisan tautan buruk",
+      sourceUrl: `${sourceBase}/bad-news`,
+    }),
+  );
+  assert(
+    textBadLink.status === 400,
+    "text story with a failing source link is rejected, not stored unchecked",
+  );
+  storyList = await api("listReels", { token: tokenB });
+  assert(
+    !storyList.json.reels.some((r) => r.title === "Tulisan tautan buruk"),
+    "failed-link text story is stored nowhere",
+  );
+  const textOtherDelete = await api("deleteReel", {
+    token: tokenB,
+    id: textChip.json.id,
+  });
+  assert(
+    textOtherDelete.status === 400,
+    "another visitor cannot delete a text story",
+  );
+  const textOwnDelete = await api("deleteReel", {
+    token: tokenA,
+    id: textChip.json.id,
+  });
+  assert(textOwnDelete.status === 200, "creator deletes their text story");
+  for (const id of [
+    textTitle.json.id,
+    textBody.json.id,
+    textEmoji.json.id,
+    textChecked.json.id,
+  ]) {
+    d1.exec("UPDATE reels SET expires_at = ? WHERE id = ?", [
+      Date.now() - 1000,
+      id,
+    ]);
+  }
+  await runCron();
+  storyList = await api("listReels", { token: tokenB });
+  assert(
+    !storyList.json.reels.some((r) =>
+      [textTitle.json.id, textBody.json.id, textEmoji.json.id, textChecked.json.id].includes(r.id),
+    ),
+    "expired text stories are purged after 24 hours",
+  );
+
+  // Only the creator can delete; expiry purges the rest.
+  const otherDelete = await api("deleteReel", {
+    token: tokenB,
+    id: fastest.json.id,
+  });
+  assert(otherDelete.status === 400, "another visitor cannot delete the story");
+  const ownDelete = await api("deleteReel", {
+    token: tokenA,
+    id: fastest.json.id,
+  });
+  assert(ownDelete.status === 200, "creator deletes their own story");
+  for (const id of [
+    chipOnly.json.id,
+    healthChip.json.id,
+    titled.json.id,
+    onlyTitle.json.id,
+    onlyBody.json.id,
+    body320.json.id,
+    emojiOnly.json.id,
+    checkedStory.json.id,
+  ]) {
+    d1.exec("UPDATE reels SET expires_at = ? WHERE id = ?", [
+      Date.now() - 1000,
+      id,
+    ]);
+  }
+  await runCron();
+  storyList = await api("listReels", { token: tokenB });
+  assert(
+    storyList.json.reels.length === 0 &&
+      d1.count("SELECT COUNT(*) AS n FROM reels") === 0,
+    "expired camera-first stories are purged after 24 hours",
+  );
+
 
   // Every permanent post stays in the index even beyond the latest 200
   // cards: seed 205 old permanent posts directly in the local test

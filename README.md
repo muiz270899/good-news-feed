@@ -26,13 +26,36 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
 - **Visitor posts:** the green plus button creates a permanent home-feed
   post. It appears as a feed card for every visitor, can be searched, liked,
   commented on, shared, and saved, and never expires.
-- **24-hour visitor stories:** the Create story button is the only way to
-  make a visitor story. A visitor story is a photo and text, not a video.
-  It appears only in its origin country's visitor-story list, is visible to
-  every visitor without an account, shows its own remaining time inside the
-  story, and is deleted automatically — photo, likes, and comments
-  included — exactly 24 hours after it was created. Visitor stories never
-  become feed cards, and feed posts never enter the visitor stories.
+- **24-hour visitor stories (camera first, effortless):** Create story
+  opens Take a photo / Choose a photo / Write only directly, never an
+  empty form. A photo is optional: Write only shows the words on a
+  chosen background colour (green, blue, yellow, pink, purple, or
+  cream, from a server allowlist, never visitor CSS), and a story
+  without a photo needs at least a title, a description, an emoji, or
+  one chip. With a source link and no photo, the bot checks the source
+  page itself, there is no photo match and no photo credit, and the
+  story is labelled Source checked only when that page passes. The
+  full-photo preview shows an optional Title, an optional Description
+  (320 characters, emoji can be inserted into whichever field is
+  focused), one-tap good-intent chips — six shown directly (A good
+  moment today, Helping others, Beautiful nature, Family and friends,
+  Animals and plants, A small win) and eight more behind a More button
+  (Health and energy, Learning something new, Food and harvest, Places
+  and journeys, Creativity and making, Sport and movement, Community
+  and teamwork, Grateful today), one chip at most, always optional, a small country chip guessed from the browser time zone
+  or language or remembered from the visitor's last choice on their own
+  device (one tap to change, no precise-location permission), a folded
+  optional source link, and one big Share for 24 hours button. The
+  fastest path is photo, then Share. After sharing, a friendly
+  confirmation names the exact disappearance time (upload + 24 hours)
+  and the story appears first in its origin country's visitor-story
+  list without reloading; country circles follow the newest story.
+  A visitor story is a photo and text, not a video. It is visible to
+  every visitor without an account, shows its remaining time, and is
+  deleted automatically — photo, likes, and comments included —
+  exactly 24 hours after it was created. Only its creator can delete it
+  early. Visitor stories never become feed cards and never enter the
+  permanent feed counts.
 - **One shared database:** every visitor reads the same D1 database, so a
   post created by one visitor is visible to all, and when its creator
   deletes it (with a Cancel/Delete confirmation), it disappears for
@@ -67,15 +90,38 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   without a reload; the marker always reads STATISTICS LIVE with a
   pulsing green dot, and if one check fails the last correct numbers stay
   while the next check retries.
-- **Checker bot:** before a visitor post or visitor story is published, a bot opens
-  the submitted source link, extracts the readable text, and asks
-  Workers AI whether that page itself is good news. The headline, body, and
-  place written by the visitor are not examined as good news. If the source cannot be
-  read, is not good news, or the verdict is unclear or unavailable, the
-  submission is rejected visibly in the form and nothing is stored — it is
-  never let through unchecked.
-- **Photo-source bot:** the visitor photo must be taken directly from the
-  entered good-news source link. The form states this on the photo box,
+- **Checker bot — permanent feed strict, 24-hour story light:** a
+  permanent visitor feed post still requires a source link: the bot
+  opens it, extracts the readable text, and asks Workers AI whether
+  that page itself is good news; the photo must match that page (next
+  bullet) and the bot writes the credit and category. If the source
+  cannot be read, is not good news, or the verdict is unclear or
+  unavailable, the post is rejected visibly and nothing is stored.
+  A 24-hour visitor story may leave the source link empty. With a link,
+  the same source and photo check applies and the story is labelled
+  "Source checked" with the bot's credit and category; a filled link
+  that fails is rejected visibly with a one-tap choice to clear the
+  link and share as the visitor's own story instead — it never
+  silently becomes a no-link story. Without a link it is the visitor's
+  own story, labelled "Visitor story · no source link", category from
+  the intent chip (or "From you"), credit "Visitor photo", region from
+  the chosen country, and it is never called verified. Before any
+  24-hour story goes live, a light check reads its title, description,
+  and intent chip (and the source page when a link is given): only
+  something clearly not a good thing — violence, death or tragedy as
+  the main content, hate, sexual content, scams, gambling, advertising
+  or spam — is rejected before going live, with every field intact to
+  edit. Doubtful, short, empty, emoji-only, and chip-only stories pass
+  without extra forms. Honest limit: the bot judges those words and
+  the source page when given; it does not reliably judge the camera
+  photo itself, and there is no report button or owner review queue
+  yet.
+- **Photo-source bot (permanent feed, and 24-hour stories with a
+  link):** the visitor photo must be taken directly from the
+  entered good-news source link. A no-link 24-hour story instead
+  stores the visitor's own compressed photo after the server verifies
+  its size limit and image magic bytes; it is credited "Visitor
+  photo", never as a source photo. The form states this on the photo box,
   with an exclamation button opening the full rule. The bot collects the
   article images of the source page (any one of them may be used; logos,
   icons, and related-story thumbnails do not count), the browser
@@ -275,7 +321,7 @@ bot cannot judge the source. That fail-closed behaviour is intended.
 
 Verified locally on 26 December 2026: typecheck passes;
 `scripts/test-local.mjs` passes 447 checks, `scripts/test-discovery.mjs`
-passes 71 checks (normalised-address, same-event, similar-title, and
+passes 70 checks (normalised-address, same-event, similar-title, and
 same-photo duplicates, concurrent insertion creating one card, the
 ten-a-day cap, the spaced one-at-a-time schedule with late catch-up of
 at most two, prefilter rejections, a 403 feed not stopping an attempt,
@@ -403,14 +449,36 @@ bot tidak mencapai sepuluh sendiri pada hari itu.
 tombol Read story membuka konteks isi berita yang lebih lengkap dalam
 bahasa Inggris dan bahasa Indonesia, dan teksnya dapat digulir ke bawah dan
 ke atas. Tombol tambah hijau membuat postingan umpan permanen, sedangkan
-tombol Buat cerita membuat cerita pengunjung (foto dan tulisan, bukan video)
-yang terhapus otomatis tepat 24 jam sesudah dibuat. Semua pengunjung membaca satu basis data D1 yang sama, sehingga
+tombol Buat cerita langsung membuka Ambil foto/Pilih foto/Tulis saja:
+foto boleh kosong, Tulis saja menampilkan tulisan di atas warna latar
+pilihan (hijau, biru, kuning, merah muda, ungu, krem dari daftar izin
+server, bukan CSS pengunjung) dan cerita tanpa foto memerlukan paling
+sedikit judul, deskripsi, emoji, atau satu keping; dengan tautan tanpa
+foto bot memeriksa halaman sumbernya, tanpa pencocokan foto dan tanpa
+kredit foto. Pratinjau foto penuh dengan Judul dan Deskripsi yang boleh kosong (emoji dapat disisipkan
+ke kolom yang sedang fokus), keping maksud baik satu ketuk, keping negara
+yang tertebak dari zona waktu/bahasa peramban atau teringat dari pilihan
+terakhir di perangkat pengunjung, tautan sumber terlipat yang boleh
+kosong, dan satu tombol besar Bagikan 24 jam. Jalur tercepatnya cukup
+foto lalu Bagikan; konfirmasi menyebut jam hilang tepat unggah+24 jam dan
+cerita langsung urutan paling atas negara asalnya. Cerita pengunjung
+(foto dan tulisan, bukan video) terhapus otomatis tepat 24 jam sesudah
+dibuat dan tidak masuk hitungan umpan permanen. Semua pengunjung membaca satu basis data D1 yang sama, sehingga
 postingan yang dihapus pembuatnya hilang juga untuk pengunjung lain, dan
 hanya pembuat yang dapat menghapus postingannya sendiri. Jumlah suka tampil
-untuk semua pengunjung. Bot pemeriksa hanya membaca tautan sumber dan
-meminta Workers AI menilai apakah halaman sumber itu sendiri kabar baik;
-kegagalan apa pun menolak postingan secara terlihat dan tidak pernah
-meloloskan postingan tanpa pemeriksaan.
+untuk semua pengunjung. Umpan permanen tetap ketat: tautan sumber wajib,
+bot membuka halaman itu, meminta Workers AI menilai apakah halaman
+tersebut kabar baik, mencocokkan foto dengan halaman sumber, lalu menulis
+kredit dan kategori; kegagalan menolak secara terlihat. Cerita 24 jam
+boleh tanpa tautan: dengan tautan pemeriksaan sumber+foto yang sama
+berlaku dan berlabel Sumber diperiksa; tanpa tautan itu kisah pengunjung
+sendiri berlabel Cerita pengunjung · tanpa tautan sumber dan tidak
+disebut terverifikasi. Sebelum tayang, pemeriksaan ringan membaca
+judul+deskripsi+keping maksud (dan halaman sumber bila tautan diisi);
+hanya yang jelas bukan hal baik yang ditolak dengan isian utuh, yang
+kosong/ragu/emoji saja/keping saja lolos. Batas jujurnya: bot menilai
+kata-kata itu dan halaman sumber bila ada, bukan isi foto kamera secara
+andal, dan belum ada tombol laporan atau antrean peninjauan pemilik.
 
 Setiap cerita terkurasi mempunyai alamat unik `/story/curated-<id>` dan
 setiap postingan permanen pengunjung atau ditemukan otomatis mempunyai

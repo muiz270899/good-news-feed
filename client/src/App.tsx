@@ -357,7 +357,7 @@ const PAGE = {
     skip: "Skip to the feed", navCta: "Open the feed",
     heroNote: "no doomscrolling here, promise", heroRotSr: "good",
     heroH1a: "Only the", heroH1b: "stuff happening in the world.",
-    heroP: "A social feed with one rule: every story is a real, verifiable good thing — from Indonesia and across the world — linked straight to its named source. Use the plus button to create a permanent home-feed post. Use Create story in the 24-hour visitor stories panel for a separate visitor story everyone can see for 24 hours before it is deleted. No account. No outrage. Just proof the world is still working.",
+    heroP: "A social feed with one rule: every permanent feed story is a real, verifiable good thing — from Indonesia and across the world — linked straight to its named source. Use the plus button to create a permanent home-feed post. Use Create story in the 24-hour visitor stories panel for a separate visitor story everyone can see for 24 hours before it is deleted. No account. No outrage. Just proof the world is still working.",
     heroCta1: "Start reading", heroCta2: "How stories are found",
     hm1: "verified stories", hm2: "statistics", hm3: "source-linked", hm4: "accounts needed",
     c1: "Indonesia", c2: "Wildlife", c3: "Health", c4: "People",
@@ -381,7 +381,7 @@ const PAGE = {
     faqP: "Everything about where the stories come from and what this feed is for.",
     faq: [
       ["Do I need an account to read?", "No. The feed is public and free for everyone. No sign-up, no paywall, no tracking — open the page and read. The bottom plus button creates a permanent home-feed post; Create story creates a separate visitor story that every visitor can see for 24 hours before it is deleted. Feed and visitor-story likes and comments are kept separate."],
-      ["Are these stories real?", "Yes. Every post is a real reported event linked to a named publisher — a UN agency, a zoo, a university, a government. Tap “Read at the source” on any post and check it yourself."],
+      ["Are these stories real?", "The permanent feed is: every feed post is a real reported event linked to a named publisher — a UN agency, a zoo, a university, a government — and you can open its source yourself. A 24-hour visitor story with a source link is checked the same way and labelled Source checked. A 24-hour visitor story without a link is that visitor’s own moment, labelled Visitor story · no source link; its title, description, and chip are lightly checked before it goes live, and it is not called verified."],
       ["Where do these stories come from?", "From places across Southeast Asia and other countries where the good news happened."],
       ["How do All, Indonesia, All countries, and the date buttons work?", "All shows every story and Indonesia shows Indonesian stories. All countries opens the list of countries that have stories, each with its count, so you can choose one country. Today means the current Asia/Jakarta date, 7 days means today and the six previous dates, 30 days means today and the twenty-nine previous dates, and Pick a date means one chosen date. The date buttons follow the date each post was first created in this feed in Asia/Jakarta, including curated, visitor, and automatically discovered posts; the News date on a card is the original source date and the Posted date beside it is the feed date. Country, date, and search can narrow the feed together. All clears the country and date choices while keeping the active search; tapping the active date button again, or its marker cross, clears only the date."],
       ["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"],
@@ -390,14 +390,14 @@ const PAGE = {
     ctaBtn: "Read the feed",
     footBig: "made with hope, in the world.",
     footNote1Pre: "Built for ",
-    footNote1Post: " · Every story links to a named source",
+    footNote1Post: " · Every permanent feed story links to a named source",
     footNote2: "Snapshot: 22 Dec 2026",
   },
   id: {
     skip: "Lewati ke umpan", navCta: "Buka umpan",
     heroNote: "tidak ada doomscrolling di sini, janji", heroRotSr: "baik",
     heroH1a: "Hanya hal", heroH1b: "yang terjadi di dunia.",
-    heroP: "Umpan sosial dengan satu aturan: setiap cerita adalah hal baik yang nyata dan dapat diverifikasi — dari Indonesia dan seluruh dunia — tertaut langsung ke sumbernya yang bernama. Gunakan tombol tambah untuk membuat postingan umpan beranda permanen. Gunakan tombol Buat cerita pada panel Cerita pengunjung 24 jam untuk cerita pengunjung terpisah yang terlihat semua orang selama 24 jam sebelum terhapus. Tanpa akun. Tanpa kemarahan. Hanya bukti dunia masih bekerja.",
+    heroP: "Umpan sosial dengan satu aturan: setiap cerita umpan permanen adalah hal baik yang nyata dan dapat diverifikasi — dari Indonesia dan seluruh dunia — tertaut langsung ke sumbernya yang bernama. Gunakan tombol tambah untuk membuat postingan umpan beranda permanen. Gunakan tombol Buat cerita pada panel Cerita pengunjung 24 jam untuk cerita pengunjung terpisah yang terlihat semua orang selama 24 jam sebelum terhapus. Tanpa akun. Tanpa kemarahan. Hanya bukti dunia masih bekerja.",
     heroCta1: "Mulai membaca", heroCta2: "Cara cerita ditemukan",
     hm1: "cerita terverifikasi", hm2: "statistik", hm3: "tertaut ke sumber", hm4: "akun dibutuhkan",
     c1: "Indonesia", c2: "Satwa liar", c3: "Kesehatan", c4: "Manusia",
@@ -421,7 +421,7 @@ const PAGE = {
     faqP: "Semua tentang asal cerita dan untuk apa halaman ini.",
     faq: [
       ["Apakah saya perlu akun untuk membaca?", "Tidak. Umpannya publik dan gratis untuk siapa pun. Tidak ada pendaftaran, tidak ada dinding bayar, dan tidak ada pelacakan — buka halamannya dan baca. Tombol tambah bawah membuat postingan umpan beranda permanen; tombol Buat cerita membuat cerita pengunjung terpisah yang terlihat semua pengunjung selama 24 jam sebelum terhapus. Suka dan komentar umpan serta cerita pengunjung disimpan terpisah."],
-      ["Apakah cerita ini nyata?", "Ya. Setiap kiriman adalah peristiwa nyata yang dilaporkan dan tertaut ke penerbit bernama — lembaga PBB, kebun binatang, universitas, pemerintah. Ketuk “Baca di sumbernya” pada kiriman mana pun dan periksa sendiri."],
+      ["Apakah cerita ini nyata?", "Umpan permanennya nyata: setiap postingan umpan adalah peristiwa nyata yang dilaporkan dan tertaut ke penerbit bernama — lembaga PBB, kebun binatang, universitas, pemerintah — dan sumbernya dapat kamu buka sendiri. Cerita pengunjung 24 jam dengan tautan sumber diperiksa dengan cara yang sama dan berlabel Sumber diperiksa. Cerita pengunjung 24 jam tanpa tautan adalah momen pengunjung itu sendiri, berlabel Cerita pengunjung · tanpa tautan sumber; judul, deskripsi, dan kepingnya diperiksa ringan sebelum tayang, dan cerita itu tidak disebut terverifikasi."],
       ["Dari mana saja cerita ini berasal?", "Dari tempat-tempat di Asia Tenggara dan negara lain tempat kabar baik itu terjadi."],
       ["Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?", "Semua menampilkan semua cerita dan Indonesia menampilkan cerita Indonesia. Semua negara membuka daftar negara yang mempunyai cerita, masing-masing beserta jumlahnya, supaya kamu dapat memilih satu negara. Hari ini berarti tanggal berjalan menurut Asia/Jakarta, 7 hari berarti hari berjalan dan enam tanggal sebelumnya, 30 hari berarti hari berjalan dan dua puluh sembilan tanggal sebelumnya, dan Pilih tanggal berarti satu tanggal pilihan. Tombol tanggal mengikuti tanggal postingan pertama dibuat di umpan ini menurut Asia/Jakarta, termasuk cerita terkurasi, postingan pengunjung, dan postingan yang ditemukan otomatis; tanggal Berita pada kartu adalah tanggal sumber aslinya dan tanggal Diposting di sampingnya adalah tanggal masuk umpan. Negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama. Semua menghapus pilihan negara dan tanggal sambil mempertahankan pencarian yang sedang aktif; mengetuk tombol tanggal aktif lagi, atau tanda silang penandanya, hanya menghapus tanggal."],
       ["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"],
@@ -430,7 +430,7 @@ const PAGE = {
     ctaBtn: "Baca umpannya",
     footBig: "dibuat dengan harapan, di dunia.",
     footNote1Pre: "Dibuat untuk ",
-    footNote1Post: " · Setiap cerita tertaut ke sumber bernama",
+    footNote1Post: " · Setiap cerita umpan permanen tertaut ke sumber bernama",
     footNote2: "Potret: 22 Des 2026",
   },
 };
@@ -517,9 +517,55 @@ const STR = {
     reelRemaining: (hours: number, minutes: number) =>
       hours > 0 ? `${hours}h ${minutes}m left` : minutes > 0 ? `${minutes}m left` : "Less than a minute left",
     createReelTitle: "Create a visitor story",
-    createReelText: "This story is separate from the feed and does not become a feed card. Every visitor story is public and can be seen by everyone around the world without signing in, and will be deleted automatically after exactly 24 hours. Every visitor can see it without an account for exactly 24 hours; after 24 hours it is deleted automatically and completely, together with its photo, likes, and comments. It joins that country of origin's visitor-story list, and the country circle shows only while a live visitor story remains for that country. Choose its country of origin from the same country list used by the feed, country circles, and All countries list. The checker bot reads the required source link, matches your photo against the images on that source page, and writes the photo credit automatically.",
+    createReelText: "This 24-hour visitor story is separate from the permanent feed and does not become a feed card. It is public, everyone can see it without signing in, and it is deleted automatically after exactly 24 hours with its photo, likes, and comments. Title and description are optional, a one-tap chip can state the good intent, and the source link may be left empty: without a link the story is labelled Visitor story · no source link; with a link the bot checks the source page and matches the photo, and the story is labelled Source checked.",
     createReelSend: "Post my story", createReelToast: "Story posted — every visitor can see it for 24 hours",
     createReelFailedTitle: "This story was not published",
+    storyTakePhoto: "Take a photo", storyPickPhoto: "Choose a photo",
+    storyPickText: "Start with a photo, or just write. Your story is public, everyone can see it without signing in, and it disappears by itself after exactly 24 hours.",
+    storyCaptionPh: "Description (optional)…", storyTitlePh: "Title (optional)", storyEmojiLabel: "Add an emoji",
+    storyCountryLabel: "Country of origin", storyCountryPh: "Country, for example Indonesia — or City, country",
+    storyCountryRequired: "Choose the country of origin from the list.",
+    storySourceLabel: "Have a source link? Paste it here (optional)",
+    storySourcePh: "Source link (optional)",
+    storySourceHint: "With a link, the bot checks that source page and matches your photo against it, then the story is labelled Source checked. Without a link, this is your own visitor story and is labelled Visitor story · no source link.",
+    storyShare24: "Share for 24 hours", storySharing: "Sharing…",
+    storyChangePhoto: "Change photo",
+    storyLiveTitle: (time: string, date: string) => `✅ Live! It disappears tomorrow at ${time} (${date})`,
+    storyLiveText: "Your story is public and everyone around the world can see it without signing in. It is deleted automatically after exactly 24 hours, together with its photo, likes, and comments. It is now first in its country of origin's visitor-story list.",
+    storyView: "View story",
+    storyNoSourceLabel: "Visitor story · no source link",
+    storySourceCheckedLabel: "Source checked",
+    visitorStoryTitle: "Visitor story",
+    storyClearSource: "Clear the link and share as my own story",
+    storyCaptionCount: (n: number) => `${n}/320 characters`,
+    storyChecking: "Checking for a moment…",
+    storyAddSource: "+ Add a source link (optional)",
+    storyChooseCountry: "Choose country",
+    storySearchCountry: "Search country…",
+    storyCountryNearby: "Nearby first",
+    storyCountryEmpty: "No country found. Try another name, for example Japan or Jepang.",
+    storyCountryClear: "Clear typing",
+    storyChips: [
+      { key: "good-moment", label: "A good moment today" },
+      { key: "helping", label: "Helping others" },
+      { key: "nature", label: "Beautiful nature" },
+      { key: "family", label: "Family and friends" },
+      { key: "animals-plants", label: "Animals and plants" },
+      { key: "small-win", label: "A small win" },
+      { key: "health", label: "Health and energy" },
+      { key: "learning", label: "Learning something new" },
+      { key: "food-harvest", label: "Food and harvest" },
+      { key: "places", label: "Places and journeys" },
+      { key: "creativity", label: "Creativity and making" },
+      { key: "sport", label: "Sport and movement" },
+      { key: "community-teamwork", label: "Community and teamwork" },
+      { key: "grateful", label: "Grateful today" },
+    ] as const,
+    storyMoreChips: "More", storyFewerChips: "Less",
+    storyWriteOnly: "Write only", storyAddPhoto: "Add a photo",
+    storyBgLabel: "Background colour",
+    storyEmptyText: "Write a title or description, or pick one chip first",
+    storyTextPreviewHint: "Your words on this colour — title, description, and chip are all optional, but a story without a photo needs at least one of them.",
     deleteReel: "Delete my story", deletedReelToast: "Story deleted",
     deleteReelTitle: (title: string) => `Delete the story “${title}”?`,
     deleteReelText: "This story, its photo, likes, and comments will be deleted for every visitor now, before its 24 hours are over. This cannot be undone.",
@@ -538,11 +584,11 @@ const STR = {
     infoRuleCountry: "Feed posts and visitor stories join their country separately.",
     infoRuleCountryText: "Choose the country where it happened. A home-feed post joins that country in the permanent feed and its feed counts, but not its visitor-story circle. A visitor story joins that country of origin's visitor-story list for 24 hours, but does not become a feed card or enter feed counts. Their likes and comments are also separate.",
     infoRuleReview: "A checker bot reviews feed posts and visitor stories.",
-    infoRuleReviewText: "Before a visitor feed post or visitor story appears, the checker bot reads its source link. It opens that page and checks that the page itself is good news. The attached photo must be taken directly from that source page: the bot matches it against the article images on the page, rejects a photo from anywhere else, and writes the photo credit automatically from the source page. The bot also decides the card category from that source page, and the region label follows the country of origin automatically. A missing, suspicious, unreadable, or not-good-news source is rejected. Content that passes appears right away in the place it was created for, with no manual approval queue.",
+    infoRuleReviewText: "The permanent home feed stays strict: before a visitor feed post appears, the checker bot opens its required source link, checks that the page itself is good news, matches the attached photo against that page's article images, writes the photo credit, and decides the category from that page. A 24-hour visitor story is lighter and different: it starts from the camera or gallery, its title and description are optional, one-tap chips can state the good intent, and the source link may be left empty. With a link, the same source and photo check applies and the story is labelled Source checked. Without a link it is the visitor's own story, labelled Visitor story · no source link and never called verified; before it goes live the bot lightly checks the title, description, and chip, and only something clearly not a good thing is stopped. The bot judges those words and, when given, the source page; it cannot reliably judge the camera photo itself.",
     infoRuleDiscovery: "A bot discovers fresh good news by itself.",
     infoRuleDiscoveryText: "Throughout the day, one post at a time with a gap between posts, the discovery bot reads trusted sources, checks the original source link, photo, date, place, and country, and inserts at most ten unique permanent posts a day labelled \u201cAutomatically discovered\u201d. The same happening from another publisher, a similar title, the same photo, or the same source link is rejected as a duplicate, and a doubtful candidate is rejected rather than inserted to reach the number. The date buttons follow the date a post was first created in this feed in Western Indonesian Time, while the News date on its card remains the original source date.",
     infoRuleReels: "Visitor stories live for 24 hours.",
-    infoRuleReelsText: "Visitor stories are created only with Create story in the 24-hour visitor stories panel. They are separate from feed posts and never become feed cards or enter feed counts. Every visitor can see and open a live visitor story without an account, with its source, likes, comments, and sharing; only its creator can delete it early. Exactly 24 hours after creation, the story is deleted automatically and completely from the server, together with its photo, likes, and comments. Each visitor story joins its country of origin's visitor-story list, and a country circle shows only while a live visitor story remains for that country. The pre-existing Indonesia and Bhutan visitor-story lists run on their 24-hour countdown, then disappear unless a new live visitor story remains for that country; permanent feed posts are not shown in those lists and stay saved in the home feed. Country-of-origin names match the feed, country circles, and All countries list.",
+    infoRuleReelsText: "Visitor stories are made with Create story: take or choose a photo, or Write only on a chosen background colour; optionally add a title, a description, emoji, or a one-tap good-intent chip, keep the guessed country chip or tap it to change, optionally add a source link, then Share for 24 hours. The fastest photo path is just photo, then Share; a story without a photo needs at least a title, a description, an emoji, or one chip. A new story appears first in its country of origin's visitor-story list without reloading, and the country circle follows the newest story. Every visitor can open a live visitor story without an account, with its remaining time, likes, comments, sharing, and its source when one was given; only its creator can delete it early. Exactly 24 hours after creation it is deleted automatically and completely, together with its photo, likes, and comments. Visitor stories never become feed cards and never enter the permanent feed counts.",
     countLabels: ["Stories", "Countries", "Visitor posts", "Automatically discovered", "Curated"],
     countLive: "LIVE",
     countNotes: [
@@ -638,9 +684,55 @@ const STR = {
     reelRemaining: (hours: number, minutes: number) =>
       hours > 0 ? `${hours} jam ${minutes} menit lagi` : minutes > 0 ? `${minutes} menit lagi` : "Kurang dari satu menit lagi",
     createReelTitle: "Buat cerita pengunjung",
-    createReelText: "Cerita ini terpisah dari umpan dan tidak menjadi kartu umpan. Setiap cerita pengunjung bersifat publik dan dapat dilihat semua orang di seluruh dunia tanpa masuk akun, dan akan dihapus otomatis setelah tepat 24 jam. Semua pengunjung dapat melihatnya tanpa akun selama tepat 24 jam; sesudah 24 jam cerita ini terhapus otomatis dan seluruhnya, beserta foto, suka, dan komentarnya. Cerita ini masuk ke daftar cerita pengunjung negara asalnya, dan lingkaran negara hanya tampil selama masih ada cerita pengunjung yang hidup untuk negara tersebut. Pilih negara asalnya dari daftar negara yang sama dengan umpan, lingkaran negara, dan daftar Semua negara. Bot pemeriksa membaca tautan sumber yang wajib diisi, mencocokkan foto kamu dengan gambar pada halaman sumber itu, dan menulis sumber fotonya secara otomatis.",
+    createReelText: "Cerita pengunjung 24 jam ini terpisah dari umpan permanen dan tidak menjadi kartu umpan. Cerita ini publik, semua orang dapat melihatnya tanpa masuk akun, dan terhapus otomatis sesudah tepat 24 jam beserta foto, suka, dan komentarnya. Judul dan deskripsi boleh kosong, keping satu ketuk dapat menyatakan maksud baiknya, dan tautan sumber boleh dikosongkan: tanpa tautan cerita berlabel Cerita pengunjung · tanpa tautan sumber; dengan tautan bot memeriksa halaman sumber dan mencocokkan fotonya, lalu cerita berlabel Sumber diperiksa.",
     createReelSend: "Unggah cerita saya", createReelToast: "Cerita terunggah — semua pengunjung dapat melihatnya selama 24 jam",
     createReelFailedTitle: "Cerita ini gagal diterbitkan",
+    storyTakePhoto: "Ambil foto", storyPickPhoto: "Pilih foto",
+    storyPickText: "Mulai dari foto, atau tulis saja. Ceritamu bersifat publik, semua orang dapat melihatnya tanpa masuk akun, dan cerita itu hilang sendiri sesudah tepat 24 jam.",
+    storyCaptionPh: "Deskripsi (boleh kosong)…", storyTitlePh: "Judul (boleh kosong)", storyEmojiLabel: "Tambahkan emoji",
+    storyCountryLabel: "Negara asal", storyCountryPh: "Negara, contohnya Indonesia — atau Kota, negara",
+    storyCountryRequired: "Pilih negara asalnya dari daftar.",
+    storySourceLabel: "Punya tautan sumber? Tempel di sini (boleh kosong)",
+    storySourcePh: "Tautan sumber (boleh kosong)",
+    storySourceHint: "Dengan tautan, bot memeriksa halaman sumber itu dan mencocokkan fotomu dengannya, lalu cerita berlabel Sumber diperiksa. Tanpa tautan, ini kisah pengunjung sungguhan dari kamu dan berlabel Cerita pengunjung · tanpa tautan sumber.",
+    storyShare24: "Bagikan 24 jam", storySharing: "Membagikan…",
+    storyChangePhoto: "Ganti foto",
+    storyLiveTitle: (time: string, date: string) => `✅ Tayang! Hilang besok jam ${time} (${date})`,
+    storyLiveText: "Ceritamu bersifat publik dan dapat dilihat semua orang di seluruh dunia tanpa masuk akun. Cerita itu terhapus otomatis sesudah tepat 24 jam, beserta foto, suka, dan komentarnya. Sekarang cerita itu berada di urutan paling atas daftar cerita pengunjung negara asalnya.",
+    storyView: "Lihat cerita",
+    storyNoSourceLabel: "Cerita pengunjung · tanpa tautan sumber",
+    storySourceCheckedLabel: "Sumber diperiksa",
+    visitorStoryTitle: "Cerita pengunjung",
+    storyClearSource: "Kosongkan tautan dan bagikan sebagai kisah saya",
+    storyCaptionCount: (n: number) => `${n}/320 aksara`,
+    storyChecking: "Memeriksa sebentar…",
+    storyAddSource: "+ Tambah tautan sumber (boleh kosong)",
+    storyChooseCountry: "Pilih negara",
+    storySearchCountry: "Cari negara…",
+    storyCountryNearby: "Terdekat dahulu",
+    storyCountryEmpty: "Negara tidak ditemukan. Coba nama lain, misalnya Jepang atau Japan.",
+    storyCountryClear: "Hapus ketikan",
+    storyChips: [
+      { key: "good-moment", label: "Momen baik hari ini" },
+      { key: "helping", label: "Membantu sesama" },
+      { key: "nature", label: "Alam yang indah" },
+      { key: "family", label: "Keluarga dan teman" },
+      { key: "animals-plants", label: "Hewan dan tumbuhan" },
+      { key: "small-win", label: "Prestasi kecil" },
+      { key: "health", label: "Kesehatan dan semangat" },
+      { key: "learning", label: "Belajar hal baru" },
+      { key: "food-harvest", label: "Makanan dan panen" },
+      { key: "places", label: "Tempat dan perjalanan" },
+      { key: "creativity", label: "Karya dan kreativitas" },
+      { key: "sport", label: "Olahraga dan gerak" },
+      { key: "community-teamwork", label: "Komunitas dan gotong royong" },
+      { key: "grateful", label: "Syukur hari ini" },
+    ] as const,
+    storyMoreChips: "Lainnya", storyFewerChips: "Tutup",
+    storyWriteOnly: "Tulis saja", storyAddPhoto: "Tambah foto",
+    storyBgLabel: "Warna latar",
+    storyEmptyText: "Tulis judul, deskripsi, atau pilih satu keping dahulu",
+    storyTextPreviewHint: "Tulisanmu di atas warna ini — judul, deskripsi, dan keping semuanya boleh kosong, tetapi cerita tanpa foto memerlukan paling sedikit satu di antaranya.",
     deleteReel: "Hapus cerita saya", deletedReelToast: "Cerita dihapus",
     deleteReelTitle: (title: string) => `Hapus cerita “${title}”?`,
     deleteReelText: "Cerita ini beserta foto, suka, dan komentarnya akan dihapus untuk semua pengunjung sekarang, sebelum masa 24 jamnya selesai. Tindakan ini tidak dapat dibatalkan.",
@@ -659,11 +751,11 @@ const STR = {
     infoRuleCountry: "Postingan umpan dan cerita pengunjung masuk negaranya secara terpisah.",
     infoRuleCountryText: "Pilih negara tempat kejadiannya. Postingan umpan beranda masuk negara itu pada umpan permanen dan hitungan umpannya, tetapi tidak masuk lingkaran cerita pengunjung negara tersebut. Cerita pengunjung masuk daftar cerita pengunjung negara asalnya selama 24 jam, tetapi tidak menjadi kartu umpan dan tidak masuk hitungan umpan. Suka dan komentar keduanya juga terpisah.",
     infoRuleReview: "Bot pemeriksa memeriksa postingan umpan dan cerita pengunjung.",
-    infoRuleReviewText: "Sebelum postingan umpan atau cerita pengunjung tampil, bot pemeriksa membaca tautan sumbernya. Bot membuka halaman itu dan memeriksa halaman tersebut benar kabar baik. Foto yang ditempel wajib diambil langsung dari halaman sumber itu: bot mencocokkannya dengan gambar isi berita pada halaman tersebut, menolak foto dari tempat lain, dan menulis sumber fotonya secara otomatis dari halaman sumber. Bot juga menentukan kategori kartu dari halaman sumber itu, dan label wilayahnya mengikuti negara asal secara otomatis. Sumber yang kosong, mencurigakan, tidak dapat dibaca, atau bukan kabar baik akan ditolak. Isi yang lolos langsung tampil di tempat isi itu dibuat, tanpa antrean persetujuan manual.",
+    infoRuleReviewText: "Umpan beranda permanen tetap ketat: sebelum postingan umpan pengunjung tampil, bot pemeriksa membuka tautan sumbernya yang wajib ada, memeriksa halaman itu benar kabar baik, mencocokkan foto yang ditempel dengan gambar isi berita pada halaman tersebut, menulis kredit fotonya, dan menentukan kategori dari halaman itu. Cerita pengunjung 24 jam lebih ringan dan berbeda: dimulai dari kamera atau galeri, judul dan deskripsinya boleh kosong, keping satu ketuk dapat menyatakan maksud baiknya, dan tautan sumber boleh dikosongkan. Dengan tautan, pemeriksaan sumber dan foto yang sama berlaku dan cerita berlabel Sumber diperiksa. Tanpa tautan, itu kisah pengunjung sendiri, berlabel Cerita pengunjung · tanpa tautan sumber dan tidak pernah disebut terverifikasi; sebelum tayang bot memeriksa ringan judul, deskripsi, dan kepingnya, dan hanya yang jelas bukan hal baik yang dihentikan. Bot menilai kata-kata itu dan, bila diisi, halaman sumbernya; bot tidak dapat menilai isi foto kamera secara andal.",
     infoRuleDiscovery: "Bot menemukan kabar baik segar sendiri.",
     infoRuleDiscoveryText: "Sepanjang hari, satu postingan pada satu waktu dengan jeda antarpostingan, bot penemuan membaca sumber tepercaya, memeriksa tautan sumber asli, foto, tanggal, tempat, dan negara, lalu memasukkan paling banyak sepuluh postingan permanen unik sehari berlabel \u201cDitemukan otomatis\u201d. Peristiwa yang sama dari penerbit lain, judul yang mirip, foto yang sama, atau tautan sumber yang sama ditolak sebagai postingan ganda, dan calon yang ragu ditolak, bukan dimasukkan demi mengejar angka. Tombol tanggal mengikuti tanggal postingan pertama dibuat di umpan ini menurut waktu Indonesia Barat, sedangkan tanggal Berita pada kartunya tetap tanggal sumber aslinya.",
     infoRuleReels: "Cerita pengunjung hidup selama 24 jam.",
-    infoRuleReelsText: "Cerita pengunjung hanya dibuat dengan tombol Buat cerita pada panel Cerita pengunjung 24 jam. Cerita pengunjung terpisah dari postingan umpan dan tidak pernah menjadi kartu umpan atau masuk hitungan umpan. Semua pengunjung dapat melihat dan membuka cerita pengunjung yang masih hidup tanpa akun, beserta sumber, suka, komentar, dan bagikannya; hanya pembuatnya yang dapat menghapusnya lebih awal. Tepat 24 jam sesudah dibuat, cerita itu terhapus otomatis dan seluruhnya dari server, beserta foto, suka, dan komentarnya. Setiap cerita pengunjung masuk ke daftar cerita pengunjung negara asalnya, dan lingkaran negara hanya tampil selama masih ada cerita pengunjung yang hidup untuk negara tersebut. Daftar cerita pengunjung Indonesia dan Bhutan yang sudah ada berjalan dengan hitung mundur 24 jam, lalu hilang bila tidak ada cerita pengunjung baru yang masih hidup untuk negara tersebut; postingan umpan permanen tidak ditampilkan pada daftar itu dan tetap tersimpan di umpan beranda. Nama negara asal selaras dengan umpan, lingkaran negara, dan daftar Semua negara.",
+    infoRuleReelsText: "Cerita pengunjung dibuat dengan tombol Buat cerita: ambil atau pilih foto, atau Tulis saja di atas warna latar pilihan; boleh menambah judul, deskripsi, emoji, atau keping maksud baik satu ketuk, biarkan keping negara yang sudah tertebak atau ketuk untuk mengubahnya, boleh menambah tautan sumber, lalu ketuk Bagikan 24 jam. Jalur foto tercepatnya cukup foto, lalu Bagikan; cerita tanpa foto memerlukan paling sedikit judul, deskripsi, emoji, atau satu keping. Cerita baru tampil paling atas pada daftar cerita pengunjung negara asalnya tanpa memuat ulang, dan lingkaran negara mengikuti cerita terbaru. Semua pengunjung dapat membuka cerita pengunjung yang masih hidup tanpa akun, beserta sisa waktunya, suka, komentar, bagikan, dan sumbernya bila tautan diisi; hanya pembuatnya yang dapat menghapusnya lebih awal. Tepat 24 jam sesudah dibuat, cerita terhapus otomatis dan seluruhnya, beserta foto, suka, dan komentarnya. Cerita pengunjung tidak pernah menjadi kartu umpan dan tidak pernah masuk hitungan umpan permanen.",
     countLabels: ["Cerita", "Negara", "Postingan pengunjung", "Ditemukan otomatis", "Terkurasi"],
     countLive: "LIVE",
     countNotes: [
@@ -1583,6 +1675,8 @@ function SheetDialog({
 // The server explains a rejected post in Indonesian; in English mode the
 // known reasons are shown in English instead. Unknown reasons pass through.
 const CREATE_ERROR_EN: Record<string, string> = {
+  "Cerita ini belum dapat tayang karena keterangannya jelas bukan hal baik. Ubah keterangannya menjadi momen baik, lalu ketuk Bagikan 24 jam lagi — foto dan isianmu tetap utuh.":
+    "This story cannot go live yet because its caption is clearly not a good thing. Change the caption to a good moment, then tap Share for 24 hours again — your photo and entries stay intact.",
   "Bot pemeriksa menolak postingan ini karena tautan sumbernya kosong. Isi tautan sumber berita baik lalu coba lagi.":
     "The checker bot rejected this post because its source link is empty. Add a good-news source link and try again.",
   "Alamat tautan sumber salah. Perbaiki alamatnya lalu coba lagi.":
@@ -1618,6 +1712,35 @@ const CREATE_ERROR_EN: Record<string, string> = {
 
 function createErrorReason(message: string, lang: Lang): string {
   return lang === "en" ? (CREATE_ERROR_EN[message] ?? message) : message;
+}
+
+// Effortless country chip (Muiz, 26 Dec 2026): remember the last
+// country this visitor chose on their own device, otherwise guess
+// from the browser time zone or language. No precise-location
+// permission is ever asked; the chip is one tap to change.
+const STORY_COUNTRY_KEY = "gnf-story-country";
+const TIMEZONE_COUNTRY: Record<string, string> = {
+  "Asia/Jakarta": "ID", "Asia/Makassar": "ID", "Asia/Jayapura": "ID",
+  "Asia/Pontianak": "ID", "Asia/Kuala_Lumpur": "MY", "Asia/Kuching": "MY",
+  "Asia/Singapore": "SG", "Asia/Bangkok": "TH", "Asia/Manila": "PH",
+  "Asia/Ho_Chi_Minh": "VN", "Asia/Phnom_Penh": "KH", "Asia/Vientiane": "LA",
+  "Asia/Yangon": "MM", "Asia/Brunei": "BN", "Asia/Dili": "TL",
+  "Asia/Tokyo": "JP", "Asia/Seoul": "KR", "Asia/Shanghai": "CN",
+  "Asia/Kolkata": "IN", "Asia/Dhaka": "BD", "Asia/Karachi": "PK",
+  "Asia/Dubai": "AE", "Europe/London": "GB", "Europe/Paris": "FR",
+  "Europe/Berlin": "DE", "Europe/Madrid": "ES", "Europe/Rome": "IT",
+  "Europe/Amsterdam": "NL", "America/New_York": "US",
+  "America/Chicago": "US", "America/Denver": "US",
+  "America/Los_Angeles": "US", "America/Toronto": "CA",
+  "America/Sao_Paulo": "BR", "America/Mexico_City": "MX",
+  "Australia/Sydney": "AU", "Australia/Perth": "AU",
+  "Pacific/Auckland": "NZ", "Africa/Lagos": "NG", "Africa/Nairobi": "KE",
+  "Africa/Johannesburg": "ZA", "Africa/Cairo": "EG",
+};
+function flagEmoji(code: string): string {
+  return [...code.toUpperCase()]
+    .map((ch) => String.fromCodePoint(0x1f1e6 + ch.charCodeAt(0) - 65))
+    .join("");
 }
 
 export function App() {
@@ -1868,6 +1991,38 @@ export function App() {
   // the toast sits behind the modal sheet, so it cannot carry this.
   const [createError, setCreateError] = useState("");
   const [photoRuleOpen, setPhotoRuleOpen] = useState(false);
+  // Camera-first 24-hour visitor story composer (Muiz, 26 Dec 2026),
+  // deliberately separate from the permanent feed form above: photo
+  // first, full preview, caption + emoji, optional source link, then
+  // Share for 24 hours and a friendly live confirmation.
+  const [storyOpen, setStoryOpen] = useState(false);
+  const [storyStep, setStoryStep] = useState<"pick" | "preview" | "done">("pick");
+  const [storyError, setStoryError] = useState("");
+  const [storyEmojiOpen, setStoryEmojiOpen] = useState(false);
+  const [storyAttempted, setStoryAttempted] = useState(false);
+  const [storyIntent, setStoryIntent] = useState<string | null>(null);
+  const [storySourceOpen, setStorySourceOpen] = useState(false);
+  const [storyCountryOpen, setStoryCountryOpen] = useState(false);
+  const [storyCountryQuery, setStoryCountryQuery] = useState("");
+  const [storyChipsOpen, setStoryChipsOpen] = useState(false);
+  const [storyTextOnly, setStoryTextOnly] = useState(false);
+  const [storyBg, setStoryBg] = useState<
+    "green" | "blue" | "yellow" | "pink" | "purple" | "cream"
+  >("green");
+  const [storyDone, setStoryDone] = useState<{
+    id: number;
+    expiresAt: string;
+    countryKey: string;
+    sourceChecked: boolean;
+  } | null>(null);
+  const storyCameraRef = useRef<HTMLInputElement>(null);
+  const storyGalleryRef = useRef<HTMLInputElement>(null);
+  const storyCaptionRef = useRef<HTMLTextAreaElement>(null);
+  const storyTitleRef = useRef<HTMLInputElement>(null);
+  const [storyFieldFocus, setStoryFieldFocus] = useState<"title" | "caption">(
+    "caption",
+  );
+  const storyPlaceRef = useRef<HTMLInputElement>(null);
   const [photoMatching, setPhotoMatching] = useState(false);
   const createErrorRef = useRef<HTMLDivElement>(null);
 
@@ -2286,9 +2441,21 @@ export function App() {
         });
       }
     }
+    // Newest story first (Muiz, 26 Dec 2026): a just-shared story's
+    // country circle moves to the front, and inside each country the
+    // server list is already newest first, so the new story is the
+    // first one opened.
+    const latestMs = (country: ReelCountry) =>
+      Math.max(
+        0,
+        ...country.reels.map((reel) => new Date(reel.createdAt).getTime()),
+        country.legacyExpiresAt !== null
+          ? country.legacyExpiresAt - 24 * 60 * 60 * 1000
+          : 0,
+      );
     return [...byKey.values()].sort((a, b) => {
-      if (a.key === "indonesia") return -1;
-      if (b.key === "indonesia") return 1;
+      const byLatest = latestMs(b) - latestMs(a);
+      if (byLatest !== 0) return byLatest;
       return (lang === "id" ? a.id : a.en).localeCompare(lang === "id" ? b.id : b.en);
     });
   }, [countries, liveReels, reelData, nowMs, lang]);
@@ -2692,25 +2859,19 @@ export function App() {
 
   const createReelMutation = useMutation({
     mutationFn: (args: Parameters<typeof api.createReel>[0]) => api.createReel(args),
-    onSuccess: async (_result, args) => {
-      animateCreateClose(() => {
-        setFormTitle("");
-        setFormPlace("");
-        setSelectedCountry(null);
-        setFormBody("");
-        setFormSource("");
-        setSourceErrorShown(false);
-        setCreateAttempted(false);
-        setCreateError("");
-        setFormPhoto(null);
-        showToast(t.createReelToast);
-        void invalidateReels().then(() => {
-          setReelViewerState({ countryKey: args.countryKey, index: 0 });
-        });
+    onSuccess: async (result, args) => {
+      setStoryError("");
+      setStoryDone({
+        id: result.id,
+        expiresAt: result.expiresAt,
+        countryKey: args.countryKey,
+        sourceChecked: result.sourceChecked,
       });
+      setStoryStep("done");
+      void invalidateReels();
     },
     onError: (error) =>
-      setCreateError(error instanceof Error ? error.message : t.loadError),
+      setStoryError(error instanceof Error ? error.message : t.loadError),
   });
 
   const deleteReelMutation = useMutation({
@@ -3013,8 +3174,8 @@ export function App() {
       dateId: "",
       placeEn: reel.place,
       placeId: reel.place,
-      titleEn: reel.title,
-      titleId: reel.title,
+      titleEn: reel.title || "Visitor story",
+      titleId: reel.title || "Cerita pengunjung",
       summaryEn: reel.body,
       summaryId: reel.body,
       contextEn: [],
@@ -3023,7 +3184,7 @@ export function App() {
       sourceUrl: reel.sourceUrl,
       sharePath: null,
       photoUrl: reel.photoUrl,
-      photoCredit: reel.photoCredit ?? "",
+      photoCredit: reel.photoCredit ?? "Visitor photo",
       posterBig: "",
       posterSubEn: "",
       posterSubId: "",
@@ -3355,6 +3516,101 @@ export function App() {
     setCreateAttempted(false);
     setCreateError("");
     setCreateOpen(true);
+  }
+
+  // Camera-first 24-hour visitor story (Muiz, 26 Dec 2026). Opening
+  // goes straight to Take a photo / Choose a photo, never an empty
+  // form. Closing is instant, with no closing animation speed.
+  function guessStoryCountry(): CountryOption | null {
+    try {
+      const remembered = window.localStorage.getItem(STORY_COUNTRY_KEY);
+      if (remembered) {
+        const hit = reelCountryOptions.find((c) => c.code === remembered);
+        if (hit) return hit;
+      }
+    } catch {
+      // Device storage unavailable; fall through to the guess.
+    }
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+    const byZone = TIMEZONE_COUNTRY[zone];
+    const language = (navigator.language ?? "").toLowerCase();
+    const byLanguage = language.startsWith("id")
+      ? "ID"
+      : language.startsWith("ms")
+        ? "MY"
+        : null;
+    const code = byZone ?? byLanguage;
+    return code
+      ? (reelCountryOptions.find((c) => c.code === code) ?? null)
+      : null;
+  }
+
+  function openStoryComposer() {
+    if (!canWrite) {
+      showToast(t.viewOnly);
+      return;
+    }
+    const guessed = guessStoryCountry();
+    setFormTitle("");
+    setFormPlace(guessed ? (lang === "id" ? guessed.id : guessed.en) : "");
+    setSelectedCountry(guessed);
+    setPlaceMatches([]);
+    setPlaceListOpen(false);
+    setFormBody("");
+    setFormSource("");
+    setFormPhoto(null);
+    setStoryError("");
+    setStoryEmojiOpen(false);
+    setStoryIntent(null);
+    setStoryChipsOpen(false);
+    setStoryTextOnly(false);
+    setStoryBg("green");
+    setStorySourceOpen(false);
+    setStoryCountryOpen(false);
+    setStoryCountryQuery("");
+    setStoryAttempted(false);
+    setStoryDone(null);
+    setStoryStep("pick");
+    setStoryOpen(true);
+  }
+
+  function closeStoryComposer() {
+    if (createReelMutation.isPending || photoMatching) return;
+    setStoryOpen(false);
+    setStoryEmojiOpen(false);
+  }
+
+  async function onStoryPhotoPicked(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      setFormPhoto(await resizePhoto(file));
+      setStoryTextOnly(false);
+      setStoryError("");
+      setStoryStep("preview");
+    } catch {
+      setStoryError(t.createPhotoBad);
+    }
+  }
+
+  function insertStoryEmoji(emoji: string) {
+    // Emoji lands in whichever optional field is focused: the title
+    // or the description. Both may stay empty on the fastest path.
+    const inTitle = storyFieldFocus === "title";
+    const field = inTitle ? storyTitleRef.current : storyCaptionRef.current;
+    const value = inTitle ? formTitle : formBody;
+    const limit = inTitle ? 110 : 320;
+    const start = field?.selectionStart ?? value.length;
+    const end = field?.selectionEnd ?? value.length;
+    const next = `${value.slice(0, start)}${emoji}${value.slice(end)}`.slice(0, limit);
+    if (inTitle) setFormTitle(next);
+    else setFormBody(next);
+    window.setTimeout(() => {
+      field?.focus();
+      const at = Math.min(start + emoji.length, next.length);
+      field?.setSelectionRange(at, at);
+    }, 0);
   }
 
   // ---- stacked cards, like the old version ----
@@ -4460,10 +4716,199 @@ export function App() {
           score: match.score,
         },
       };
-      if (createKind === "feed") createPostMutation.mutate(args);
-      else createReelMutation.mutate(args);
+      createPostMutation.mutate(args);
     } catch (error) {
       setCreateError(error instanceof Error ? error.message : t.loadError);
+    } finally {
+      setPhotoMatching(false);
+    }
+  }
+
+  // Light country search panel (Muiz, 26 Dec 2026): nearby countries
+  // first, then alphabetical in the display language; searching
+  // accepts Indonesian and English names and partial words, ignoring
+  // case and accents. One tap picks, remembers on this device, and
+  // closes instantly; cancelling changes nothing.
+  const STORY_NEARBY = ["ID", "MY", "SG", "TH", "VN", "PH", "BN", "KH", "LA", "MM", "TL"];
+  const storyCountryResults = (() => {
+    const q = normName(storyCountryQuery);
+    const nameOf = (c: CountryOption) => (lang === "id" ? c.id : c.en);
+    const nearbyRank = (c: CountryOption) => {
+      const at = STORY_NEARBY.indexOf(c.code);
+      return at === -1 ? STORY_NEARBY.length : at;
+    };
+    if (!q) {
+      return [...reelCountryOptions].sort((a, b) => {
+        const byNearby = nearbyRank(a) - nearbyRank(b);
+        if (byNearby !== 0) return byNearby;
+        return nameOf(a).localeCompare(nameOf(b), lang);
+      });
+    }
+    // Live suggestions per letter (Muiz, 26 Dec 2026): names
+    // starting with the typed letters first, then names containing
+    // them; inside a group, a display-language match and nearby
+    // countries come first. Indonesian, English, and aliases such
+    // as usa all match, ignoring case and accents.
+    const rankIn = (name: string) => {
+      const n = normName(name);
+      if (n === q) return 0;
+      if (n.startsWith(q)) return 1;
+      if (n.includes(` ${q}`)) return 2;
+      if (n.includes(q)) return 3;
+      return -1;
+    };
+    return reelCountryOptions
+      .map((c) => {
+        const displayRank = rankIn(nameOf(c));
+        const otherRank = Math.min(
+          ...[c.en, c.id, COUNTRY_ALIASES[c.code] ?? ""]
+            .map(rankIn)
+            .filter((r) => r !== -1),
+          99,
+        );
+        return {
+          c,
+          // Names and aliases decide, not the two-letter code:
+          // typing "in" toward Indonesia must not put India (code
+          // IN) above nearby Indonesia.
+          rank: Math.min(displayRank === -1 ? 99 : displayRank, otherRank),
+          displayRank: displayRank === -1 ? 99 : displayRank,
+        };
+      })
+      .filter((m) => m.rank !== 99)
+      .sort((a, b) => {
+        if (a.rank !== b.rank) return a.rank - b.rank;
+        if (a.displayRank !== b.displayRank)
+          return a.displayRank - b.displayRank;
+        const byNearby = nearbyRank(a.c) - nearbyRank(b.c);
+        if (byNearby !== 0) return byNearby;
+        return nameOf(a.c).localeCompare(nameOf(b.c), lang);
+      })
+      .map((m) => m.c);
+  })();
+  function highlightCountryName(name: string) {
+    const q = normName(storyCountryQuery);
+    if (!q) return name;
+    const at = normName(name).indexOf(q);
+    if (at === -1 || at + q.length > name.length) return name;
+    return (
+      <>
+        {name.slice(0, at)}
+        <mark className="story-country-mark">{name.slice(at, at + q.length)}</mark>
+        {name.slice(at + q.length)}
+      </>
+    );
+  }
+  function pickStoryCountry(c: CountryOption) {
+    setSelectedCountry(c);
+    setFormPlace(lang === "id" ? c.id : c.en);
+    try {
+      window.localStorage.setItem(STORY_COUNTRY_KEY, c.code);
+    } catch {
+      // Remembering is a convenience only.
+    }
+    setStoryCountryOpen(false);
+    setStoryCountryQuery("");
+    setStoryError("");
+  }
+
+  // Share the 24-hour visitor story from the camera-first preview.
+  // With a source link, the same checker + photo-match path as the
+  // permanent feed must pass; a failure stays on the preview with the
+  // photo, caption, country, and link intact, and clearing the link
+  // is the visitor's own conscious choice. Without a link, the
+  // visitor's own compressed photo is sent and the story is labelled
+  // as having no source link, never as verified.
+  async function submitStory() {
+    if (createReelMutation.isPending || photoMatching) return;
+    setStoryAttempted(true);
+    if (!formPhoto && !formTitle.trim() && !formBody.trim() && !storyIntent) {
+      // A text-only story cannot be completely empty; colour,
+      // country, and link choices stay exactly as they are.
+      setStoryError(t.storyEmptyText);
+      storyTitleRef.current?.focus();
+      return;
+    }
+    if (!createCountry) {
+      setStoryError(t.storyCountryRequired);
+      setStoryCountryOpen(true);
+      return;
+    }
+    if (formBody.trim().length > 320) {
+      setStoryError(t.createBodyTooLongReel);
+      storyCaptionRef.current?.focus();
+      return;
+    }
+    const rawSource = formSource.trim();
+    const parsedSource = rawSource ? parseCreateSource(rawSource) : "";
+    if (rawSource && !parsedSource) {
+      setStoryError(t.createSourceBad);
+      return;
+    }
+    setStoryError("");
+    try {
+      window.localStorage.setItem(STORY_COUNTRY_KEY, createCountry.code);
+    } catch {
+      // Remembering is a convenience only.
+    }
+    const chip = t.storyChips.find((c) => c.key === storyIntent);
+    const base = {
+      token,
+      title: formTitle.trim().slice(0, 110),
+      body: formBody.trim(),
+      intent: chip?.key,
+      intentLabel: chip?.label ?? "",
+      place: formPlace.trim(),
+      countryCode: createCountry.code,
+      countryKey: createCountry.key,
+      countryEn: createCountry.en,
+      countryId: createCountry.id,
+      region: regionForCountry(createCountry.code),
+    };
+    if (!parsedSource) {
+      createReelMutation.mutate({
+        ...base,
+        sourceUrl: "",
+        ...(formPhoto
+          ? {
+              photoData: {
+                dataBase64: formPhoto.dataBase64,
+                mimeType: formPhoto.mimeType,
+              },
+            }
+          : { bgColor: storyBg }),
+      });
+      return;
+    }
+    if (!formPhoto) {
+      // Text-only with a link: the bot checks the source page
+      // itself; there is no photo to match.
+      createReelMutation.mutate({
+        ...base,
+        sourceUrl: parsedSource,
+        bgColor: storyBg,
+      });
+      return;
+    }
+    setPhotoMatching(true);
+    try {
+      const session = await api.photoCandidates({ token, sourceUrl: parsedSource });
+      const match = await matchAttachedPhoto(formPhoto.preview, session.candidates);
+      if (!match || match.score < PHOTO_MATCH_THRESHOLD) {
+        setStoryError(t.photoMatchFailed);
+        return;
+      }
+      createReelMutation.mutate({
+        ...base,
+        sourceUrl: parsedSource,
+        photoMatch: {
+          sessionId: session.sessionId,
+          candidateIndex: match.candidateIndex,
+          score: match.score,
+        },
+      });
+    } catch (error) {
+      setStoryError(error instanceof Error ? error.message : t.loadError);
     } finally {
       setPhotoMatching(false);
     }
@@ -5616,7 +6061,7 @@ export function App() {
                         <button
                           type="button"
                           className="btn reels-create"
-                          onClick={() => openCreate("reel")}
+                          onClick={openStoryComposer}
                         >
                           <Icon name="plus" />
                           {t.createReel}
@@ -5650,8 +6095,15 @@ export function App() {
                                   className="face"
                                   style={{ "--c": legacyFace?.color ?? "#e0f661" } as CSSProperties}
                                 >
-                                  {latestReel ? (
+                                  {latestReel?.photoUrl ? (
                                     <img src={latestReel.photoUrl} alt="" loading="lazy" decoding="async" />
+                                  ) : latestReel ? (
+                                    <span
+                                      className={`face-text story-bg-${latestReel.bgColor ?? "green"}`}
+                                      aria-hidden="true"
+                                    >
+                                      {(latestReel.title || latestReel.body || "✍️").slice(0, 18)}
+                                    </span>
                                   ) : legacyFace?.photoUrl ? (
                                     <img src={legacyFace.photoUrl} alt="" loading="lazy" decoding="async" />
                                   ) : (
@@ -6523,6 +6975,475 @@ export function App() {
       </SheetDialog>
 
       <SheetDialog
+        id="story-dialog"
+        open={storyOpen}
+        onClose={closeStoryComposer}
+        onCancel={closeStoryComposer}
+        label={t.createReelTitle}
+        closeOnRelease
+        nonModal
+      >
+        <div className="sheet story-sheet">
+          <input
+            ref={storyCameraRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            hidden
+            aria-label={t.storyTakePhoto}
+            onChange={(event) => void onStoryPhotoPicked(event)}
+          />
+          <input
+            ref={storyGalleryRef}
+            type="file"
+            accept="image/*"
+            hidden
+            aria-label={t.storyPickPhoto}
+            onChange={(event) => void onStoryPhotoPicked(event)}
+          />
+          <div className="story-head">
+            <h3>{t.createReelTitle}</h3>
+            <button
+              type="button"
+              className="story-close"
+              aria-label={t.dlgClose}
+              onClick={closeStoryComposer}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <div className="story-scroll">
+            {storyStep === "pick" && (
+              <div className="story-pick">
+                <p>{t.storyPickText}</p>
+                <button
+                  type="button"
+                  className="btn story-pick-btn"
+                  onClick={() => storyCameraRef.current?.click()}
+                >
+                  📷 {t.storyTakePhoto}
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost story-pick-btn"
+                  onClick={() => storyGalleryRef.current?.click()}
+                >
+                  🖼️ {t.storyPickPhoto}
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost story-pick-btn"
+                  onClick={() => {
+                    setFormPhoto(null);
+                    setStoryTextOnly(true);
+                    setStoryError("");
+                    setStoryStep("preview");
+                  }}
+                >
+                  ✍️ {t.storyWriteOnly}
+                </button>
+                {storyError && (
+                  <div className="create-error" role="alert">
+                    <b>{t.createReelFailedTitle}</b>
+                    <span>{createErrorReason(storyError, lang)}</span>
+                  </div>
+                )}
+              </div>
+            )}
+            {storyStep === "preview" && (formPhoto || storyTextOnly) && (
+              <div className="story-preview-wrap">
+                {formPhoto ? (
+                <div className="story-photo-full">
+                  <img src={formPhoto.preview} alt="" />
+                  <div className="story-photo-actions">
+                    <button
+                      type="button"
+                      onClick={() => storyCameraRef.current?.click()}
+                    >
+                      📷 {t.storyTakePhoto}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => storyGalleryRef.current?.click()}
+                    >
+                      {t.storyChangePhoto}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormPhoto(null);
+                        setStoryTextOnly(true);
+                      }}
+                    >
+                      ✍️ {t.storyWriteOnly}
+                    </button>
+                  </div>
+                </div>
+                ) : (
+                  <div className={`story-text-full story-bg-${storyBg}`}>
+                    <div className="story-text-words">
+                      {(formTitle.trim() ||
+                        t.storyChips.find((c) => c.key === storyIntent)?.label) && (
+                        <p className="story-text-title">
+                          {formTitle.trim() ||
+                            t.storyChips.find((c) => c.key === storyIntent)?.label}
+                        </p>
+                      )}
+                      {formBody.trim() && (
+                        <p className="story-text-body">{formBody.trim()}</p>
+                      )}
+                      {!formTitle.trim() && !formBody.trim() && !storyIntent && (
+                        <p className="story-text-hint">{t.storyTextPreviewHint}</p>
+                      )}
+                    </div>
+                    <div className="story-bg-row" role="group" aria-label={t.storyBgLabel}>
+                      {(
+                        [
+                          ["green", "Hijau / Green"],
+                          ["blue", "Biru / Blue"],
+                          ["yellow", "Kuning / Yellow"],
+                          ["pink", "Merah muda / Pink"],
+                          ["purple", "Ungu / Purple"],
+                          ["cream", "Krem / Cream"],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          className={`story-bg-chip story-bg-${key}${
+                            storyBg === key ? " selected" : ""
+                          }`}
+                          aria-label={label}
+                          aria-pressed={storyBg === key}
+                          onClick={() => setStoryBg(key)}
+                        />
+                      ))}
+                      <button
+                        type="button"
+                        className="story-add-photo"
+                        onClick={() => storyGalleryRef.current?.click()}
+                      >
+                        🖼️ {t.storyAddPhoto}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <div className="field story-caption-field">
+                  <input
+                    ref={storyTitleRef}
+                    className="story-title-input"
+                    type="text"
+                    maxLength={110}
+                    placeholder={t.storyTitlePh}
+                    aria-label={t.storyTitlePh}
+                    value={formTitle}
+                    onFocus={() => setStoryFieldFocus("title")}
+                    onChange={(event) => setFormTitle(event.target.value)}
+                  />
+                  <div className="story-caption-row">
+                    <textarea
+                      ref={storyCaptionRef}
+                      rows={1}
+                      maxLength={320}
+                      placeholder={t.storyCaptionPh}
+                      aria-label={t.storyCaptionPh}
+                      value={formBody}
+                      onFocus={() => setStoryFieldFocus("caption")}
+                      onChange={(event) => setFormBody(event.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="story-emoji-btn"
+                      aria-label={t.storyEmojiLabel}
+                      aria-expanded={storyEmojiOpen}
+                      onClick={() => setStoryEmojiOpen((open) => !open)}
+                    >
+                      😊
+                    </button>
+                  </div>
+                  {storyEmojiOpen && (
+                    <div className="story-emoji-row" role="group" aria-label={t.storyEmojiLabel}>
+                      {["😊", "🌱", "❤️", "🎉", "🙏", "🌈", "☀️", "🐾", "🌊", "🏡", "🤝", "✨"].map(
+                        (emoji) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            aria-label={emoji}
+                            onClick={() => insertStoryEmoji(emoji)}
+                          >
+                            {emoji}
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  )}
+                  <p className="field-hint">{t.storyCaptionCount(formBody.length)}</p>
+                  <div className="story-chip-row">
+                    {t.storyChips
+                      .filter(
+                        (chip, index) =>
+                          index < 6 || storyChipsOpen || chip.key === storyIntent,
+                      )
+                      .map((chip) => (
+                      <button
+                        key={chip.key}
+                        type="button"
+                        className={
+                          storyIntent === chip.key
+                            ? "story-chip selected"
+                            : "story-chip"
+                        }
+                        aria-pressed={storyIntent === chip.key}
+                        onClick={() =>
+                          setStoryIntent(
+                            storyIntent === chip.key ? null : chip.key,
+                          )
+                        }
+                      >
+                          {chip.label}
+                        </button>
+                      ))}
+                    <button
+                      type="button"
+                      className="story-chip story-chip-more"
+                      aria-expanded={storyChipsOpen}
+                      onClick={() => setStoryChipsOpen((open) => !open)}
+                    >
+                      {storyChipsOpen ? t.storyFewerChips : t.storyMoreChips}
+                    </button>
+                  </div>
+                </div>
+                <div className="field create-field-place">
+                  <button
+                    type="button"
+                    className="story-country-chip"
+                    aria-expanded={storyCountryOpen}
+                    aria-label={`${t.storyCountryLabel}: ${
+                      createCountry
+                        ? lang === "id"
+                          ? createCountry.id
+                          : createCountry.en
+                        : t.storyChooseCountry
+                    }`}
+                    onClick={() => setStoryCountryOpen((open) => !open)}
+                  >
+                    {createCountry
+                      ? `${flagEmoji(createCountry.code)} ${
+                          lang === "id" ? createCountry.id : createCountry.en
+                        }`
+                      : `🌍 ${t.storyChooseCountry}`}
+                    <span aria-hidden="true"> ▾</span>
+                  </button>
+                  {storyCountryOpen && (
+                    <div className="story-country-panel">
+                      <div className="story-country-search-row">
+                        <input
+                          ref={storyPlaceRef}
+                          type="search"
+                          autoFocus
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder={t.storySearchCountry}
+                          aria-label={t.storySearchCountry}
+                          value={storyCountryQuery}
+                          onChange={(event) =>
+                            setStoryCountryQuery(event.target.value)
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="story-country-cancel"
+                          aria-label={t.dlgClose}
+                          onClick={() => {
+                            setStoryCountryOpen(false);
+                            setStoryCountryQuery("");
+                          }}
+                        >
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      </div>
+                      {!storyCountryQuery.trim() && (
+                        <p className="story-country-nearby">{t.storyCountryNearby}</p>
+                      )}
+                      {storyCountryResults.length === 0 ? (
+                        <div className="story-country-empty-wrap">
+                          <p className="story-country-empty">{t.storyCountryEmpty}</p>
+                          <button
+                            type="button"
+                            className="story-country-clear"
+                            onClick={() => {
+                              setStoryCountryQuery("");
+                              storyPlaceRef.current?.focus();
+                            }}
+                          >
+                            {t.storyCountryClear}
+                          </button>
+                        </div>
+                      ) : (
+                        <ul className="story-country-list">
+                          {storyCountryResults.map((c) => (
+                            <li key={c.code}>
+                              <button
+                                type="button"
+                                className={
+                                  createCountry?.code === c.code
+                                    ? "story-country-option selected"
+                                    : "story-country-option"
+                                }
+                                aria-pressed={createCountry?.code === c.code}
+                                onClick={() => pickStoryCountry(c)}
+                              >
+                                <span className="story-country-flag" aria-hidden="true">
+                                  {flagEmoji(c.code)}
+                                </span>
+                                <span>
+                                  {highlightCountryName(lang === "id" ? c.id : c.en)}
+                                </span>
+                                <span className="story-country-other">
+                                  {highlightCountryName(lang === "id" ? c.en : c.id)}
+                                </span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                  {storyAttempted && !createCountry && (
+                    <p className="field-error" role="alert">
+                      {t.storyCountryRequired}
+                    </p>
+                  )}
+                </div>
+                {!storySourceOpen && !formSource.trim() ? (
+                  <button
+                    type="button"
+                    className="story-add-source"
+                    onClick={() => setStorySourceOpen(true)}
+                  >
+                    {t.storyAddSource}
+                  </button>
+                ) : (
+                  <div className="field">
+                    <label htmlFor="story-input-source">{t.storySourceLabel}</label>
+                    <input
+                      maxLength={500}
+                      id="story-input-source"
+                      type="url"
+                      inputMode="url"
+                      autoComplete="url"
+                      spellCheck={false}
+                      placeholder={t.storySourcePh}
+                      value={formSource}
+                      onChange={(event) => setFormSource(event.target.value)}
+                    />
+                    <p className="field-hint">{t.storySourceHint}</p>
+                  </div>
+                )}
+                {storyError && (
+                  <div className="create-error" role="alert">
+                    <b>{t.createReelFailedTitle}</b>
+                    <span>{createErrorReason(storyError, lang)}</span>
+                    {formSource.trim() && (
+                      <button
+                        type="button"
+                        className="story-clear-source"
+                        onClick={() => {
+                          setFormSource("");
+                          setStoryError("");
+                        }}
+                      >
+                        {t.storyClearSource}
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div className="sheet-actions story-actions">
+                  <button
+                    type="button"
+                    className={
+                      createReelMutation.isPending || photoMatching
+                        ? "btn is-loading"
+                        : "btn"
+                    }
+                    disabled={createReelMutation.isPending || photoMatching}
+                    aria-busy={
+                      createReelMutation.isPending || photoMatching || undefined
+                    }
+                    onClick={() => void submitStory()}
+                  >
+                    {createReelMutation.isPending || photoMatching ? (
+                      <>
+                        <span className="btn-spinner" aria-hidden="true" />
+                        {t.storyChecking}
+                      </>
+                    ) : (
+                      t.storyShare24
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={closeStoryComposer}
+                  >
+                    {t.dlgClose}
+                  </button>
+                </div>
+              </div>
+            )}
+            {storyStep === "done" && storyDone && (
+              <div className="story-done">
+                <p className="story-done-title">
+                  {(() => {
+                    const expires = new Date(storyDone.expiresAt);
+                    const time = new Intl.DateTimeFormat(
+                      lang === "id" ? "id-ID" : "en-GB",
+                      { hour: "2-digit", minute: "2-digit", hour12: false },
+                    )
+                      .format(expires)
+                      .replace(":", lang === "id" ? "." : ":");
+                    const date = new Intl.DateTimeFormat(
+                      lang === "id" ? "id-ID" : "en-GB",
+                      { day: "numeric", month: "short" },
+                    ).format(expires);
+                    return t.storyLiveTitle(time, date);
+                  })()}
+                </p>
+                <p>{t.storyLiveText}</p>
+                <p className="story-done-label">
+                  {storyDone.sourceChecked
+                    ? t.storySourceCheckedLabel
+                    : t.storyNoSourceLabel}
+                </p>
+                <div className="sheet-actions story-actions">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      const countryKey = storyDone.countryKey;
+                      setStoryOpen(false);
+                      void invalidateReels().then(() => {
+                        setReelViewerState({ countryKey, index: 0 });
+                      });
+                    }}
+                  >
+                    {t.storyView}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={() => setStoryOpen(false)}
+                  >
+                    {t.dlgClose}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </SheetDialog>
+
+      <SheetDialog
         id="create-dialog"
         open={createOpen}
         onClose={animateCreateClose}
@@ -7215,15 +8136,24 @@ export function App() {
           className="viewer open reel-viewer"
           role="dialog"
           aria-modal="true"
-          aria-label={reelViewer.title}
+          aria-label={reelViewer.title || t.visitorStoryTitle}
         >
           <div className="viewer-card reel-card" style={{ "--c": "#e0f661" } as CSSProperties}>
             <div className="reel-photo">
-              <img
-                className="reel-img"
-                src={reelViewer.photoUrl}
-                alt={reelViewer.title}
-              />
+              {reelViewer.photoUrl ? (
+                <img
+                  className="reel-img"
+                  src={reelViewer.photoUrl}
+                  alt={reelViewer.title || t.visitorStoryTitle}
+                />
+              ) : (
+                <div
+                  className={`reel-text-bg story-bg-${reelViewer.bgColor ?? "green"}`}
+                  aria-hidden="true"
+                >
+                  <p>{reelViewer.title || reelViewer.body}</p>
+                </div>
+              )}
               <div className="viewer-shade" aria-hidden="true" />
               <div className="segments">
                 {reelSequence.map((item, i) => (
@@ -7242,7 +8172,11 @@ export function App() {
                 <div className="who">
                   <div className="name-row">
                     <span className="name">{reelAuthorLabel(reelViewer)}</span>
-                    <span className="cat-label">{t.reelsTitle}</span>
+                    <span className="cat-label">
+                      {reelViewer.sourceChecked
+                        ? t.storySourceCheckedLabel
+                        : t.storyNoSourceLabel}
+                    </span>
                   </div>
                   <div className="meta">
                     {reelCountryLabel(reelViewer)} · {reelRemainingLabel(reelViewer)}
@@ -7293,19 +8227,21 @@ export function App() {
               />
             </div>
             <div className="viewer-caption reel-caption">
-              <p className="viewer-credit">
-                {reelViewer.photoCredit
-                  ? `${t.photo}: ${reelViewer.photoCredit}`
-                  : reelViewer.canDelete && !isOwnerViewer
-                    ? t.yourReelPhoto
-                    : t.reelPhoto}
-              </p>
-              <h3>{reelViewer.title}</h3>
+              {reelViewer.photoUrl && (
+                <p className="viewer-credit">
+                  {reelViewer.sourceChecked && reelViewer.photoCredit
+                    ? `${t.photo}: ${reelViewer.photoCredit}`
+                    : t.visitorPhoto}
+                </p>
+              )}
+              <h3>{reelViewer.title || t.visitorStoryTitle}</h3>
               {(() => {
                 const own = visitorHashtags(reelViewer.body);
                 return (
                   <>
-                    {own.cleaned && <p>{own.cleaned}</p>}
+                    {own.cleaned && own.cleaned !== reelViewer.title && (
+                      <p>{own.cleaned}</p>
+                    )}
                     {own.tags.length > 0 && (
                       <div className="tags reel-tags">
                         {own.tags.map((tag) => (
@@ -7323,16 +8259,22 @@ export function App() {
                   reelViewer.place,
                   reelCountryLabel(reelViewer),
                 ) || reelCountryLabel(reelViewer)}
+                {" · "}
+                {t.cats[botCategory(reelViewer.category)] ?? t.cats.yours}
+                {" · "}
+                {t.regions[reelViewer.region]}
               </p>
               <div className="viewer-actions reel-actions">
-                <a
-                  className="btn"
-                  href={reelViewer.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {t.source} ↗
-                </a>
+                {reelViewer.sourceUrl && (
+                  <a
+                    className="btn"
+                    href={reelViewer.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t.source} ↗
+                  </a>
+                )}
                 <button
                   type="button"
                   className={
@@ -7396,7 +8338,7 @@ export function App() {
             aria-labelledby="reel-delete-dialog-title"
             aria-describedby="reel-delete-dialog-text"
           >
-            <h3 id="reel-delete-dialog-title">{t.deleteReelTitle(reelDeleteTarget.title)}</h3>
+            <h3 id="reel-delete-dialog-title">{t.deleteReelTitle(reelDeleteTarget.title || t.visitorStoryTitle)}</h3>
             <p id="reel-delete-dialog-text">{t.deleteReelText}</p>
             {reelDeleteFailed && (
               <p className="delete-dialog-error" role="alert">

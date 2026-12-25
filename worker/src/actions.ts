@@ -18,6 +18,7 @@ import {
 } from "zod";
 import {
   checkerBot,
+  checkVisitorStoryText,
   isSuspiciousSourceUrl,
   readSourcePage,
   validStoryCategory,
@@ -160,8 +161,13 @@ interface ReelRow extends Omit<
   | "source_url" | "photo_id" | "origin_kind" | "title_en" | "title_id"
   | "body_en" | "body_id" | "place_en" | "place_id" | "publisher" | "story_date"
 > {
-  source_url: string;
-  photo_id: string;
+  // Empty string on a visitor's own 24-hour story shared without a
+  // source link (Muiz, 26 Dec 2026); a checked source link otherwise.
+  source_url: string | null;
+  // Null on a text-only story (Muiz, 26 Dec 2026): writing on a
+  // chosen background colour instead of a photo.
+  photo_id: string | null;
+  bg_color: string | null;
   expires_at: number;
 }
 
@@ -238,7 +244,7 @@ export async function cleanupExpiredReels(
 
 async function deleteReelCompletely(
   db: Db,
-  reel: { id: number; photo_id: string },
+  reel: { id: number; photo_id: string | null },
 ): Promise<void> {
   await db.batch([
     { sql: "DELETE FROM reel_likes WHERE reel_id = ?", params: [reel.id] },
@@ -314,10 +320,59 @@ const createPostSchema = createContentSchema(
   20_000,
   "Isi cerita terlalu panjang — batasnya 20.000 aksara. Pendekkan lalu coba lagi; tidak ada tulisan yang dipotong atau tersimpan.",
 );
-const createReelSchema = createContentSchema(
-  320,
-  "Cerita 24 jam terlalu panjang — batasnya 320 aksara. Pendekkan lalu coba lagi; tidak ada tulisan yang dipotong atau tersimpan.",
-);
+// Muiz, 26 Dec 2026: the 24-hour visitor story is a visitor's own
+// story, camera first. Its caption may be empty (320 characters at
+// most), place is optional, no separate headline is forced, and the
+// source link is OPTIONAL for this path only. Without a link the
+// visitor's own photo bytes are stored and the story is labelled as
+// a visitor story with no source link, never as verified. With a
+// link the full checker + photo-match path below still applies.
+// The permanent feed post schema above is unchanged: source link
+// and source-page photo stay required there.
+const createReelSchema = zObject({
+  token: tokenField,
+  title: zString().trim().max(110).default(""),
+  body: zString()
+    .trim()
+    .max(
+      320,
+      "Cerita 24 jam terlalu panjang — batasnya 320 aksara. Pendekkan lalu coba lagi; tidak ada tulisan yang dipotong atau tersimpan.",
+    )
+    .default(""),
+  place: zString().trim().max(60).default(""),
+  countryCode: zString().regex(/^[A-Z]{2}$/),
+  countryKey: zString().trim().min(1).max(60),
+  countryEn: zString().trim().min(1).max(80),
+  countryId: zString().trim().min(1).max(80),
+  region: zEnum(["id", "sea", "world"]),
+  sourceUrl: zString().trim().max(500).default(""),
+  // One-tap intent chip (Muiz, 26 Dec 2026): a photo with no caption
+  // still carries a good intent the bot can judge, and the chip is
+  // the story's starting category. Caption, chip, both, emoji-only,
+  // or neither are all allowed.
+  intent: zEnum([
+    "good-moment", "helping", "nature", "family", "animals-plants", "small-win",
+    "health", "learning", "food-harvest", "places", "creativity", "sport",
+    "community-teamwork", "grateful",
+  ]).optional(),
+  intentLabel: zString().trim().max(60).default(""),
+  // Background colour for a text-only story, from a fixed allowlist;
+  // visitor CSS or free colours are never accepted.
+  bgColor: zEnum(["green", "blue", "yellow", "pink", "purple", "cream"])
+    .optional(),
+  photoMatch: zObject({
+    sessionId: zString().min(1).max(80),
+    candidateIndex: zNumber().int().min(0).max(50),
+    score: zNumber().min(0).max(1),
+  }).optional(),
+  // The visitor's own compressed photo, sent only on the no-link
+  // path. The server verifies size and magic bytes before storing;
+  // the declared type alone is never trusted.
+  photoData: zObject({
+    dataBase64: zString().min(1).max(2_100_000),
+    mimeType: zEnum(["image/jpeg", "image/png", "image/webp", "image/avif"]),
+  }).optional(),
+});
 
 function parseArgs<T>(schema: ZodType<T>, raw: unknown): T {
   const result = schema.safeParse(raw);
@@ -601,6 +656,48 @@ async function storeMatchedSourcePhoto(
   throw new Error(PHOTO_SOURCE_UNREADABLE_MESSAGE);
 }
 
+/**
+ * Stores a visitor's own photo for a 24-hour story shared without a
+ * source link. Size cap and magic-byte verification are the same
+ * hard limits as the source-photo path; a renamed non-image or an
+ * oversized payload is rejected visibly and nothing is stored.
+ */
+async function storeVisitorPhoto(
+  ctx: ActionContext,
+  photoData:
+    | { dataBase64: string; mimeType: string }
+    | undefined,
+): Promise<{ photoId: string }> {
+  if (!photoData) {
+    throw new Error("Foto wajib diisi — pilih foto lalu coba lagi.");
+  }
+  let bytes: Uint8Array;
+  try {
+    const binary = atob(photoData.dataBase64);
+    bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+  } catch {
+    throw new Error("Foto tidak dapat dibaca. Pilih foto lain lalu coba lagi.");
+  }
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_PHOTO_BYTES) {
+    throw new Error(
+      "Foto terlalu besar. Pilih foto yang lebih kecil lalu coba lagi.",
+    );
+  }
+  const mimeType = detectImageMime(bytes);
+  if (!mimeType || mimeType !== photoData.mimeType) {
+    throw new Error("Berkas itu bukan foto. Pilih foto lalu coba lagi.");
+  }
+  const photoId = crypto.randomUUID();
+  await ctx.db.run(
+    "INSERT INTO photos (id, mime_type, bytes, created_at) VALUES (?, ?, ?, ?)",
+    [photoId, mimeType, bytes, Date.now()],
+  );
+  return { photoId };
+}
+
 export const actions = {
   // Step one of the photo-source bot: read the entered source page,
   // collect its article images, and open a short-lived session the
@@ -803,7 +900,9 @@ export const actions = {
       if (!inserted) throw new Error("Postingan gagal disimpan.");
       return { id: inserted.id };
     } catch (error) {
-      await ctx.db.run("DELETE FROM photos WHERE id = ?", [photoId]).catch(() => undefined);
+      if (photoId) {
+        await ctx.db.run("DELETE FROM photos WHERE id = ?", [photoId]).catch(() => undefined);
+      }
       throw error;
     }
   },
@@ -963,8 +1062,19 @@ export const actions = {
         countryEn: row.country_en,
         countryId: row.country_id,
         region: regionOf(row.region),
-        sourceUrl: row.source_url,
-        photoUrl: `/photos/${row.photo_id}`,
+        sourceUrl: row.source_url ? row.source_url : null,
+        // True only when the visitor pasted a source link and the
+        // checker bot + photo match passed at creation. A story with
+        // no link is the visitor's own story, never verified.
+        sourceChecked: Boolean(row.source_url),
+        photoUrl: row.photo_id ? `/photos/${row.photo_id}` : null,
+        bgColor:
+          row.bg_color &&
+          ["green", "blue", "yellow", "pink", "purple", "cream"].includes(
+            row.bg_color,
+          )
+            ? row.bg_color
+            : null,
         photoCredit: row.photo_credit ?? null,
         category: validStoryCategory(row.bot_category),
         authorName: row.author_name,
@@ -1020,32 +1130,115 @@ export const actions = {
 
   // Create reel is the only reel entrance: stored only in reels, shown
   // only in its country of origin's reel list, deleted after exactly
-  // 24 hours, never a home-feed card.
+  // 24 hours, never a home-feed card. Muiz, 26 Dec 2026: the source
+  // link is optional here and only here. With a link, the checker bot
+  // reads the source page, the photo must match that page, and the
+  // bot writes category and credit (sourceChecked). Without a link it
+  // is the visitor's own story: their own photo, category null
+  // ("From you / Dari kamu"), no bot credit, source_url empty, and it
+  // is never labelled verified. A filled-in link that fails any check
+  // rejects visibly; it never silently becomes a no-link story.
   async createReel(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(createReelSchema, raw);
     const who = await identity(ctx.config, args.token);
     await cleanupExpiredReels(ctx.db);
-    const sourceUrl = validSourceUrl(args.sourceUrl);
-    const checked = await checkerBot(ctx.ai, ctx.config, sourceUrl);
     await requireCreateBudget(ctx.db, "reels", who.key);
-    const matched = await storeMatchedSourcePhoto(ctx, sourceUrl, args.photoMatch);
-    const photoId = matched.photoId;
+    const hasSource = args.sourceUrl.trim().length > 0;
+    // Light check before going live, both paths: a caption or chip
+    // clearly not a good thing is rejected with every field intact
+    // on the preview; doubtful, short, emoji-only, and chip-only
+    // pass. With a link, checkerBot also judges the source page.
+    await checkVisitorStoryText(
+      ctx.ai,
+      ctx.config,
+      `${args.title} ${args.body}`,
+      args.intentLabel,
+    );
+    const intentCategory: StoryCategory | null =
+      args.intent === "helping" ||
+      args.intent === "family" ||
+      args.intent === "food-harvest" ||
+      args.intent === "community-teamwork"
+        ? "community"
+        : args.intent === "nature"
+          ? "environment"
+          : args.intent === "animals-plants"
+            ? "wildlife"
+            : args.intent === "health" || args.intent === "sport"
+              ? "health"
+              : args.intent === "learning" || args.intent === "creativity"
+                ? "innovation"
+                : null;
+    let sourceUrl = "";
+    let photoId: string | null = null;
+    let photoCredit: string | null = null;
+    let storyCategory: StoryCategory | null = null;
+    // A photo is optional (Muiz, 26 Dec 2026). A text-only story
+    // must still carry something: a title, a description, an emoji
+    // in either, or one intent chip.
+    const hasPhoto = Boolean(args.photoData || args.photoMatch);
+    if (
+      !hasPhoto &&
+      !args.title.trim() &&
+      !args.body.trim() &&
+      !args.intent
+    ) {
+      throw new Error(
+        "Tulis judul, deskripsi, atau pilih satu keping dahulu.",
+      );
+    }
+    if (hasSource) {
+      sourceUrl = validSourceUrl(args.sourceUrl);
+      const checked = await checkerBot(ctx.ai, ctx.config, sourceUrl);
+      storyCategory = checked.storyCategory;
+      if (args.photoMatch) {
+        const matched = await storeMatchedSourcePhoto(ctx, sourceUrl, args.photoMatch);
+        photoId = matched.photoId;
+        photoCredit = matched.credit;
+      } else if (args.photoData) {
+        // A visitor photo with a source link must match that page;
+        // it is never stored as a source photo without the match.
+        throw new Error(PHOTO_NOT_FROM_SOURCE_MESSAGE);
+      }
+      // Text-only with a link: the source page itself was checked
+      // above, there is no photo to match and no photo credit.
+    } else if (args.photoData) {
+      const stored = await storeVisitorPhoto(ctx, args.photoData);
+      photoId = stored.photoId;
+      storyCategory = intentCategory;
+    } else {
+      storyCategory = intentCategory;
+    }
+    const bgColor = photoId ? null : (args.bgColor ?? "green");
+    const body = args.body || args.intentLabel;
+    // No separate headline is forced in the camera-first flow: the
+    // display title is the caption's first line, safely cut, or empty
+    // (the client then shows "Visitor story / Cerita pengunjung").
+    const title =
+      args.title.trim() ||
+      (body.split("\n")[0] ?? "").trim().slice(0, 110);
     const createdAt = Date.now();
     const expiresAt = createdAt + REEL_LIFETIME_MS;
     try {
       const [inserted] = await ctx.db.query<{ id: number }>(
         `INSERT INTO reels (title, body, place, country_code, country_key,
            country_en, country_id, region, source_url, photo_id,
-           photo_credit, bot_category, author_name, author_key, created_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+           photo_credit, bot_category, author_name, author_key, created_at, expires_at,
+           bg_color)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
         [
-          args.title, args.body, args.place, args.countryCode, args.countryKey,
+          title, body, args.place, args.countryCode, args.countryKey,
           args.countryEn, args.countryId, args.region, sourceUrl, photoId,
-          matched.credit, checked.storyCategory, who.name, who.key, createdAt, expiresAt,
+          photoCredit, storyCategory, who.name, who.key, createdAt, expiresAt,
+          bgColor,
         ],
       );
       if (!inserted) throw new Error("Cerita gagal disimpan.");
-      return { id: inserted.id, expiresAt: new Date(expiresAt).toISOString() };
+      return {
+        id: inserted.id,
+        expiresAt: new Date(expiresAt).toISOString(),
+        sourceChecked: hasSource,
+      };
     } catch (error) {
       await ctx.db.run("DELETE FROM photos WHERE id = ?", [photoId]).catch(() => undefined);
       throw error;
