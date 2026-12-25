@@ -28,6 +28,17 @@ import { shareDestinations, storyShareUrl } from "./share-links";
 import { visitorHashtags, visitorHashtagSearchText } from "./hashtags";
 import { truncateCardSummary } from "./card-summary";
 import {
+  INTEREST_CATS,
+  INTERESTS_STORAGE_KEY,
+  countInterests,
+  hasInterests,
+  interestsSignature,
+  matchesInterests,
+  sameInterestCountry,
+  sanitizeInterests,
+  type InterestChoice,
+} from "./interests";
+import {
   reelBigTextClass,
   reelDisplayPlan,
   reelMetaParts,
@@ -428,7 +439,7 @@ const PAGE = {
       ["Do I need an account to read?", "No. The feed is public and free for everyone. No sign-up, no paywall, no tracking — open the page and read. The bottom plus button creates a permanent home-feed post; Create story creates a separate visitor story that every visitor can see for 24 hours before it is deleted. Feed and visitor-story likes and comments are kept separate."],
       ["Are these stories real?", "The permanent feed is: every feed post is a real reported event linked to a named publisher — a UN agency, a zoo, a university, a government — and you can open its source yourself. A 24-hour visitor story with a source link is checked the same way and labelled Source checked. A 24-hour visitor story without a link is that visitor’s own moment, labelled Visitor story · no source link; its title, description, and chip are lightly checked before it goes live, and it is not called verified."],
       ["Where do these stories come from?", "From places across Southeast Asia and other countries where the good news happened."],
-      ["How do All, Indonesia, All countries, and the date buttons work?", "All shows every story and Indonesia shows Indonesian stories. All countries opens the list of countries that have stories, each with its count, so you can choose one country. Today means the current Asia/Jakarta date, 7 days means today and the six previous dates, 30 days means today and the twenty-nine previous dates, and Pick a date means one chosen date. The date buttons follow the date each post was first created in this feed in Asia/Jakarta, including curated, visitor, and automatically discovered posts; the News date on a card is the original source date and the Posted date beside it is the feed date. Country, date, and search can narrow the feed together. All clears the country and date choices while keeping the active search; tapping the active date button again, or its marker cross, clears only the date."],
+      ["How do All, Indonesia, All countries, and the date buttons work?", "All shows every story and Indonesia shows Indonesian stories. All countries opens the list of countries that have stories, each with its count, so you can choose one country. Today means the current Asia/Jakarta date, 7 days means today and the six previous dates, 30 days means today and the twenty-nine previous dates, and Pick a date means one chosen date. The date buttons follow the date each post was first created in this feed in Asia/Jakarta, including curated, visitor, and automatically discovered posts; the News date on a card is the original source date and the Posted date beside it is the feed date. Country, date, and search can narrow the feed together. All clears the country and date choices while keeping the active search; tapping the active date button again, or its marker cross, clears only the date. The one \u2665 My interests button beside All opens favourite categories and countries saved only on this device; a story matches when its category or country is chosen, the button number counts matching permanent-feed stories live, and All returns to the whole feed without erasing those choices."],
       ["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"],
     ] as [string, string][],
     ctaHand: "one last thing", ctaH2: "End today on a good note.",
@@ -468,7 +479,7 @@ const PAGE = {
       ["Apakah saya perlu akun untuk membaca?", "Tidak. Umpannya publik dan gratis untuk siapa pun. Tidak ada pendaftaran, tidak ada dinding bayar, dan tidak ada pelacakan — buka halamannya dan baca. Tombol tambah bawah membuat postingan umpan beranda permanen; tombol Buat cerita membuat cerita pengunjung terpisah yang terlihat semua pengunjung selama 24 jam sebelum terhapus. Suka dan komentar umpan serta cerita pengunjung disimpan terpisah."],
       ["Apakah cerita ini nyata?", "Umpan permanennya nyata: setiap postingan umpan adalah peristiwa nyata yang dilaporkan dan tertaut ke penerbit bernama — lembaga PBB, kebun binatang, universitas, pemerintah — dan sumbernya dapat kamu buka sendiri. Cerita pengunjung 24 jam dengan tautan sumber diperiksa dengan cara yang sama dan berlabel Sumber diperiksa. Cerita pengunjung 24 jam tanpa tautan adalah momen pengunjung itu sendiri, berlabel Cerita pengunjung · tanpa tautan sumber; judul, deskripsi, dan kepingnya diperiksa ringan sebelum tayang, dan cerita itu tidak disebut terverifikasi."],
       ["Dari mana saja cerita ini berasal?", "Dari tempat-tempat di Asia Tenggara dan negara lain tempat kabar baik itu terjadi."],
-      ["Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?", "Semua menampilkan semua cerita dan Indonesia menampilkan cerita Indonesia. Semua negara membuka daftar negara yang mempunyai cerita, masing-masing beserta jumlahnya, supaya kamu dapat memilih satu negara. Hari ini berarti tanggal berjalan menurut Asia/Jakarta, 7 hari berarti hari berjalan dan enam tanggal sebelumnya, 30 hari berarti hari berjalan dan dua puluh sembilan tanggal sebelumnya, dan Pilih tanggal berarti satu tanggal pilihan. Tombol tanggal mengikuti tanggal postingan pertama dibuat di umpan ini menurut Asia/Jakarta, termasuk cerita terkurasi, postingan pengunjung, dan postingan yang ditemukan otomatis; tanggal Berita pada kartu adalah tanggal sumber aslinya dan tanggal Diposting di sampingnya adalah tanggal masuk umpan. Negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama. Semua menghapus pilihan negara dan tanggal sambil mempertahankan pencarian yang sedang aktif; mengetuk tombol tanggal aktif lagi, atau tanda silang penandanya, hanya menghapus tanggal."],
+      ["Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?", "Semua menampilkan semua cerita dan Indonesia menampilkan cerita Indonesia. Semua negara membuka daftar negara yang mempunyai cerita, masing-masing beserta jumlahnya, supaya kamu dapat memilih satu negara. Hari ini berarti tanggal berjalan menurut Asia/Jakarta, 7 hari berarti hari berjalan dan enam tanggal sebelumnya, 30 hari berarti hari berjalan dan dua puluh sembilan tanggal sebelumnya, dan Pilih tanggal berarti satu tanggal pilihan. Tombol tanggal mengikuti tanggal postingan pertama dibuat di umpan ini menurut Asia/Jakarta, termasuk cerita terkurasi, postingan pengunjung, dan postingan yang ditemukan otomatis; tanggal Berita pada kartu adalah tanggal sumber aslinya dan tanggal Diposting di sampingnya adalah tanggal masuk umpan. Negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama. Semua menghapus pilihan negara dan tanggal sambil mempertahankan pencarian yang sedang aktif; mengetuk tombol tanggal aktif lagi, atau tanda silang penandanya, hanya menghapus tanggal. Satu tombol \u2665 Minat saya di samping Semua membuka kategori dan negara kesukaan yang tersimpan hanya di perangkat ini; cerita cocok bila kategorinya atau negaranya dipilih, angka pada tombol menghitung cerita umpan permanen yang cocok secara hidup, dan Semua kembali ke seluruh umpan tanpa menghapus pilihan itu."],
       ["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"],
     ] as [string, string][],
     ctaHand: "satu hal terakhir", ctaH2: "Akhiri hari ini dengan catatan baik.",
@@ -485,6 +496,21 @@ const PAGE = {
 const STR = {
   en: {
     allLabel: "All", indonesiaLabel: "Indonesia", hideCountries: "Hide countries", filterGroup: "Feed filters",
+    interestBtn: "My interests", interestForMe: "For me", interestNew: "New",
+    interestTitle: "My interests",
+    interestIntro: "Pick favourite categories and countries for the main feed. Your choices are saved only on this device — no account, and nothing is sent to the server. 24-hour visitor stories are not filtered or counted here.",
+    interestCatsLabel: "Favourite categories", interestCountriesLabel: "Favourite countries",
+    interestCountryPh: "Search a country…", interestCountryNone: "No country matches that name",
+    interestRule: "A story matches when its category OR its country is one of your choices.",
+    interestSee: (n: number) => (n > 0 ? `See ${n} ${n === 1 ? "story" : "stories"} for me` : "See stories for me"),
+    interestNoneMatch: "No story matches yet. The button stays alive: when a matching story arrives, its number appears by itself.",
+    interestClear: "Clear choices", interestClose: "Close my interests",
+    interestRemoveCountry: (name: string) => `Remove ${name} from my interests`,
+    interestActiveHint: "Showing stories that match your interests. Tap \u2665 For me to change them.",
+    interestEmptyTitle: "No matching stories yet",
+    interestEmptyText: "No permanent-feed story matches your chosen categories or countries yet. The \u2665 For me button stays alive — when a matching story arrives, its number appears by itself without reloading.",
+    interestEdit: "Change interests", interestSeeAll: "See all stories",
+    interestChosen: (n: number) => (n === 1 ? "1 choice saved on this device" : `${n} choices saved on this device`),
     storiesCount: (n: number) => (n === 1 ? "1 story" : `${n} stories`),
     countryActive: (label: string, n: number) => `Country: ${label} · ${n === 1 ? "1 story" : `${n} stories`}`,
     clearCountry: "Clear country filter",
@@ -658,6 +684,21 @@ const STR = {
   },
   id: {
     allLabel: "Semua", indonesiaLabel: "Indonesia", hideCountries: "Sembunyikan negara", filterGroup: "Saringan umpan",
+    interestBtn: "Minat saya", interestForMe: "Untuk saya", interestNew: "Baru",
+    interestTitle: "Minat saya",
+    interestIntro: "Pilih kategori dan negara kesukaan untuk umpan utama. Pilihanmu tersimpan hanya di perangkat ini — tanpa akun, dan tidak ada yang dikirim ke server. Cerita pengunjung 24 jam tidak disaring dan tidak dihitung di sini.",
+    interestCatsLabel: "Kategori kesukaan", interestCountriesLabel: "Negara kesukaan",
+    interestCountryPh: "Cari negara…", interestCountryNone: "Tidak ada negara yang cocok dengan nama itu",
+    interestRule: "Cerita cocok bila kategorinya ATAU negaranya termasuk pilihanmu.",
+    interestSee: (n: number) => (n > 0 ? `Lihat ${n} cerita untuk saya` : "Lihat cerita untuk saya"),
+    interestNoneMatch: "Belum ada cerita yang cocok. Tombolnya tetap hidup: bila cerita yang cocok datang, angkanya muncul sendiri.",
+    interestClear: "Hapus pilihan", interestClose: "Tutup minat saya",
+    interestRemoveCountry: (name: string) => `Hapus ${name} dari minat saya`,
+    interestActiveHint: "Menampilkan cerita yang sesuai minatmu. Ketuk \u2665 Untuk saya untuk mengubah minat.",
+    interestEmptyTitle: "Belum ada cerita yang cocok",
+    interestEmptyText: "Belum ada cerita umpan permanen yang cocok dengan kategori atau negara pilihanmu. Tombol \u2665 Untuk saya tetap hidup — bila cerita yang cocok datang, angkanya muncul sendiri tanpa memuat ulang.",
+    interestEdit: "Ubah minat", interestSeeAll: "Lihat Semua",
+    interestChosen: (n: number) => `${n} pilihan tersimpan di perangkat ini`,
     storiesCount: (n: number) => `${n} cerita`,
     countryActive: (label: string, n: number) => `Negara: ${label} · ${n} cerita`,
     clearCountry: "Hapus saringan negara",
@@ -1847,6 +1888,36 @@ export function App() {
   const [countryKey, setCountryKey] = useState<string | null>(null);
   const [dateFilter, setDateFilter] = useState<DateFilter | null>(null);
   const [countryOpen, setCountryOpen] = useState(false);
+  // One-button interests (Muiz, 26 Dec 2026): exactly one
+  // "\u2665 Minat saya" button in the filter row. Choices are saved
+  // only in this device's browser storage, never sent to the
+  // server, and only narrow the permanent home feed. Changing a
+  // choice saves it at once; closing the panel never throws a
+  // choice away, and All turns the interest view off without
+  // erasing the saved choices.
+  const [interests, setInterests] = useState<InterestChoice>(() => {
+    try {
+      const raw = window.localStorage.getItem(INTERESTS_STORAGE_KEY);
+      return sanitizeInterests(raw ? JSON.parse(raw) : null);
+    } catch {
+      return { cats: [], countries: [] };
+    }
+  });
+  const [interestActive, setInterestActive] = useState(false);
+  const [interestOpen, setInterestOpen] = useState(false);
+  const [interestQuery, setInterestQuery] = useState("");
+  const [interestNew, setInterestNew] = useState(false);
+  const [interestPulse, setInterestPulse] = useState(false);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        INTERESTS_STORAGE_KEY,
+        JSON.stringify(interests),
+      );
+    } catch {
+      // Saving interests is a convenience on this device only.
+    }
+  }, [interests]);
   const [countryAnim, setCountryAnim] = useState(false);
   // Full cards fetched by id for permanent posts outside the latest
   // 200, when a search or country choice shows an older post.
@@ -2257,6 +2328,7 @@ export function App() {
     sortMs: number;
     newsSortMs: number;
     dateKey: string;
+    cat: string;
     countryKey: string;
     countryEn: string;
     countryId: string;
@@ -2274,6 +2346,7 @@ export function App() {
       sortMs: story.sortMs,
       newsSortMs: story.newsSortMs,
       dateKey: story.postedDateKey ?? "",
+      cat: story.cat,
       countryKey: story.countryKey,
       countryEn: story.countryEn,
       countryId: story.countryId,
@@ -2303,6 +2376,11 @@ export function App() {
         sortMs: postedMoment.getTime(),
         newsSortMs: newsMoment.getTime(),
         dateKey: jakartaDateKey(postedMoment),
+        cat:
+          post.category &&
+          (INTEREST_CATS as readonly string[]).includes(post.category)
+            ? post.category
+            : "yours",
         countryKey: post.countryKey,
         countryEn: post.countryEn,
         countryId: post.countryId,
@@ -2563,18 +2641,90 @@ export function App() {
   // every permanent visitor post, so an old post outside the latest
   // 200 cards is still found by its date and fetched by id below.
   const todayKey = jakartaDateKey(new Date(nowMs));
+  // The live interest count reads the whole permanent-feed index,
+  // the same entries the cards read, so the number on the one
+  // interest button always equals the matching stories. Other
+  // filters narrow the interest result further below; they never
+  // change what the button number means.
+  const interestChoiceHas = hasInterests(interests);
+  const interestCount = useMemo(
+    () => countInterests(feedEntries, interests),
+    [feedEntries, interests],
+  );
+  const interestBaseEntries = useMemo(
+    () =>
+      interestActive && interestChoiceHas
+        ? feedEntries.filter((entry) => matchesInterests(entry, interests))
+        : feedEntries,
+    [feedEntries, interests, interestActive, interestChoiceHas],
+  );
   const searchEntries = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q
+      ? interestBaseEntries.filter((entry) => entry.searchText.includes(q))
+      : interestBaseEntries;
+  }, [interestBaseEntries, query]);
+  // The All, Indonesia, country, and date button numbers keep their
+  // global meaning while the interest view is on: they count the
+  // whole permanent feed narrowed only by search, country, and date
+  // as before, never by the visitor's interests. Only the visible
+  // cards and Showing narrow to the interest result.
+  const globalSearchEntries = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q
       ? feedEntries.filter((entry) => entry.searchText.includes(q))
       : feedEntries;
   }, [feedEntries, query]);
+  // Tombol hidup (Muiz, 26 Dec 2026: "Pastikan tombol nya hidup"):
+  // the 20-second live feed check above already brings new bot and
+  // visitor posts into feedEntries without a reload, so the
+  // interest number rises and falls by itself. A rise while the
+  // interest view is off pulses the button once and leaves a small
+  // Baru marker until the visitor opens it; a failed check keeps
+  // the last correct data, so the number never empties or invents
+  // itself. Changing choices resets the baseline silently, and the
+  // first data arrival after load is a baseline, not news.
+  const interestLiveRef = useRef<{
+    count: number;
+    sig: string;
+    ready: boolean;
+  } | null>(null);
+  useEffect(() => {
+    const sig = interestsSignature(interests);
+    const previous = interestLiveRef.current;
+    if (!data) {
+      interestLiveRef.current = { count: interestCount, sig, ready: false };
+      return;
+    }
+    if (!previous || !previous.ready || previous.sig !== sig) {
+      interestLiveRef.current = { count: interestCount, sig, ready: true };
+      return;
+    }
+    if (previous.count === interestCount) return;
+    const increased = interestCount > previous.count;
+    interestLiveRef.current = { count: interestCount, sig, ready: true };
+    setInterestPulse(true);
+    if (increased && !interestActive && interestChoiceHas) {
+      setInterestNew(true);
+    }
+    const timer = window.setTimeout(() => setInterestPulse(false), 950);
+    return () => window.clearTimeout(timer);
+  }, [data, interestCount, interests, interestActive, interestChoiceHas]);
+  // While the interest view is active and the reader is deep in the
+  // feed, a newly arrived matching card is added above without
+  // throwing the reader's place away: the scroll position moves by
+  // exactly the feed height the new card added, before paint.
+  const interestScrollRef = useRef<{ keys: string; height: number } | null>(
+    null,
+  );
   const dateBaseEntries = useMemo(
     () =>
       countryKey
-        ? searchEntries.filter((entry) => entry.countryKey === countryKey)
-        : searchEntries,
-    [searchEntries, countryKey],
+        ? globalSearchEntries.filter(
+            (entry) => entry.countryKey === countryKey,
+          )
+        : globalSearchEntries,
+    [globalSearchEntries, countryKey],
   );
   const dateCounts = useMemo(
     () => ({
@@ -2593,19 +2743,23 @@ export function App() {
   const countryBaseEntries = useMemo(
     () =>
       dateFilter
-        ? searchEntries.filter((entry) =>
+        ? globalSearchEntries.filter((entry) =>
             matchesDateFilter(entry.dateKey, dateFilter, todayKey),
           )
-        : searchEntries,
-    [searchEntries, dateFilter, todayKey],
+        : globalSearchEntries,
+    [globalSearchEntries, dateFilter, todayKey],
   );
-  const visibleEntries = useMemo(
-    () =>
-      countryKey
-        ? countryBaseEntries.filter((entry) => entry.countryKey === countryKey)
-        : countryBaseEntries,
-    [countryBaseEntries, countryKey],
-  );
+  const visibleEntries = useMemo(() => {
+    let entries = dateFilter
+      ? searchEntries.filter((entry) =>
+          matchesDateFilter(entry.dateKey, dateFilter, todayKey),
+        )
+      : searchEntries;
+    if (countryKey) {
+      entries = entries.filter((entry) => entry.countryKey === countryKey);
+    }
+    return entries;
+  }, [searchEntries, dateFilter, todayKey, countryKey]);
   const visible = useMemo(
     () =>
       visibleEntries
@@ -2614,6 +2768,23 @@ export function App() {
     [visibleEntries, storyByKey],
   );
   const missingVisibleCount = visibleEntries.length - visible.length;
+  useLayoutEffect(() => {
+    const list = feedListRef.current;
+    if (!list) return;
+    const keys = visibleEntries.map((entry) => entry.key).join(",");
+    const previous = interestScrollRef.current;
+    const height = list.offsetHeight;
+    interestScrollRef.current = { keys, height };
+    if (!previous || !interestActive || interestOpen || page !== "home") return;
+    const previousKeys = new Set(previous.keys.split(",").filter(Boolean));
+    const added = visibleEntries.filter(
+      (entry) => !previousKeys.has(entry.key),
+    ).length;
+    const delta = height - previous.height;
+    if (added > 0 && added <= 2 && delta > 0 && window.scrollY > 700) {
+      window.scrollTo(0, window.scrollY + delta);
+    }
+  }, [visibleEntries, interestActive, interestOpen, page]);
 
   // Foto-cepat experiment only. The first three visible cards load
   // eagerly in renderPost; the next six are prefetched one by one
@@ -3355,6 +3526,8 @@ export function App() {
     setCountryKey(null);
     setDateFilter(null);
     setCountryOpen(false);
+    // All returns to the whole feed; saved interest choices stay.
+    setInterestActive(false);
     setPage("home");
     if (scroll) window.setTimeout(scrollToFeed, 40);
   }
@@ -3556,6 +3729,130 @@ export function App() {
 
   function clearCountry() {
     setCountryKey(null);
+    glideToFeedStart();
+  }
+
+  // Interest panel country search: the same per-letter ranking as
+  // the 24-hour story country search, nearby countries first when
+  // nothing is typed, Indonesian and English names and aliases
+  // matching without case or accents. Suggestions expand inside
+  // the panel flow, never over the choices below them.
+  const interestCountryResults = (() => {
+    const q = normName(interestQuery);
+    const nameOf = (c: CountryOption) => (lang === "id" ? c.id : c.en);
+    const NEARBY = ["ID", "MY", "SG", "TH", "VN", "PH", "BN", "KH", "LA", "MM", "TL"];
+    const nearbyRank = (c: CountryOption) => {
+      const at = NEARBY.indexOf(c.code);
+      return at === -1 ? NEARBY.length : at;
+    };
+    if (!q) {
+      return [...reelCountryOptions].sort((a, b) => {
+        const byNearby = nearbyRank(a) - nearbyRank(b);
+        if (byNearby !== 0) return byNearby;
+        return nameOf(a).localeCompare(nameOf(b), lang);
+      });
+    }
+    const rankIn = (name: string) => {
+      const n = normName(name);
+      if (n === q) return 0;
+      if (n.startsWith(q)) return 1;
+      if (n.includes(` ${q}`)) return 2;
+      if (n.includes(q)) return 3;
+      return -1;
+    };
+    return reelCountryOptions
+      .map((c) => {
+        const displayRank = rankIn(nameOf(c));
+        const otherRank = Math.min(
+          ...[c.en, c.id, COUNTRY_ALIASES[c.code] ?? ""]
+            .map(rankIn)
+            .filter((r) => r !== -1),
+          99,
+        );
+        return {
+          c,
+          rank: Math.min(displayRank === -1 ? 99 : displayRank, otherRank),
+          displayRank: displayRank === -1 ? 99 : displayRank,
+        };
+      })
+      .filter((m) => m.rank !== 99)
+      .sort((a, b) => {
+        if (a.rank !== b.rank) return a.rank - b.rank;
+        if (a.displayRank !== b.displayRank)
+          return a.displayRank - b.displayRank;
+        const byNearby = nearbyRank(a.c) - nearbyRank(b.c);
+        if (byNearby !== 0) return byNearby;
+        return nameOf(a.c).localeCompare(nameOf(b.c), lang);
+      })
+      .map((m) => m.c);
+  })();
+  function highlightInterestCountry(name: string) {
+    const q = normName(interestQuery);
+    if (!q) return name;
+    const at = normName(name).indexOf(q);
+    if (at === -1 || at + q.length > name.length) return name;
+    return (
+      <>
+        {name.slice(0, at)}
+        <mark className="story-country-mark">
+          {name.slice(at, at + q.length)}
+        </mark>
+        {name.slice(at + q.length)}
+      </>
+    );
+  }
+  function toggleInterestCat(cat: string) {
+    setInterests((previous) => ({
+      ...previous,
+      cats: previous.cats.includes(cat)
+        ? previous.cats.filter((saved) => saved !== cat)
+        : INTEREST_CATS.filter(
+            (known) => known === cat || previous.cats.includes(known),
+          ),
+    }));
+  }
+  function toggleInterestCountry(option: CountryOption) {
+    const country = canonicalCountry(option);
+    setInterests((previous) => ({
+      ...previous,
+      countries: previous.countries.some((saved) =>
+        sameInterestCountry(saved, country),
+      )
+        ? previous.countries.filter(
+            (saved) => !sameInterestCountry(saved, country),
+          )
+        : [...previous.countries, country],
+    }));
+  }
+  function removeInterestCountry(key: string) {
+    setInterests((previous) => ({
+      ...previous,
+      countries: previous.countries.filter((saved) => saved.key !== key),
+    }));
+  }
+  function clearInterests() {
+    setInterests({ cats: [], countries: [] });
+    setInterestActive(false);
+    setInterestNew(false);
+  }
+  // The one interest button: no choices yet opens the panel;
+  // choices saved but the view off turns the view on; tapping the
+  // active button opens the panel to change the choices.
+  function pressInterestButton() {
+    if (!interestChoiceHas || interestActive) {
+      setInterestQuery("");
+      setInterestOpen(true);
+      return;
+    }
+    setInterestNew(false);
+    setInterestActive(true);
+    glideToFeedStart();
+  }
+  function seeInterestStories() {
+    if (!interestChoiceHas) return;
+    setInterestOpen(false);
+    setInterestNew(false);
+    setInterestActive(true);
     glideToFeedStart();
   }
 
@@ -5949,28 +6246,59 @@ export function App() {
   }
 
   function emptyCard(kind: "home" | "liked" | "saved") {
-    const dateEmpty = kind === "home" && Boolean(dateFilter);
-    const title = dateEmpty
-      ? t.dateEmptyTitle
-      : kind === "liked" ? t.likedEmptyTitle : kind === "saved" ? t.savedEmptyTitle : t.emptyTitle;
-    const text = dateEmpty
-      ? t.dateEmptyText
-      : kind === "liked" ? t.likedEmptyText : kind === "saved" ? t.savedEmptyText : t.emptyText;
+    const interestEmpty =
+      kind === "home" && interestActive && interestCount === 0;
+    const dateEmpty = kind === "home" && Boolean(dateFilter) && !interestEmpty;
+    const title = interestEmpty
+      ? t.interestEmptyTitle
+      : dateEmpty
+        ? t.dateEmptyTitle
+        : kind === "liked" ? t.likedEmptyTitle : kind === "saved" ? t.savedEmptyTitle : t.emptyTitle;
+    const text = interestEmpty
+      ? t.interestEmptyText
+      : dateEmpty
+        ? t.dateEmptyText
+        : kind === "liked" ? t.likedEmptyText : kind === "saved" ? t.savedEmptyText : t.emptyText;
     return (
       <section className="end-card empty-card">
         <p className="hand">good news</p>
         <h3>{title}</h3>
         <p>{text}</p>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => {
-            chooseAll(false, true);
-            showPage("home");
-          }}
-        >
-          {t.reset(totalStories)}
-        </button>
+        {interestEmpty ? (
+          <div className="empty-actions">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setInterestQuery("");
+                setInterestOpen(true);
+              }}
+            >
+              {t.interestEdit}
+            </button>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => {
+                chooseAll(false, true);
+                showPage("home");
+              }}
+            >
+              {t.interestSeeAll}
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              chooseAll(false, true);
+              showPage("home");
+            }}
+          >
+            {t.reset(totalStories)}
+          </button>
+        )}
       </section>
     );
   }
@@ -6012,7 +6340,7 @@ export function App() {
   }
 
   const mosaic = useMemo(mosaicTiles, []);
-  const allActive = !countryKey && !dateFilter;
+  const allActive = !countryKey && !dateFilter && !interestActive;
   const dateFilterLabel = !dateFilter
     ? ""
     : dateFilter.kind === "today"
@@ -6311,7 +6639,7 @@ export function App() {
                     </section>
 
                     <div className="feed-filter" role="group" aria-label={t.filterGroup}>
-                      <div className="feed-filter-row">
+                      <div className="feed-filter-row feed-filter-row-main">
                         <button
                           type="button"
                           className={allActive ? "all-button on" : "all-button"}
@@ -6320,6 +6648,34 @@ export function App() {
                         >
                           {t.allLabel}
                           <span className="n">{totalStories}</span>
+                        </button>
+                        {/* Exactly one interest button (Muiz, 26 Dec
+                            2026): no category chips filling the page,
+                            no second button in the bottom navigation.
+                            Its number is the live matching count and
+                            zero is never written. */}
+                        <button
+                          type="button"
+                          className={`interest-button${interestActive ? " on" : ""}${interestPulse ? " pulse" : ""}`}
+                          aria-pressed={interestActive}
+                          aria-haspopup="dialog"
+                          aria-expanded={interestOpen}
+                          onClick={pressInterestButton}
+                        >
+                          <span className="interest-heart" aria-hidden="true">
+                            ♥
+                          </span>
+                          <span>
+                            {interestChoiceHas
+                              ? t.interestForMe
+                              : t.interestBtn}
+                          </span>
+                          {interestChoiceHas && interestCount > 0 && (
+                            <span className="n">{interestCount}</span>
+                          )}
+                          {interestNew && !interestActive && (
+                            <span className="interest-new">{t.interestNew}</span>
+                          )}
                         </button>
                         <button
                           type="button"
@@ -6491,8 +6847,28 @@ export function App() {
                     )}
                   </div>
 
-                  {(selectedCountryChip || dateFilter) && (
+                  {(selectedCountryChip || dateFilter || interestActive) && (
                     <div className="active-filters">
+                      {interestActive && (
+                        <>
+                          <span className="active-filter interest-active-filter">
+                            ♥ {t.interestForMe}
+                            {interestCount > 0
+                              ? ` · ${t.storiesCount(interestCount)}`
+                              : ""}
+                            <button
+                              type="button"
+                              aria-label={t.interestSeeAll}
+                              onClick={() => setInterestActive(false)}
+                            >
+                              ×
+                            </button>
+                          </span>
+                          <span className="interest-hint">
+                            {t.interestActiveHint}
+                          </span>
+                        </>
+                      )}
                       {selectedCountryChip && (
                         <span className="active-filter country-active-filter">
                           {t.countryActive(
@@ -6754,6 +7130,195 @@ export function App() {
           {t.info}
         </button>
       </nav>
+
+      <SheetDialog
+        id="interest-dialog"
+        open={interestOpen}
+        onClose={() => setInterestOpen(false)}
+        onCancel={() => setInterestOpen(false)}
+        label={t.interestTitle}
+        closeOnRelease
+        nonModal
+      >
+        {interestOpen && (
+          <div className="sheet interest-sheet">
+            <div className="interest-head">
+              <h3>♥ {t.interestTitle}</h3>
+              <button
+                type="button"
+                className="interest-close"
+                aria-label={t.interestClose}
+                onClick={() => setInterestOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="interest-scroll">
+              <p>{t.interestIntro}</p>
+              <p className="interest-rule">{t.interestRule}</p>
+              <span className="label interest-label">
+                {t.interestCatsLabel}
+              </span>
+              <div className="interest-chips" role="group" aria-label={t.interestCatsLabel}>
+                {INTEREST_CATS.filter(
+                  (cat) =>
+                    cat !== "yours" ||
+                    feedEntries.some((entry) => entry.cat === "yours"),
+                ).map((cat) => {
+                  const chosen = interests.cats.includes(cat);
+                  const n = feedEntries.filter(
+                    (entry) => entry.cat === cat,
+                  ).length;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      className={chosen ? "interest-chip on" : "interest-chip"}
+                      aria-pressed={chosen}
+                      onClick={() => toggleInterestCat(cat)}
+                    >
+                      {t.cats[cat] ?? cat}
+                      {chosen ? " ✓" : ""}
+                      {n > 0 && <span className="n">{n}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="label interest-label">
+                {t.interestCountriesLabel}
+              </span>
+              {interests.countries.length > 0 && (
+                <div className="interest-chips interest-chosen-countries">
+                  {interests.countries.map((country) => (
+                    <button
+                      key={country.key}
+                      type="button"
+                      className="interest-chip on"
+                      aria-label={t.interestRemoveCountry(
+                        lang === "id" ? country.id : country.en,
+                      )}
+                      onClick={() => removeInterestCountry(country.key)}
+                    >
+                      {lang === "id" ? country.id : country.en} ×
+                    </button>
+                  ))}
+                </div>
+              )}
+              <label className="search interest-search">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.8-3.8" />
+                </svg>
+                <input
+                  type="search"
+                  autoComplete="off"
+                  placeholder={t.interestCountryPh}
+                  aria-label={t.interestCountryPh}
+                  value={interestQuery}
+                  onFocus={(event) => {
+                    // Bring the country search and its results into
+                    // view inside the panel, so typing "indo" shows
+                    // Indonesia at once instead of below the fold.
+                    const input = event.currentTarget;
+                    window.setTimeout(() => {
+                      const scroller = input.closest(".interest-scroll");
+                      const label = input.closest(".interest-search");
+                      if (scroller instanceof HTMLElement && label instanceof HTMLElement) {
+                        const delta =
+                          label.getBoundingClientRect().top -
+                          scroller.getBoundingClientRect().top -
+                          10;
+                        scroller.scrollTo({
+                          top: Math.max(0, scroller.scrollTop + delta),
+                          behavior: "smooth",
+                        });
+                      }
+                    }, 60);
+                  }}
+                  onChange={(event) => setInterestQuery(event.target.value)}
+                />
+              </label>
+              <div
+                className="interest-country-list"
+                role="group"
+                aria-label={t.interestCountriesLabel}
+              >
+                {interestCountryResults.slice(0, 30).map((option) => {
+                  const country = canonicalCountry(option);
+                  const chosen = interests.countries.some((saved) =>
+                    sameInterestCountry(saved, country),
+                  );
+                  const n = feedEntries.filter((entry) =>
+                    matchesInterests(entry, {
+                      cats: [],
+                      countries: [country],
+                    }),
+                  ).length;
+                  return (
+                    <button
+                      key={option.code}
+                      type="button"
+                      className={
+                        chosen
+                          ? "interest-country on"
+                          : "interest-country"
+                      }
+                      aria-pressed={chosen}
+                      onClick={() => toggleInterestCountry(option)}
+                    >
+                      <span>
+                        {highlightInterestCountry(
+                          lang === "id" ? option.id : option.en,
+                        )}
+                        {chosen ? " ✓" : ""}
+                      </span>
+                      {n > 0 && <span className="n">{n}</span>}
+                    </button>
+                  );
+                })}
+                {interestCountryResults.length === 0 && (
+                  <p className="interest-none">{t.interestCountryNone}</p>
+                )}
+              </div>
+              {interestChoiceHas && interestCount === 0 && (
+                <p className="interest-none-match">{t.interestNoneMatch}</p>
+              )}
+              {interestChoiceHas && (
+                <p className="interest-chosen-note">
+                  {t.interestChosen(
+                    interests.cats.length + interests.countries.length,
+                  )}
+                </p>
+              )}
+            </div>
+            <div className="sheet-actions interest-actions">
+              <button
+                type="button"
+                className="btn interest-see"
+                disabled={!interestChoiceHas}
+                onClick={seeInterestStories}
+              >
+                {t.interestSee(interestCount)}
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={!interestChoiceHas}
+                onClick={clearInterests}
+              >
+                {t.interestClear}
+              </button>
+            </div>
+          </div>
+        )}
+      </SheetDialog>
 
       <SheetDialog
         id="detail-dialog"

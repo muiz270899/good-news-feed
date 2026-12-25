@@ -531,7 +531,7 @@ try {
       appSource.includes("chooseCountry(null)") &&
       appSource.includes("const dateBaseEntries = useMemo") &&
       appSource.includes("const countryBaseEntries = useMemo") &&
-      appSource.includes("const allActive = !countryKey && !dateFilter") &&
+      appSource.includes("const allActive = !countryKey && !dateFilter && !interestActive") &&
       appSource.includes("t.count(visibleEntries.length, totalStories)") &&
       themeSource.includes(".feed-filter-row-wide{grid-template-columns:1fr}"),
     "All, Indonesia, full-width All countries, country list, date base, active markers, and SHOWING count are wired together",
@@ -660,7 +660,8 @@ try {
     !appSource.slice(appSource.indexOf('className="feed-filter-row feed-filter-row-date"'), appSource.indexOf('className="search"')).includes("{t.allLabel}") &&
       !appSource.includes("date-all") &&
       appSource.includes("const dateBaseEntries = useMemo") &&
-      appSource.includes("countryKey\n        ? searchEntries.filter((entry) => entry.countryKey === countryKey)") &&
+      appSource.includes("globalSearchEntries.filter(") &&
+      appSource.includes("(entry) => entry.countryKey === countryKey") &&
       appSource.includes("matchesDateFilter(entry.dateKey, dateFilter, todayKey)") &&
       appSource.includes("for (const entry of visibleEntries) consider(entry.key)"),
     "date counts use country plus search without the active date, visible cards use all three, old indexed posts are fetched, and no second All button exists",
@@ -686,9 +687,174 @@ try {
       chooseAllSource.includes("setCountryOpen(false)") &&
       (chooseAllSource.match(/setQuery\(""\);/g) ?? []).length === 1 &&
       appSource.includes("function chooseCountry(chosen: string | null)") &&
-      appSource.includes("glideToFeedStart();"),
+      appSource.includes("glideToFeedStart();") &&
+      chooseAllSource.includes("setInterestActive(false)"),
     "All clears the country and date choices and panel while keeping active search unless a full reset asks to clear it",
   );
+
+
+// One-button interests (Muiz, 26 Dec 2026): exactly one green heart
+// button between All and Indonesia, choices only on the device,
+// category OR country matching, a live count with zero never
+// written, and the 20-second feed check keeps the number alive.
+const interestModulePath = join(tmp, "interests.mjs");
+await build({
+  entryPoints: [join(root, "client/src/interests.ts")],
+  outfile: interestModulePath,
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  logLevel: "silent",
+});
+const interestsMod = await import(pathToFileURL(interestModulePath).href);
+const curatedRows = [...storiesSource.matchAll(/"cat": "(\w+)".*?"countryKey": "([\w-]+)"/g)].map(
+  (match) => ({ cat: match[1], countryKey: match[2] }),
+);
+assert(curatedRows.length === 36, "interest examples read all 36 curated rows");
+const interestExample = (cats, countries) =>
+  interestsMod.countInterests(curatedRows, {
+    cats,
+    countries: countries.map((key) => ({ key, id: key, en: key })),
+  });
+assert(interestExample(["wildlife"], []) === 7, "interest example: Wildlife alone matches 7 curated stories");
+assert(
+  interestExample(["wildlife", "environment"], []) === 14,
+  "interest example: Wildlife plus Environment matches 14 curated stories",
+);
+assert(interestExample([], ["indonesia"]) === 13, "interest example: Indonesia alone matches 13 curated stories");
+assert(
+  interestExample(["wildlife"], ["indonesia"]) === 18,
+  "interest example: Wildlife OR Indonesia matches 18 curated stories, overlap counted once",
+);
+assert(
+  interestExample([], []) === 0 &&
+    !interestsMod.hasInterests(interestsMod.EMPTY_INTERESTS) &&
+    !interestsMod.matchesInterests(curatedRows[0], interestsMod.EMPTY_INTERESTS),
+  "interest example: no choices match nothing and write no zero",
+);
+assert(
+  interestExample(["yours"], ["antarctica"]) === 0,
+  "interest example: a choice with no matching story counts zero internally",
+);
+const sanitized = interestsMod.sanitizeInterests({
+  cats: ["wildlife", "bogus", "wildlife", 7, "health"],
+  countries: [
+    { key: "indonesia", id: "Indonesia", en: "Indonesia" },
+    { key: "indonesia", id: "Dupe", en: "Dupe" },
+    { key: "Bad Key!", id: "x", en: "x" },
+    { key: "japan", id: "", en: "Japan" },
+    "junk",
+  ],
+});
+assert(
+  JSON.stringify(sanitized.cats) === JSON.stringify(["wildlife", "health"]) &&
+    sanitized.countries.length === 2 &&
+    sanitized.countries[1].id === "Japan",
+  "invalid saved interest values are cleaned safely without breaking the page",
+);
+assert(
+  interestsMod.matchesInterests(
+    { cat: "rescue", countryKey: "peru", countryEn: "Peru", countryId: "Peru" },
+    { cats: [], countries: [{ key: "country-pe", id: "Peru", en: "Peru" }] },
+  ) &&
+    interestsMod.matchesInterests(
+      { cat: "wildlife", countryKey: "country-pe", countryEn: "Peru", countryId: "Peru" },
+      { cats: [], countries: [{ key: "peru", id: "Peru", en: "Peru" }] },
+    ) &&
+    interestsMod.sameInterestCountry(
+      { key: "country-pe", id: "Peru", en: "Peru" },
+      { key: "peru", id: "Peru", en: "Peru" },
+    ),
+  "a chosen country matches both the curated slug key and the bot country-code key",
+);
+assert(
+  appSource.includes("const globalSearchEntries = useMemo(") &&
+    appSource.includes("globalSearchEntries.filter(") &&
+    appSource.includes("const visibleEntries = useMemo(() => {"),
+  "All, Indonesia, country, and date counts stay global while only visible cards narrow to interests",
+);
+assert(
+  JSON.stringify(interestsMod.sanitizeInterests("not json at all")) ===
+    JSON.stringify({ cats: [], countries: [] }) &&
+    JSON.stringify(interestsMod.sanitizeInterests(null)) ===
+      JSON.stringify({ cats: [], countries: [] }),
+  "corrupt saved interests fall back to no choices",
+);
+const interestsSource = await readFile(join(root, "client/src/interests.ts"), "utf8");
+assert(
+  (appSource.match(/className=\{`interest-button/g) ?? []).length === 1 &&
+    appSource.indexOf("interest-button") > appSource.indexOf('className={allActive ? "all-button on"') &&
+    appSource.indexOf("interest-button") < appSource.indexOf('"indonesia-button on"'),
+  "exactly one interest button sits between All and Indonesia in the filter row",
+);
+assert(
+  appSource.includes("interestChoiceHas && interestCount > 0") &&
+    appSource.includes("t.interestSee(interestCount)") &&
+    appSource.includes("n > 0 ? `Lihat ${n} cerita untuk saya`"),
+  "the interest button and panel preview never write zero",
+);
+assert(
+  interestsSource.includes('INTERESTS_STORAGE_KEY = "good-news-feed-interests-v1"') &&
+    appSource.includes("window.localStorage.setItem(") &&
+    appSource.includes("INTERESTS_STORAGE_KEY"),
+  "interest choices persist in browser local storage on the device",
+);
+assert(
+  !/api\.[a-zA-Z]*\([^)]*interest/i.test(appSource),
+  "interest choices are never sent to the server",
+);
+assert(
+  appSource.includes("countInterests(feedEntries, interests)") &&
+    appSource.includes("const interestBaseEntries = useMemo(") &&
+    appSource.includes("interestBaseEntries.filter((entry) => entry.searchText.includes(q))") &&
+    appSource.includes("cat: story.cat"),
+  "the live interest count reads the same permanent-feed index as the cards and narrows search, country, and date",
+);
+assert(
+  appSource.includes("setInterestPulse(true)") &&
+    appSource.includes("setInterestNew(true)") &&
+    appSource.includes("interestNew && !interestActive") &&
+    appSource.includes("interestLiveRef") &&
+    themeSource.includes(".interest-button.pulse{animation:interest-pulse .9s ease}") &&
+    themeSource.includes(".interest-button.pulse{animation:none}"),
+  "a fresh matching story pulses the button once, leaves a Baru marker while inactive, and reduced motion stops the pulse",
+);
+assert(
+  appSource.includes("function pressInterestButton()") &&
+    appSource.includes("function seeInterestStories()") &&
+    appSource.includes("function clearInterests()") &&
+    appSource.includes("setInterestActive(false);"),
+  "All turns the interest view off without erasing choices, the active button reopens the panel, and clearing returns to My interests",
+);
+assert(
+  appSource.includes('id="interest-dialog"') &&
+    appSource.includes("interestCountryResults") &&
+    appSource.includes("canonicalCountry(option)") &&
+    appSource.includes("highlightInterestCountry") &&
+    appSource.includes('cat !== "yours"') &&
+    appSource.includes("interestEmptyTitle") &&
+    appSource.includes("t.interestEdit") &&
+    appSource.includes("t.interestSeeAll"),
+  "the interest panel offers categories, per-letter country search, removable chosen countries, and a friendly empty state",
+);
+assert(
+  appSource.includes("saved only on this device") &&
+    appSource.includes("tersimpan hanya di perangkat ini") &&
+    appSource.includes("category OR its country") &&
+    appSource.includes("kategorinya ATAU negaranya") &&
+    appSource.includes("24-hour visitor stories are not filtered or counted") &&
+    appSource.includes("Cerita pengunjung 24 jam tidak disaring dan tidak dihitung"),
+  "the interest panel is fully bilingual about device-only storage, the OR rule, and 24-hour stories",
+);
+assert(
+  readmeSource.includes("green ♥ My interests button") &&
+    readmeSource.includes("satu tombol hijau ♥ Minat saya") &&
+    readmeSource.includes("zero is never written") &&
+    readmeSource.includes("nol tidak pernah ditulis") &&
+    readmeSource.includes("never filter or count 24-hour visitor") &&
+    readmeSource.includes("tidak pernah menyaring atau menghitung cerita"),
+  "README documents the one interest button, device-only choices, live count, and 24-hour exclusion in both languages",
+);
   // Muiz underlined “Bounty 1627” in the last FAQ answer on 24 Dec
   // 2026: the exact phrase “poidh Base Bounty 1627” must be the link
   // in both languages, with the full sentence left word for word.

@@ -1317,3 +1317,66 @@
     .reel-comment-pill svg,.reel-share-pill svg{display:none}
     .reel-pill-count{min-width:17px;height:17px;font-size:11px;line-height:17px;padding:0 4px}
   }
+
+  /* One-button interests (Muiz, 26 Dec 2026): exactly one green
+     heart button between All and Indonesia in the first filter
+     row. Its number is the live matching count, zero is never
+     written, a fresh matching story pulses it once and leaves a
+     small Baru marker until opened, and the panel keeps choices
+     on this device only. */
+  .feed-filter-row-main{grid-template-columns:.82fr 1.28fr 1fr}
+  .interest-button{position:relative;width:100%;min-width:0;min-height:50px;border:1.5px solid #000;border-radius:999px;background:#c9f27e;color:#000;font-size:14.5px;font-weight:750;line-height:1.15;display:flex;align-items:center;justify-content:center;text-align:center;gap:5px;padding:9px 6px;transition:background-color .15s ease,filter .15s ease,transform .12s ease}
+  .interest-button:not(.on):hover{filter:brightness(.965)}
+  .interest-button:active{transform:scale(.985)}
+  .interest-button.on{background:#8fe03a;border-width:2.5px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75)}
+  .interest-button.on::after{content:"✓";position:absolute;top:-7px;right:-3px;width:16px;height:16px;border:1.5px solid #fff;border-radius:50%;background:#000;color:#fff;font-size:10px;font-weight:800;line-height:13px;display:grid;place-items:center;pointer-events:none;z-index:2}
+  .interest-heart{color:#d81b60;font-size:16px;line-height:1;flex:none}
+  .interest-button .n{opacity:.8;font-weight:800}
+  .interest-new{position:absolute;top:-8px;left:10px;background:#1d7a35;color:#fff;border:1.5px solid #fff;border-radius:999px;padding:1px 8px;font-size:10.5px;font-weight:850;line-height:1.35;pointer-events:none;z-index:3;box-shadow:0 3px 8px rgba(0,0,0,.25)}
+  .interest-button.pulse{animation:interest-pulse .9s ease}
+  @keyframes interest-pulse{0%{transform:scale(1)}35%{transform:scale(1.055)}70%{transform:scale(.99)}100%{transform:scale(1)}}
+  .interest-active-filter{background:#8fe03a}
+  .interest-hint{align-self:center;font-size:13px;font-weight:650;color:rgba(0,0,0,.72);line-height:1.4}
+  .empty-actions{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+  #interest-dialog{background:rgba(0,0,0,.6);backdrop-filter:none;-webkit-backdrop-filter:none;transition:none}
+  #interest-dialog .interest-sheet{display:flex;flex-direction:column;overflow:hidden;padding:0;width:100%;max-width:560px;max-height:92dvh;transition:none;will-change:auto;touch-action:pan-y}
+  @media (max-width:699px){#interest-dialog .interest-sheet{max-width:560px}}
+  .interest-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px 4px;background:#fff}
+  .interest-head h3{margin:0;font-size:24px;letter-spacing:-.02em}
+  .interest-close{flex:none;width:44px;height:44px;border:1.5px solid #000;border-radius:50%;background:#fff;color:var(--ink);font-size:26px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0 0 3px}
+  .interest-close:active{background:var(--lime2)}
+  .interest-close:focus-visible,.interest-chip:focus-visible,.interest-country:focus-visible{outline:3px solid #000;outline-offset:2px}
+  .interest-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#fff;contain:layout paint;padding:8px 20px 18px}
+  .interest-scroll p{font-size:15px;line-height:1.55;color:var(--ink2);margin:0 0 10px}
+  .interest-rule{font-weight:750;color:var(--ink)!important;background:#eef9d8;border:1.5px solid #000;border-radius:16px;padding:10px 13px}
+  .interest-label{display:block;margin:16px 2px 8px}
+  .interest-chips{display:flex;gap:7px;flex-wrap:wrap}
+  .interest-chip{border:1.5px solid #000;background:#fff;color:var(--ink);border-radius:999px;padding:8px 13px;font-size:13.5px;font-weight:650;min-height:42px;transition:background .15s ease}
+  .interest-chip:hover{background:var(--lime2)}
+  .interest-chip.on{background:#8fe03a;font-weight:800;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75)}
+  .interest-chip .n{opacity:.6;font-weight:600;margin-left:5px}
+  .interest-chosen-countries{margin-bottom:10px}
+  .interest-search{margin-top:0}
+  .interest-country-list{margin-top:10px;border:1.5px solid #000;border-radius:18px;background:#fff;max-height:264px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+  .interest-country{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px;border:0;border-bottom:1px solid var(--line);background:#fff;color:var(--ink);font-size:14.5px;font-weight:650;text-align:left;padding:10px 14px;cursor:pointer}
+  .interest-country:last-child{border-bottom:0}
+  .interest-country:hover{background:#eef9d8}
+  .interest-country.on{background:#c9f27e;font-weight:800}
+  .interest-country .n{opacity:.6;font-weight:600}
+  .interest-none{margin:0;padding:14px;color:var(--ink2);font-size:14px}
+  .interest-none-match{margin:14px 0 0!important;font-weight:700;color:var(--ink)!important}
+  .interest-chosen-note{margin:12px 0 0!important;font-size:13px!important;font-weight:700;color:rgba(0,0,0,.66)!important}
+  .interest-actions{flex:none;margin:0;padding:14px 20px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:#fff;border-top:1px solid var(--line)}
+  .interest-actions .btn{flex:1 1 170px}
+  .interest-actions .btn:disabled{opacity:.45;cursor:default}
+  .interest-button>span{white-space:nowrap}
+  @media (max-width:480px){
+    .feed-filter-row-main{grid-template-columns:.8fr 1.3fr 1.02fr}
+    .interest-button{font-size:12.5px;gap:4px;padding:9px 4px}
+    .all-button,.indonesia-button{font-size:13px;padding:9px 3px;gap:4px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .interest-button{transition:none}
+    .interest-button:active{transform:none}
+    .interest-button.pulse{animation:none}
+  }

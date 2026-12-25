@@ -222,8 +222,9 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   green handwritten "built for poidh bounty 1627" link to the bounty page,
   varied pastel card colours, search, a ticker of full official country
   names, share to Facebook/X/Instagram/Farcaster or copy link, and
-  separate Liked and Saved pages. The feed filter rows are All and
-  Indonesia, All countries across the full filter width, Today,
+  separate Liked and Saved pages. The feed filter rows are All, one
+  green ♥ My interests button, and Indonesia, All countries across
+  the full filter width, Today,
   7 days, and 30 days in one row, then Pick a date across the full
   filter width, with search below. The seven filter buttons use
   varied pastel colours — light green, soft coral, sky blue, mint,
@@ -246,7 +247,17 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   date choices while keeping the active search; tapping the active
   date button again, or the cross on its marker, clears only the
   date. There is no stacked calendar panel and no second All button
-  in the date row.
+  in the date row. The one interest button opens favourite
+  categories and countries saved only on the visitor's device, with
+  no account and nothing sent to the server; a permanent-feed story
+  matches when its category or its country is chosen, the button
+  number counts matching stories live from the same feed index as
+  the cards (zero is never written, and a fresh matching story
+  pulses the button once with a small New marker while the interest
+  view is off), country, date, and search narrow the interest result
+  further, and All returns to the whole feed without erasing the
+  saved choices. Interests never filter or count 24-hour visitor
+  stories and do not change the discovery bot or the statistics.
   The displayed visitor photo is the matched source image, stored as a
   D1 blob under D1's row-size limit, with its bot-written credit in the
   white box that follows the credit text length.
@@ -525,7 +536,8 @@ News Feed, sedangkan tombol membuka sumber tetap menuju sumber aslinya.
 Alamat postingan yang sudah dihapus pembuatnya menjawab 404 tanpa judul,
 isi, atau foto lamanya.
 
-Baris saringan umpan adalah Semua dan Indonesia, Semua negara
+Baris saringan umpan adalah Semua, satu tombol hijau ♥ Minat saya,
+dan Indonesia, Semua negara
 selebar daerah saringan, Hari ini, 7 hari, dan 30 hari dalam satu
 baris, lalu Pilih tanggal selebar daerah saringan, dengan pencarian
 di bawahnya. Ketujuh tombol saringan memakai warna pastel
@@ -553,7 +565,17 @@ bersama-sama. Semua menghapus pilihan negara dan tanggal sambil
 mempertahankan pencarian yang aktif; mengetuk tombol tanggal aktif
 lagi, atau tanda silang pada penandanya, hanya menghapus tanggal.
 Tidak ada panel kalender bertumpuk dan tidak ada tombol Semua kedua
-pada baris tanggal.
+pada baris tanggal. Satu tombol minat itu membuka kategori dan negara
+kesukaan yang tersimpan hanya di perangkat pengunjung, tanpa akun dan
+tidak ada yang dikirim ke server; cerita umpan permanen cocok bila
+kategorinya atau negaranya dipilih, angka pada tombol menghitung cerita
+yang cocok secara hidup dari indeks umpan yang sama dengan kartu (angka
+nol tidak pernah ditulis, dan cerita cocok yang baru datang membuat
+tombol berdenyut halus satu kali dengan penanda Baru kecil selama
+tampilan minat mati), negara, tanggal, dan pencarian mempersempit hasil
+minat lebih lanjut, dan Semua kembali ke seluruh umpan tanpa menghapus
+pilihan tersimpan. Minat tidak pernah menyaring atau menghitung cerita
+pengunjung 24 jam dan tidak mengubah bot penemuan atau statistik.
 
 Statistiknya hidup: angka hero, lima kotak statistik Tentang (cerita,
 negara, postingan pengunjung, ditemukan otomatis, terkurasi), jumlah
