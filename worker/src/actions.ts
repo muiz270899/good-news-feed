@@ -49,6 +49,29 @@ const tokenField = zString().min(32).max(128);
 const storyKeyField = zString().regex(/^(curated|post):[0-9]{1,10}$/);
 const REEL_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
+// The only four reactions on a 24-hour good-news story (Muiz,
+// 26 Dec 2026), all shown at once in this order: warm hug, angel
+// face, heart, hug support. No thumb, laughing, flower, grateful,
+// sad, or angry reaction on a good-news story. Old likes read
+// back as heart.
+const REEL_REACTIONS = ["warm-hug", "angel", "heart", "hug-support"] as const;
+type ReelReaction = (typeof REEL_REACTIONS)[number];
+function validReelReaction(value: unknown): ReelReaction {
+  return value === "warm-hug" || value === "angel" || value === "hug-support"
+    ? value
+    : "heart";
+}
+function emptyReelReactionCounts(): Record<ReelReaction, number> {
+  return { "warm-hug": 0, angel: 0, heart: 0, "hug-support": 0 };
+}
+function reelReactionCounts(
+  rows: { reaction?: string | null }[],
+): Record<ReelReaction, number> {
+  const counts = emptyReelReactionCounts();
+  for (const row of rows) counts[validReelReaction(row.reaction)] += 1;
+  return counts;
+}
+
 // Which curated stories belong to each legacy reel list (the client
 // ships the stories; only their country membership is needed here).
 const LEGACY_CURATED_COUNTRY: Record<number, string> = {
@@ -1017,9 +1040,11 @@ export const actions = {
     );
     const liveIds = new Set(reelRows.map((row) => row.id));
     const likeRows = (
-      await ctx.db.query<{ reel_id: number; liker_key: string }>(
-        "SELECT reel_id, liker_key FROM reel_likes",
-      )
+      await ctx.db.query<{
+        reel_id: number;
+        liker_key: string;
+        reaction: string | null;
+      }>("SELECT reel_id, liker_key, reaction FROM reel_likes")
     ).filter((row) => liveIds.has(row.reel_id));
     const commentRows = (
       await ctx.db.query<{
@@ -1046,10 +1071,20 @@ export const actions = {
 
     const likeCounts: Record<string, number> = {};
     const myLikes: number[] = [];
+    const reactionCounts: Record<string, Record<ReelReaction, number>> = {};
+    const myReactions: Record<string, ReelReaction> = {};
     for (const like of likeRows) {
       const key = String(like.reel_id);
       likeCounts[key] = (likeCounts[key] ?? 0) + 1;
-      if (like.liker_key === who.key) myLikes.push(like.reel_id);
+      const reaction = validReelReaction(like.reaction);
+      const counts =
+        reactionCounts[key] ??
+        (reactionCounts[key] = emptyReelReactionCounts());
+      counts[reaction] += 1;
+      if (like.liker_key === who.key) {
+        myLikes.push(like.reel_id);
+        myReactions[key] = reaction;
+      }
     }
     return {
       reels: reelRows.map((row) => ({
@@ -1091,6 +1126,8 @@ export const actions = {
       })),
       likeCounts,
       myLikes,
+      reactionCounts,
+      myReactions,
       comments: commentRows.map((row) => ({
         id: row.id,
         reelId: row.reel_id,
@@ -1259,27 +1296,73 @@ export const actions = {
     return { ok: true as const };
   },
 
+  // One active reaction per visitor per story: tapping another
+  // reaction moves the count, tapping the same one again cancels
+  // it. Only warm-hug, angel, heart, and hug-support are accepted;
+  // anything else is rejected by the schema before any write.
+  async reactReel(ctx: ActionContext, raw: unknown) {
+    const args = parseArgs(
+      zObject({
+        token: tokenField,
+        reelId: zNumber().int().positive(),
+        reaction: zEnum(REEL_REACTIONS),
+      }),
+      raw,
+    );
+    const who = await identity(ctx.config, args.token);
+    await requireLiveReel(ctx.db, args.reelId);
+    const existing = await ctx.db.query<{
+      id: number;
+      liker_key: string;
+      reaction: string | null;
+    }>("SELECT id, liker_key, reaction FROM reel_likes WHERE reel_id = ?", [
+      args.reelId,
+    ]);
+    const mine = existing.find((row) => row.liker_key === who.key);
+    let myReaction: ReelReaction | null = args.reaction;
+    if (mine && validReelReaction(mine.reaction) === args.reaction) {
+      await ctx.db.run("DELETE FROM reel_likes WHERE id = ?", [mine.id]);
+      myReaction = null;
+    } else if (mine) {
+      await ctx.db.run("UPDATE reel_likes SET reaction = ? WHERE id = ?", [
+        args.reaction,
+        mine.id,
+      ]);
+      mine.reaction = args.reaction;
+    } else {
+      await ctx.db.run(
+        "INSERT INTO reel_likes (reel_id, liker_key, created_at, reaction) VALUES (?, ?, ?, ?)",
+        [args.reelId, who.key, Date.now(), args.reaction],
+      );
+      existing.push({ id: 0, liker_key: who.key, reaction: args.reaction });
+    }
+    const rows =
+      myReaction === null
+        ? existing.filter((row) => row.liker_key !== who.key)
+        : existing;
+    const counts = reelReactionCounts(rows);
+    return {
+      myReaction,
+      counts,
+      count:
+        counts["warm-hug"] + counts.angel + counts.heart + counts["hug-support"],
+    };
+  },
+
+  // Kept for older clients: the old Like button is the heart
+  // reaction. Liking switches any other reaction to heart;
+  // tapping again while heart is active cancels it.
   async toggleReelLike(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(
       zObject({ token: tokenField, reelId: zNumber().int().positive() }),
       raw,
     );
-    const who = await identity(ctx.config, args.token);
-    await requireLiveReel(ctx.db, args.reelId);
-    const existing = await ctx.db.query<{ id: number; liker_key: string }>(
-      "SELECT id, liker_key FROM reel_likes WHERE reel_id = ?",
-      [args.reelId],
-    );
-    const mine = existing.find((row) => row.liker_key === who.key);
-    if (mine) {
-      await ctx.db.run("DELETE FROM reel_likes WHERE id = ?", [mine.id]);
-      return { liked: false, count: existing.length - 1 };
-    }
-    await ctx.db.run(
-      "INSERT INTO reel_likes (reel_id, liker_key, created_at) VALUES (?, ?, ?)",
-      [args.reelId, who.key, Date.now()],
-    );
-    return { liked: true, count: existing.length + 1 };
+    const result = await actions.reactReel(ctx, {
+      token: args.token,
+      reelId: args.reelId,
+      reaction: "heart",
+    });
+    return { liked: result.myReaction === "heart", count: result.count };
   },
 
   async addReelComment(ctx: ActionContext, raw: unknown) {
@@ -1293,6 +1376,14 @@ export const actions = {
     );
     const who = await identity(ctx.config, args.token);
     await requireLiveReel(ctx.db, args.reelId);
+    const recentComments = await ctx.db.query<{ created_at: number }>(
+      "SELECT created_at FROM reel_comments WHERE author_key = ?",
+      [who.key],
+    );
+    const hourAgo = Date.now() - 60 * 60 * 1000;
+    if (recentComments.filter((row) => row.created_at > hourAgo).length >= 20) {
+      throw new Error("Terlalu banyak komentar dalam satu jam. Coba lagi nanti.");
+    }
     const [inserted] = await ctx.db.query<{ id: number }>(
       `INSERT INTO reel_comments (reel_id, body, author_name, author_key, created_at)
        VALUES (?, ?, ?, ?, ?) RETURNING id`,

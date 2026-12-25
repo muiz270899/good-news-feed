@@ -52,10 +52,23 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   list without reloading; country circles follow the newest story.
   A visitor story is a photo and text, not a video. It is visible to
   every visitor without an account, shows its remaining time, and is
-  deleted automatically — photo, likes, and comments included —
+  deleted automatically — photo, reactions, and comments included —
   exactly 24 hours after it was created. Only its creator can delete it
   early. Visitor stories never become feed cards and never enter the
-  permanent feed counts.
+  permanent feed counts. The story viewer's bottom row is a round Share
+  button at the left, a **Comment…** column in the middle, and four
+  solid reaction circles at the right, all shown at once: 🤗 Warm hug,
+  😇 Angel face, ❤️ Love, and 🫂 Hug support. There is no Saved button
+  on a 24-hour story. Each visitor holds one active reaction per story;
+  tapping another moves it, tapping the same one cancels it, and likes
+  from before reactions existed read back as Love. Tapping the Comment…
+  column (or its comment-count marker) opens other visitors' public
+  comments in a translucent list above the bottom row before any typing,
+  oldest at the top and newest at the bottom near the column, with the
+  story background still visible. A small emoji button sits inside the
+  column and a green paper-plane send button appears when there is text;
+  a sent comment appears at the bottom of the list immediately, and a
+  failed send keeps the words in the column with a clear message.
 - **One shared database:** every visitor reads the same D1 database, so a
   post created by one visitor is visible to all, and when its creator
   deletes it (with a Cancel/Delete confirmation), it disappears for
@@ -274,11 +287,11 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   cannot pair a fresh page with a stale fixed-name bundle after a deploy;
   stable `main.js` and `main.css` aliases contain the same current build
   with `no-cache` for pages opened before publication.
-- **One shared D1 database** (migrations `0001`–`0005`) stores permanent
+- **One shared D1 database** (migrations `0001`–`0007`) stores permanent
   feed posts (visitor and automatically discovered, with bilingual
   fields, publisher, story date, normalised source address, event
   fingerprint, and photo hash for auto posts), discovery candidates and
-  run audits, 24-hour visitor stories, likes, comments, visitor photos,
+  run audits, 24-hour visitor stories, reactions, comments, visitor photos,
   their bot-written photo credits, and short-lived photo-match sessions. The
   matched source image is stored as a D1 blob; the Worker only stores a
   variant of at most 1,500,000 bytes, safely under D1's 2,000,000-byte
@@ -288,7 +301,7 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   Static files use `public/_headers`.
 - **Cron Trigger every minute** deletes visitor stories past their
   24 hours and expired legacy visitor-story lists, together with their
-  photos, likes, and comments, in one atomic D1 batch, and runs automatic
+  photos, reactions, and comments, in one atomic D1 batch, and runs automatic
   discovery when its next spaced insertion slot is due, otherwise a
   background ready-queue fill when that schedule is due (a cheap no-op
   check on other minutes, one shared lock row so fill and insertion

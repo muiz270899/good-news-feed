@@ -1,0 +1,11 @@
+-- Four good-news reactions on 24-hour visitor stories (Muiz,
+-- 26 Dec 2026), shown all at once in this order: warm-hug,
+-- angel, heart, hug-support. No thumb, laughing, flower, grateful,
+-- sad, or angry reaction. The existing reel_likes table gains a
+-- reaction
+-- column; every old like row defaults to 'heart', so old likes
+-- become heart reactions with no count lost or doubled. The unique
+-- (reel_id, liker_key) index already guarantees one active reaction
+-- per visitor per story. Rows are deleted with the story at expiry
+-- exactly as likes were.
+ALTER TABLE reel_likes ADD COLUMN reaction TEXT NOT NULL DEFAULT 'heart';

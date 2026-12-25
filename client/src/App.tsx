@@ -21,7 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type ApiResponse } from "./api";
+import { api, type ApiResponse, type ReelReaction } from "./api";
 import { matchAttachedPhoto, PHOTO_MATCH_THRESHOLD } from "./photo-match";
 import { CURATED, CURATED_CONTEXT } from "./stories";
 import { shareDestinations, storyShareUrl } from "./share-links";
@@ -292,6 +292,31 @@ function Icon({ name }: { name: string }) {
   );
 }
 
+// The four good-news reactions Muiz chose (26 Dec 2026), all shown
+// at once in this order: warm hug, angel face, heart, hug support.
+const REEL_REACTION_EMOJI: Record<ReelReaction, string> = {
+  "warm-hug": "\u{1F917}",
+  angel: "\u{1F607}",
+  heart: "\u2764\uFE0F",
+  "hug-support": "\u{1FAC2}",
+};
+function ReactionIcon({ reaction }: { reaction: ReelReaction }) {
+  return (
+    <span className="reel-reaction-emoji" aria-hidden="true">
+      {REEL_REACTION_EMOJI[reaction]}
+    </span>
+  );
+}
+
+// Curved share arrow for the round button at the bottom left.
+function ShareArrowIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8Z" />
+    </svg>
+  );
+}
+
 function ShareIcon({ name }: { name: string }) {
   if (name === "facebook")
     return (
@@ -537,11 +562,17 @@ const STR = {
     storyShare24: "Share for 24 hours", storySharing: "Sharing…",
     storyChangePhoto: "Change photo",
     storyLiveTitle: (time: string, date: string) => `✅ Live! It disappears tomorrow at ${time} (${date})`,
-    storyLiveText: "Your story is public and everyone around the world can see it without signing in. It is deleted automatically after exactly 24 hours, together with its photo, likes, and comments. It is now first in its country of origin's visitor-story list.",
+    storyLiveText: "Your story is public and everyone around the world can see it without signing in. It is deleted automatically after exactly 24 hours, together with its photo, reactions, and comments. It is now first in its country of origin's visitor-story list.",
     storyView: "View story",
     storyNoSourceLabel: "Visitor story · no source link",
     storySourceCheckedLabel: "Source checked",
     visitorStoryTitle: "Visitor story",
+    reelMsgPh: "Comment…",
+    reelMsgPublicHint: "Comments are visible to all visitors.",
+    reelMsgSend: "Send",
+    reelCmtEmpty: "No comments yet. Write your first good-news comment.",
+    reelCmtFailed: "Your comment was not sent yet. Your words stay in the column; please try sending again.",
+    reactionWarmHug: "Warm hug", reactionAngel: "Angel face", reactionHeart: "Love", reactionHugSupport: "Hug support", reelReactionsLabel: "Reactions",
     storyClearSource: "Clear the link and share as my own story",
     storyCaptionCount: (n: number) => `${n}/320 characters`,
     storyChecking: "Checking for a moment…",
@@ -594,7 +625,7 @@ const STR = {
     infoRuleDiscovery: "A bot discovers fresh good news by itself.",
     infoRuleDiscoveryText: "Throughout the day, one post at a time with a gap between posts, the discovery bot reads trusted sources, checks the original source link, photo, date, place, and country, and inserts at most ten unique permanent posts a day labelled \u201cAutomatically discovered\u201d. The same happening from another publisher, a similar title, the same photo, or the same source link is rejected as a duplicate, and a doubtful candidate is rejected rather than inserted to reach the number. The date buttons follow the date a post was first created in this feed in Western Indonesian Time, while the News date on its card remains the original source date.",
     infoRuleReels: "Visitor stories live for 24 hours.",
-    infoRuleReelsText: "Visitor stories are made with Create story: take or choose a photo, or Write only on a chosen background colour; optionally add a title, a description, emoji, or a one-tap good-intent chip, keep the guessed country chip or tap it to change, optionally add a source link, then Share for 24 hours. The fastest photo path is just photo, then Share; a story without a photo needs at least a title, a description, an emoji, or one chip. A new story appears first in its country of origin's visitor-story list without reloading, and the country circle follows the newest story. Every visitor can open a live visitor story without an account, with its remaining time, likes, comments, sharing, and its source when one was given; only its creator can delete it early. Exactly 24 hours after creation it is deleted automatically and completely, together with its photo, likes, and comments. Visitor stories never become feed cards and never enter the permanent feed counts.",
+    infoRuleReelsText: "Visitor stories are made with Create story: take or choose a photo, or Write only on a chosen background colour; optionally add a title, a description, emoji, or a one-tap good-intent chip, keep the guessed country chip or tap it to change, optionally add a source link, then Share for 24 hours. The fastest photo path is just photo, then Share; a story without a photo needs at least a title, a description, an emoji, or one chip. A new story appears first in its country of origin's visitor-story list without reloading, and the country circle follows the newest story. Every visitor can open a live visitor story without an account, with its remaining time, reactions, comments, sharing, and its source when one was given; only its creator can delete it early. Exactly 24 hours after creation it is deleted automatically and completely, together with its photo, reactions, and comments. Visitor stories never become feed cards and never enter the permanent feed counts.",
     countLabels: ["Stories", "Countries", "Visitor posts", "Automatically discovered", "Curated"],
     countLive: "LIVE",
     countNotes: [
@@ -690,7 +721,7 @@ const STR = {
     reelRemaining: (hours: number, minutes: number) =>
       hours > 0 ? `${hours} jam ${minutes} menit lagi` : minutes > 0 ? `${minutes} menit lagi` : "Kurang dari satu menit lagi",
     createReelTitle: "Buat cerita pengunjung",
-    createReelText: "Cerita pengunjung 24 jam ini terpisah dari umpan permanen dan tidak menjadi kartu umpan. Cerita ini publik, semua orang dapat melihatnya tanpa masuk akun, dan terhapus otomatis sesudah tepat 24 jam beserta foto, suka, dan komentarnya. Judul dan deskripsi boleh kosong, keping satu ketuk dapat menyatakan maksud baiknya, dan tautan sumber boleh dikosongkan: tanpa tautan cerita berlabel Cerita pengunjung · tanpa tautan sumber; dengan tautan bot memeriksa halaman sumber dan mencocokkan fotonya, lalu cerita berlabel Sumber diperiksa.",
+    createReelText: "Cerita pengunjung 24 jam ini terpisah dari umpan permanen dan tidak menjadi kartu umpan. Cerita ini publik, semua orang dapat melihatnya tanpa masuk akun, dan terhapus otomatis sesudah tepat 24 jam beserta foto, reaksi, dan komentarnya. Judul dan deskripsi boleh kosong, keping satu ketuk dapat menyatakan maksud baiknya, dan tautan sumber boleh dikosongkan: tanpa tautan cerita berlabel Cerita pengunjung · tanpa tautan sumber; dengan tautan bot memeriksa halaman sumber dan mencocokkan fotonya, lalu cerita berlabel Sumber diperiksa.",
     createReelSend: "Unggah cerita saya", createReelToast: "Cerita terunggah — semua pengunjung dapat melihatnya selama 24 jam",
     createReelFailedTitle: "Cerita ini gagal diterbitkan",
     storyTakePhoto: "Ambil foto", storyPickPhoto: "Pilih foto",
@@ -704,11 +735,17 @@ const STR = {
     storyShare24: "Bagikan 24 jam", storySharing: "Membagikan…",
     storyChangePhoto: "Ganti foto",
     storyLiveTitle: (time: string, date: string) => `✅ Tayang! Hilang besok jam ${time} (${date})`,
-    storyLiveText: "Ceritamu bersifat publik dan dapat dilihat semua orang di seluruh dunia tanpa masuk akun. Cerita itu terhapus otomatis sesudah tepat 24 jam, beserta foto, suka, dan komentarnya. Sekarang cerita itu berada di urutan paling atas daftar cerita pengunjung negara asalnya.",
+    storyLiveText: "Ceritamu bersifat publik dan dapat dilihat semua orang di seluruh dunia tanpa masuk akun. Cerita itu terhapus otomatis sesudah tepat 24 jam, beserta foto, reaksi, dan komentarnya. Sekarang cerita itu berada di urutan paling atas daftar cerita pengunjung negara asalnya.",
     storyView: "Lihat cerita",
     storyNoSourceLabel: "Cerita pengunjung · tanpa tautan sumber",
     storySourceCheckedLabel: "Sumber diperiksa",
     visitorStoryTitle: "Cerita pengunjung",
+    reelMsgPh: "Komentari…",
+    reelMsgPublicHint: "Komentar tampil untuk semua pengunjung.",
+    reelMsgSend: "Kirim",
+    reelCmtEmpty: "Belum ada komentar. Tulis kabar baik pertamamu.",
+    reelCmtFailed: "Komentar belum terkirim. Tulisanmu tetap di kolom; coba kirim lagi.",
+    reactionWarmHug: "Peluk hangat", reactionAngel: "Wajah malaikat", reactionHeart: "Hati", reactionHugSupport: "Berpelukan", reelReactionsLabel: "Reaksi",
     storyClearSource: "Kosongkan tautan dan bagikan sebagai kisah saya",
     storyCaptionCount: (n: number) => `${n}/320 aksara`,
     storyChecking: "Memeriksa sebentar…",
@@ -761,7 +798,7 @@ const STR = {
     infoRuleDiscovery: "Bot menemukan kabar baik segar sendiri.",
     infoRuleDiscoveryText: "Sepanjang hari, satu postingan pada satu waktu dengan jeda antarpostingan, bot penemuan membaca sumber tepercaya, memeriksa tautan sumber asli, foto, tanggal, tempat, dan negara, lalu memasukkan paling banyak sepuluh postingan permanen unik sehari berlabel \u201cDitemukan otomatis\u201d. Peristiwa yang sama dari penerbit lain, judul yang mirip, foto yang sama, atau tautan sumber yang sama ditolak sebagai postingan ganda, dan calon yang ragu ditolak, bukan dimasukkan demi mengejar angka. Tombol tanggal mengikuti tanggal postingan pertama dibuat di umpan ini menurut waktu Indonesia Barat, sedangkan tanggal Berita pada kartunya tetap tanggal sumber aslinya.",
     infoRuleReels: "Cerita pengunjung hidup selama 24 jam.",
-    infoRuleReelsText: "Cerita pengunjung dibuat dengan tombol Buat cerita: ambil atau pilih foto, atau Tulis saja di atas warna latar pilihan; boleh menambah judul, deskripsi, emoji, atau keping maksud baik satu ketuk, biarkan keping negara yang sudah tertebak atau ketuk untuk mengubahnya, boleh menambah tautan sumber, lalu ketuk Bagikan 24 jam. Jalur foto tercepatnya cukup foto, lalu Bagikan; cerita tanpa foto memerlukan paling sedikit judul, deskripsi, emoji, atau satu keping. Cerita baru tampil paling atas pada daftar cerita pengunjung negara asalnya tanpa memuat ulang, dan lingkaran negara mengikuti cerita terbaru. Semua pengunjung dapat membuka cerita pengunjung yang masih hidup tanpa akun, beserta sisa waktunya, suka, komentar, bagikan, dan sumbernya bila tautan diisi; hanya pembuatnya yang dapat menghapusnya lebih awal. Tepat 24 jam sesudah dibuat, cerita terhapus otomatis dan seluruhnya, beserta foto, suka, dan komentarnya. Cerita pengunjung tidak pernah menjadi kartu umpan dan tidak pernah masuk hitungan umpan permanen.",
+    infoRuleReelsText: "Cerita pengunjung dibuat dengan tombol Buat cerita: ambil atau pilih foto, atau Tulis saja di atas warna latar pilihan; boleh menambah judul, deskripsi, emoji, atau keping maksud baik satu ketuk, biarkan keping negara yang sudah tertebak atau ketuk untuk mengubahnya, boleh menambah tautan sumber, lalu ketuk Bagikan 24 jam. Jalur foto tercepatnya cukup foto, lalu Bagikan; cerita tanpa foto memerlukan paling sedikit judul, deskripsi, emoji, atau satu keping. Cerita baru tampil paling atas pada daftar cerita pengunjung negara asalnya tanpa memuat ulang, dan lingkaran negara mengikuti cerita terbaru. Semua pengunjung dapat membuka cerita pengunjung yang masih hidup tanpa akun, beserta sisa waktunya, reaksi, komentar, bagikan, dan sumbernya bila tautan diisi; hanya pembuatnya yang dapat menghapusnya lebih awal. Tepat 24 jam sesudah dibuat, cerita terhapus otomatis dan seluruhnya, beserta foto, reaksi, dan komentarnya. Cerita pengunjung tidak pernah menjadi kartu umpan dan tidak pernah masuk hitungan umpan permanen.",
     countLabels: ["Cerita", "Negara", "Postingan pengunjung", "Ditemukan otomatis", "Terkurasi"],
     countLive: "LIVE",
     countNotes: [
@@ -1943,6 +1980,11 @@ export function App() {
   const [reelViewerState, setReelViewerState] = useState<{ countryKey: string; index: number } | null>(null);
   const [reelCommentOpen, setReelCommentOpen] = useState(false);
   const [reelCommentDraft, setReelCommentDraft] = useState("");
+  const [reelMsgFocused, setReelMsgFocused] = useState(false);
+  const [reelCommentError, setReelCommentError] = useState(false);
+  const [reelEmojiOpen, setReelEmojiOpen] = useState(false);
+  const reelCommentListRef = useRef<HTMLUListElement | null>(null);
+  const reelMsgInputRef = useRef<HTMLInputElement | null>(null);
   const [reelDeleteTarget, setReelDeleteTarget] = useState<VisitorReel | null>(null);
   const [reelDeleteFailed, setReelDeleteFailed] = useState(false);
   const reelDeleteTargetRef = useRef<VisitorReel | null>(null);
@@ -2912,10 +2954,15 @@ export function App() {
     setReelDeleteTarget(null);
   }
 
-  const reelLikeMutation = useMutation({
-    mutationFn: (reelId: number) => api.toggleReelLike({ token, reelId }),
-    onSuccess: (result) => {
-      showToast(result.liked ? t.likedToast : t.unlikedToast);
+  // Warm hug / angel / heart / hug support on a 24-hour story:
+  // one active reaction
+  // per visitor, tapping another moves it, tapping the same one
+  // cancels it. Counts and the chosen mark come back from the
+  // shared server list, so every visitor sees the same numbers.
+  const reelReactionMutation = useMutation({
+    mutationFn: (args: { reelId: number; reaction: ReelReaction }) =>
+      api.reactReel({ token, reelId: args.reelId, reaction: args.reaction }),
+    onSuccess: () => {
       void invalidateReels();
     },
     onError: (error) => showToast(error instanceof Error ? error.message : t.loadError),
@@ -2926,9 +2973,15 @@ export function App() {
       api.addReelComment({ token, reelId: args.reelId, body: args.body }),
     onSuccess: () => {
       setReelCommentDraft("");
+      setReelCommentError(false);
+      setReelEmojiOpen(false);
+      setReelCommentOpen(true);
       void invalidateReels();
     },
-    onError: (error) => showToast(error instanceof Error ? error.message : t.loadError),
+    // A failed send keeps the visitor's words in the column and
+    // shows a clear inline message; the column is never cleared
+    // as if the comment had been accepted.
+    onError: () => setReelCommentError(true),
   });
 
   const deleteReelCommentMutation = useMutation({
@@ -4519,6 +4572,10 @@ export function App() {
   useEffect(() => {
     if (!reelSequenceItem) return;
     const onKey = (event: KeyboardEvent) => {
+      // Typing in the Komentari column (or any field) must never
+      // move to the next story with the arrow keys.
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable]")) return;
       // While the share sheet is open, its drag handle owns the arrow
       // keys and Escape; the reel behind it must not move or close.
       if (shareStoryState) return;
@@ -5355,6 +5412,20 @@ export function App() {
   const reelComments: ReelComment[] = reelViewer
     ? (reelData?.comments ?? []).filter((comment) => comment.reelId === reelViewer.id)
     : [];
+
+  // Opening the comment list, and every newly arrived comment,
+  // scrolls the list to the newest comment at the bottom, right
+  // above the Komentari column. Older comments stay readable by
+  // scrolling up.
+  useEffect(() => {
+    if (!reelCommentOpen) return;
+    const list = reelCommentListRef.current;
+    if (!list) return;
+    const frame = window.requestAnimationFrame(() => {
+      list.scrollTop = list.scrollHeight;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [reelCommentOpen, reelComments.length, reelViewer?.id]);
 
   const legacyReelComments: LegacyReelComment[] =
     legacyViewerStory && reelViewerCountry
@@ -6858,10 +6929,7 @@ export function App() {
       </SheetDialog>
 
       <SheetDialog
-        open={
-          reelCommentOpen &&
-          (reelViewer !== undefined || legacyViewerStory !== undefined)
-        }
+        open={reelCommentOpen && legacyViewerStory !== undefined}
         onClose={() => setReelCommentOpen(false)}
         label={t.cmtTitle}
       >
@@ -8178,7 +8246,7 @@ export function App() {
                   reelViewer.photoUrl
                     ? "reel-has-photo"
                     : `story-bg-${reelViewer.bgColor ?? "green"}`
-                }`}
+                }${reelCommentOpen ? " comments-open" : ""}`}
               >
                 {reelViewer.photoUrl && (
                   <>
@@ -8259,14 +8327,18 @@ export function App() {
                     type="button"
                     className="tap-zone prev"
                     aria-label={t.prevReel}
-                    disabled={reelViewerIndex <= 0}
-                    onClick={() => reelViewerGo(-1)}
+                    disabled={reelViewerIndex <= 0 && !reelCommentOpen}
+                    onClick={() =>
+                      reelCommentOpen ? setReelCommentOpen(false) : reelViewerGo(-1)
+                    }
                   />
                   <button
                     type="button"
                     className="tap-zone next"
                     aria-label={t.nextReel}
-                    onClick={() => reelViewerGo(1)}
+                    onClick={() =>
+                      reelCommentOpen ? setReelCommentOpen(false) : reelViewerGo(1)
+                    }
                   />
                 </div>
                 <div className="viewer-caption reel-caption reel-caption-full">
@@ -8303,45 +8375,250 @@ export function App() {
                       {t.source} ↗
                     </a>
                   )}
-                  {/* Muiz, 26 Dec 2026, bottom row exactly: Like at
-                      the bottom left, Comment in the centre, Share
-                      at the bottom right. No Saved button: the
-                      story is gone in 24 hours. */}
-                  <div className="reel-bottom-controls">
+                  {/* Muiz, 26 Dec 2026, bottom row following his
+                      reference picture: round Share arrow at the
+                      left, the Komentari column in the middle,
+                      then four solid reaction circles at the
+                      right, all shown at once in his order: warm
+                      hug, angel face, heart, hug support. No
+                      thumb, laughing, flower, grateful, sad, or
+                      angry reaction on a good-news story, and no
+                      Saved button: the story is gone in 24 hours.
+                      The Komentari column writes a public comment;
+                      there is no account or private inbox, so it
+                      is not called Kirim pesan any more. */}
+                  {reelCommentOpen && (
+                    <div className="reel-comments-panel" role="region" aria-label={t.cmtTitle}>
+                      <div className="reel-comments-head">
+                        <b>
+                          {t.cmtTitle} {reelComments.length > 0 ? `· ${reelComments.length}` : ""}
+                        </b>
+                        <button
+                          type="button"
+                          className="reel-comments-close"
+                          aria-label={t.dlgClose}
+                          onClick={() => {
+                            setReelCommentOpen(false);
+                            setReelEmojiOpen(false);
+                          }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                      <p className="reel-comments-hint">{t.reelMsgPublicHint}</p>
+                      {reelEmojiOpen && (
+                        <div
+                          className="reel-emoji-row"
+                          role="group"
+                          aria-label={t.storyEmojiLabel}
+                        >
+                          {["😊", "🌱", "❤️", "🎉", "🙏", "🌈", "☀️", "🐾", "🌊", "🏡", "🤝", "✨"].map(
+                            (emoji) => (
+                              <button
+                                key={emoji}
+                                type="button"
+                                aria-label={emoji}
+                                onClick={() => {
+                                  setReelCommentDraft((draft) =>
+                                    `${draft}${emoji}`.slice(0, 500),
+                                  );
+                                  setReelCommentError(false);
+                                  reelMsgInputRef.current?.focus();
+                                }}
+                              >
+                                {emoji}
+                              </button>
+                            ),
+                          )}
+                        </div>
+                      )}
+                      <ul className="comment-list reel-comment-list" ref={reelCommentListRef}>
+                        {reelComments.map((comment) => {
+                          const author = reelCommentAuthor(comment);
+                          return (
+                            <li key={comment.id}>
+                              <span className="avatar" aria-hidden="true">
+                                {author.charAt(0)}
+                              </span>
+                              <span className="bubble">
+                                <b>{author}</b>
+                                <span className="reel-comment-time">
+                                  {new Intl.DateTimeFormat(
+                                    lang === "id" ? "id-ID" : "en-GB",
+                                    { hour: "2-digit", minute: "2-digit" },
+                                  ).format(new Date(comment.createdAt))}
+                                </span>
+                                <br />
+                                {comment.body}
+                                {comment.canDelete && (
+                                  <>
+                                    <br />
+                                    <button
+                                      type="button"
+                                      className="comment-delete"
+                                      disabled={deleteReelCommentMutation.isPending}
+                                      onClick={() =>
+                                        openCommentDelete("reel", comment)
+                                      }
+                                    >
+                                      {t.cmtDelete}
+                                    </button>
+                                  </>
+                                )}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      {reelComments.length === 0 && (
+                        <p className="comment-empty reel-comment-empty">{t.reelCmtEmpty}</p>
+                      )}
+                    </div>
+                  )}
+                  {!reelCommentOpen &&
+                    !reelCommentError &&
+                    (reelMsgFocused || reelCommentDraft.trim().length > 0) && (
+                      <p className="reel-msg-hint">{t.reelMsgPublicHint}</p>
+                    )}
+                  {reelCommentError && (
+                    <p className="reel-msg-error" role="alert">
+                      {t.reelCmtFailed}
+                    </p>
+                  )}
+                  <form
+                    className="reel-bottom-controls"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const value = reelCommentDraft.trim();
+                      if (!value || !canWrite || reelCommentMutation.isPending) return;
+                      setReelCommentError(false);
+                      reelCommentMutation.mutate({
+                        reelId: reelViewer.id,
+                        body: value,
+                      });
+                    }}
+                  >
                     <button
                       type="button"
-                      className={
-                        (reelData?.myLikes ?? []).includes(reelViewer.id)
-                          ? "viewer-like liked"
-                          : "viewer-like"
-                      }
-                      aria-label={`${t.like}: ${reelData?.likeCounts[String(reelViewer.id)] ?? 0}`}
-                      aria-pressed={(reelData?.myLikes ?? []).includes(reelViewer.id)}
-                      disabled={!canWrite || reelLikeMutation.isPending}
-                      onClick={() => reelLikeMutation.mutate(reelViewer.id)}
-                    >
-                      <Icon name="heart" />
-                      <span>{reelData?.likeCounts[String(reelViewer.id)] ?? 0}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="reel-comment-btn"
-                      aria-label={`${t.comment}: ${reelComments.length}`}
-                      onClick={() => setReelCommentOpen(true)}
-                    >
-                      <Icon name="comment" />
-                      {t.comment} {reelComments.length}
-                    </button>
-                    <button
-                      type="button"
-                      className="reel-share-btn"
+                      className="reel-share-circle"
                       aria-label={t.share}
+                      title={t.share}
                       onClick={() => openShare(reelAsStory(reelViewer))}
                     >
-                      <Icon name="share" />
-                      {t.share}
+                      <ShareArrowIcon />
                     </button>
-                  </div>
+                    <div
+                      className={`reel-msg-wrap${
+                        reelCommentDraft.trim().length > 0
+                          ? " has-send"
+                          : reelComments.length > 0
+                            ? " has-count"
+                            : ""
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        className="reel-msg-emoji"
+                        aria-label={t.storyEmojiLabel}
+                        aria-expanded={reelEmojiOpen}
+                        disabled={!canWrite}
+                        onClick={() => {
+                          setReelCommentOpen(true);
+                          setReelEmojiOpen((open) => !open);
+                        }}
+                      >
+                        😊
+                      </button>
+                      <input
+                        ref={reelMsgInputRef}
+                        className="reel-msg-input"
+                        type="text"
+                        maxLength={500}
+                        placeholder={t.reelMsgPh}
+                        aria-label={t.reelMsgPh}
+                        value={reelCommentDraft}
+                        disabled={!canWrite}
+                        enterKeyHint="send"
+                        onChange={(event) => {
+                          setReelCommentDraft(event.target.value);
+                          setReelCommentError(false);
+                        }}
+                        onFocus={() => {
+                          setReelMsgFocused(true);
+                          setReelCommentOpen(true);
+                        }}
+                        onBlur={() => setReelMsgFocused(false)}
+                      />
+                      {reelCommentDraft.trim().length > 0 ? (
+                        <button
+                          type="submit"
+                          className="reel-msg-send"
+                          aria-label={t.reelMsgSend}
+                          title={t.reelMsgSend}
+                          disabled={!canWrite || reelCommentMutation.isPending}
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                            aria-hidden="true"
+                          >
+                            <path d="M3.4 20.4 21.8 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87z" />
+                          </svg>
+                        </button>
+                      ) : (
+                        reelComments.length > 0 &&
+                        !reelCommentOpen && (
+                          <button
+                            type="button"
+                            className="reel-msg-count"
+                            aria-label={`${t.cmtTitle}: ${reelComments.length}`}
+                            onClick={() => setReelCommentOpen((open) => !open)}
+                          >
+                            <Icon name="comment" />
+                            {reelComments.length}
+                          </button>
+                        )
+                      )}
+                    </div>
+                    <div className="reel-reactions" role="group" aria-label={t.reelReactionsLabel}>
+                      {(
+                        [
+                          { key: "warm-hug", label: t.reactionWarmHug },
+                          { key: "angel", label: t.reactionAngel },
+                          { key: "heart", label: t.reactionHeart },
+                          { key: "hug-support", label: t.reactionHugSupport },
+                        ] as { key: ReelReaction; label: string }[]
+                      ).map(({ key, label }) => {
+                        const counts =
+                          reelData?.reactionCounts[String(reelViewer.id)] ??
+                          { "warm-hug": 0, angel: 0, heart: 0, "hug-support": 0 };
+                        const mine =
+                          reelData?.myReactions[String(reelViewer.id)] === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            className={`reel-reaction reel-reaction-${key}${mine ? " on" : ""}`}
+                            aria-label={`${label}: ${counts[key]}`}
+                            aria-pressed={mine}
+                            title={label}
+                            disabled={!canWrite || reelReactionMutation.isPending}
+                            onClick={() =>
+                              reelReactionMutation.mutate({
+                                reelId: reelViewer.id,
+                                reaction: key,
+                              })
+                            }
+                          >
+                            <ReactionIcon reaction={key} />
+                            {counts[key] > 0 && (
+                              <span className="reel-reaction-count">{counts[key]}</span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </form>
                 </div>
               </div>
             </div>
