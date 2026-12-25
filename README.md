@@ -87,32 +87,57 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   otherwise the publisher or site name, otherwise the source domain. A
   credit is never invented, and matching proves where the photo came
   from, not a licence to republish it.
-- **Automatic discovery bot:** throughout the day the bot reads a narrow
-  list of trusted RSS feeds (dedicated good-news outlets plus ANTARA,
-  Mongabay, UN News, The Guardian, and BBC News), opens the original
-  source page, and inserts permanent home-feed posts directly, labelled
-  “Automatically discovered” in English and “Ditemukan otomatis” in
-  Indonesian on the card and in Read story. The target is ten unique
-  posts per Asia/Jakarta calendar day, normally one post at a time with
-  a gap of roughly 80–105 minutes (a normal day runs 05:50–20:50 WIB);
-  only a late-evening catch-up attempt may insert two, and that is
-  recorded in the run audit. Ten is a target with the quality filter
-  intact, never a reason to insert a duplicate or a weak story: if fewer
-  candidates genuinely pass, fewer enter. Every candidate needs a fresh
-  date (preferred within 72 hours, at most seven days, shown honestly),
-  a proved place and country, a concrete good result, bilingual title
-  and two-sentence summaries bound to the source page, and an article
-  photo taken directly from that page with traceable credit. Duplicates
-  are rejected in layers — normalised source address, the same event
+- **Automatic discovery bot with a ready queue:** finding and
+  inserting are separate jobs. A background fill every 30 minutes
+  (04:30–23:30 WIB) reads a narrow list of trusted RSS feeds
+  (dedicated good-news outlets plus ANTARA, Mongabay, UN News, The
+  Guardian, and BBC News), opens the original source page, and stores
+  candidates that pass every gate below in a ready queue of at most
+  eight, with their bilingual title and summaries, proved place and
+  country, category, story date, source photo address and hash, and
+  traceable photo credit. Filling never inserts a feed post. The
+  spaced insertion slot (target ten unique posts per Asia/Jakarta
+  calendar day, normally one post at a time with a gap of roughly
+  80–105 minutes, a normal day running 05:50–20:50 WIB; only a
+  late-evening catch-up attempt may insert two, recorded in the run
+  audit) takes the best ready candidate, re-checks it immediately
+  before inserting — freshness, duplicates against everything now in
+  the feed, the daily cap, and the exact photo bytes, hash, and
+  credit prepared earlier — and inserts it labelled “Automatically
+  discovered” in English and “Ditemukan otomatis” in Indonesian on
+  the card and in Read story. A ready candidate that fails the
+  re-check is marked with its reason and the next ready candidate is
+  tried, still at most one post per normal slot. Only when the queue
+  cannot fill the slot does the bot fall back to searching directly
+  at the insertion minute, as it did before the queue existed.
+  Queued candidates that pass the seven-day freshness bound or become
+  duplicates are pruned with a recorded reason, never inserted, and
+  their history rows stay. Ten is a target with the quality filter
+  intact, never a reason to insert a duplicate or a weak story: if
+  fewer candidates genuinely pass, fewer enter. Every candidate needs
+  a fresh date (preferred within 72 hours, at most seven days, shown
+  honestly), a proved place and country, a concrete good result,
+  bilingual title and two-sentence summaries bound to the source
+  page, and an article photo taken directly from that page with
+  traceable credit; the photo/credit gate runs before the AI call so
+  candidates that would die on their photo do not spend it. An
+  Indonesian glossary guard fixes certain terms deterministically
+  (otter = berang-berang, never beruang air, which is the tardigrade;
+  waterfront = tepi perairan; wildlife = satwa liar) and rejects
+  uncertain species translations instead of guessing. Duplicates are
+  rejected in layers — normalised source address, the same event
   from another publisher, a similar title, the same photo hash, seen
-  candidates recorded with their rejection reason, and unique database
-  indexes plus a conditional insert so concurrent attempts cannot make
-  two cards. A feed answering 403 or 429 is stopped for that attempt and
-  never bypassed. `AUTO_DISCOVERY_ENABLED=false`, or
+  and queued candidates recorded with their status and reason, and
+  unique database indexes plus a conditional insert so concurrent
+  attempts cannot make two cards. A feed answering 403 or 429 is
+  stopped for that attempt and never bypassed.
+  `AUTO_DISCOVERY_ENABLED=false`, or
   `app_meta.discovery_enabled='false'` in D1, stops the bot without
-  deleting posts it already inserted; visitors cannot delete automatic
-  posts. Each attempt leaves an audit row (feeds checked, candidates
-  found/examined/rejected, duplicates rejected, accepted, next slot).
+  deleting posts it already inserted; visitors cannot delete
+  automatic posts. Each fill and each insertion slot leaves its own
+  audit row (feeds checked, candidates found/examined/rejected,
+  duplicates rejected, queued or accepted and from queue or direct
+  search, ready count before/after, next fill and next slot).
 - **Interface details:** a Dynamic Island-style header capsule that shrinks
   and disappears while scrolling down and returns while scrolling up, a
   green handwritten "built for poidh bounty 1627" link to the bounty page,
@@ -161,6 +186,16 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   always on the card. Photo matching proves the photo came from the
   source page, not a republication licence, unless the credit itself
   states one.
+- The ready queue makes the ten-a-day target more reachable — the
+  bot no longer starts searching from zero at the insertion minute,
+  which left four slots empty on 25 December 2026 — but it does not
+  guarantee ten either: the queue can only hold candidates that
+  genuinely passed every gate, and a full queue never bursts posts.
+  Honest history: on 25 December 2026 the scheduled bot inserted six
+  posts itself (post-12, post-14 to post-18), one more entered on an
+  extra attempt triggered by the site's maker (post-13), and three
+  maker-assisted posts entered on 26 December (post-19 to post-21);
+  the bot did not reach ten on its own that day.
 - The checker bot judges only the source page, by design. Visitor-written
   text that does not match its source can therefore pass if the source
   itself is genuinely good news. The photo is the exception: it must
@@ -193,7 +228,7 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   cannot pair a fresh page with a stale fixed-name bundle after a deploy;
   stable `main.js` and `main.css` aliases contain the same current build
   with `no-cache` for pages opened before publication.
-- **One shared D1 database** (migrations `0001`–`0004`) stores permanent
+- **One shared D1 database** (migrations `0001`–`0005`) stores permanent
   feed posts (visitor and automatically discovered, with bilingual
   fields, publisher, story date, normalised source address, event
   fingerprint, and photo hash for auto posts), discovery candidates and
@@ -208,8 +243,10 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
 - **Cron Trigger every minute** deletes visitor stories past their
   24 hours and expired legacy visitor-story lists, together with their
   photos, likes, and comments, in one atomic D1 batch, and runs automatic
-  discovery only when its next spaced slot is due (a cheap no-op check on
-  other minutes, guarded by a lock row). The permanent feed is never
+  discovery when its next spaced insertion slot is due, otherwise a
+  background ready-queue fill when that schedule is due (a cheap no-op
+  check on other minutes, one shared lock row so fill and insertion
+  never overlap). The permanent feed is never
   touched by the cleanup. The same cleanup also runs on related reads,
   and expired visitor stories are never sent to any visitor.
 - **No visitor accounts.** Each visitor's browser keeps its own random
@@ -236,14 +273,19 @@ Workers AI has no local simulation. Under `wrangler dev --local`, reading
 the feed works, but creating a post or visitor story is refused visibly because the
 bot cannot judge the source. That fail-closed behaviour is intended.
 
-Verified locally on 25 December 2026: typecheck passes;
+Verified locally on 26 December 2026: typecheck passes;
 `scripts/test-local.mjs` passes 447 checks, `scripts/test-discovery.mjs`
-passes 46 checks (normalised-address, same-event, similar-title, and
+passes 71 checks (normalised-address, same-event, similar-title, and
 same-photo duplicates, concurrent insertion creating one card, the
 ten-a-day cap, the spaced one-at-a-time schedule with late catch-up of
 at most two, prefilter rejections, a 403 feed not stopping an attempt,
 summary-format repair, carry-forward re-judging of format-failed
-candidates, banner photo credit, and localised place), and
+candidates, banner photo credit, localised place, the Indonesian
+glossary guard, background queue fill inserting nothing, a full queue
+stopping the fill, expired and duplicate ready candidates pruned with
+reasons, a failed photo re-check falling through to the next ready
+candidate with still one post, concurrent queue slots creating one
+card, and the daily cap keeping a ready candidate queued), and
 `scripts/test-wrangler.mjs` passes 158 checks with real Wrangler local
 dev, local D1 migrations, Static Assets, the share image and favicons,
 and the scheduled handler.
@@ -327,19 +369,37 @@ https://good-news-feed.muizfingerstyle.workers.dev tanpa perlu masuk akun.
 Umpan beranda bersifat permanen dengan 36 cerita terkurasi bertautan sumber,
 ditambah postingan permanen yang ditemukan bot sendiri dari umpan RSS
 sumber tepercaya dan diberi label “Ditemukan otomatis” pada kartu dan
-Baca cerita. Sasarannya sepuluh postingan unik per hari Asia/Jakarta,
-biasanya satu postingan pada satu waktu dengan jeda sekitar 80 sampai
-105 menit, bukan sepuluh sekaligus; hanya percobaan susulan menjelang
-akhir hari yang boleh memasukkan paling banyak dua, dan itu dicatat.
-Sepuluh adalah sasaran dengan saringan mutu tetap: peristiwa yang sama
-dari penerbit lain, judul mirip, foto sama, dan tautan sumber sama
-ditolak sebagai postingan ganda, dan bila cerita yang benar-benar lolos
-kurang dari sepuluh, yang masuk hanya yang lolos itu. Setiap postingan
-otomatis wajib mempunyai tanggal segar yang ditampilkan jujur, tempat
-dan negara yang terbukti, hasil baik yang nyata, judul dan ringkasan
-dua bahasa yang terikat halaman sumber, serta foto artikel langsung
-dari halaman sumber dengan kredit yang dapat ditunjuk. Sumber yang
-menjawab 403 atau 429 dihentikan pada percobaan itu dan tidak diakali.
+Baca cerita. Bot penemuan otomatis mempunyai antrean calon siap:
+pengisian latar belakang setiap 30 menit (04.30–23.30 WIB) memeriksa
+calon melalui gerbang yang sama dan menyimpan yang lolos, paling banyak
+delapan calon siap, tanpa memasukkan feed apa pun. Jadwal penyisipan
+berjeda mengambil calon siap terbaik, memeriksanya ulang tepat sebelum
+masuk (kesegaran, kegandaan, batas harian, foto dan kredit yang sama),
+lalu memasukkan paling banyak satu postingan; bila antrean tidak dapat
+mengisi jadwal itu, bot mencari langsung seperti sebelumnya. Calon siap
+yang melewati batas kesegaran tujuh hari atau menjadi ganda dikeluarkan
+dengan alasan tercatat dan tidak dimasukkan. Sasarannya sepuluh
+postingan unik per hari Asia/Jakarta, biasanya satu postingan pada satu
+waktu dengan jeda sekitar 80 sampai 105 menit, bukan sepuluh sekaligus;
+hanya percobaan susulan menjelang akhir hari yang boleh memasukkan
+paling banyak dua, dan itu dicatat. Sepuluh adalah sasaran dengan
+saringan mutu tetap, bukan janji: peristiwa yang sama dari penerbit
+lain, judul mirip, foto sama, dan tautan sumber sama ditolak sebagai
+postingan ganda, dan bila cerita yang benar-benar lolos kurang dari
+sepuluh, yang masuk hanya yang lolos itu. Setiap postingan otomatis
+wajib mempunyai tanggal segar yang ditampilkan jujur, tempat dan negara
+yang terbukti, hasil baik yang nyata, judul dan ringkasan dua bahasa
+yang terikat halaman sumber, serta foto artikel langsung dari halaman
+sumber dengan kredit yang dapat ditunjuk. Kamus istilah Indonesia
+memperbaiki padanan yang pasti (otter = berang-berang, bukan beruang
+air; waterfront = tepi perairan; wildlife = satwa liar) dan menolak
+terjemahan nama spesies yang tidak pasti. Sumber yang menjawab 403 atau
+429 dihentikan pada percobaan itu dan tidak diakali. Catatan jujur:
+pada 25 Desember 2026 bot jadwal memasukkan enam postingan sendiri
+(post-12 dan post-14 sampai post-18), satu masuk pada percobaan
+tambahan yang dipicu pembuat situs (post-13), dan tiga postingan
+bantuan pembuat situs masuk pada 26 Desember (post-19 sampai post-21);
+bot tidak mencapai sepuluh sendiri pada hari itu.
 tombol Read story membuka konteks isi berita yang lebih lengkap dalam
 bahasa Inggris dan bahasa Indonesia, dan teksnya dapat digulir ke bawah dan
 ke atas. Tombol tambah hijau membuat postingan umpan permanen, sedangkan

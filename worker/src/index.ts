@@ -964,11 +964,21 @@ export function createWorker(overrides: WorkerOverrides = {}) {
             console.error("automatic discovery failed", error);
             return null;
           });
-          if (discovery) {
+          if (discovery?.kind === "insert") {
             console.log(
-              `discovery ${discovery.day}: accepted ${discovery.accepted.length}, ` +
-                `today ${discovery.acceptedToday}/10, rejected ${discovery.rejected} ` +
-                `(duplicate ${discovery.rejectedDuplicate}), next ${new Date(discovery.nextAt).toISOString()}`,
+              `discovery ${discovery.day}: accepted ${discovery.accepted.length} ` +
+                `(queue ${discovery.insertedFromQueue}, direct ${discovery.insertedDirect}), ` +
+                `today ${discovery.acceptedToday}/10, ready ${discovery.readyAfter}, ` +
+                `rejected ${discovery.rejected} (duplicate ${discovery.rejectedDuplicate}), ` +
+                `next ${new Date(discovery.nextAt).toISOString()}`,
+            );
+          } else if (discovery?.kind === "fill" && !discovery.skipped) {
+            console.log(
+              `discovery queue fill ${discovery.day}: queued ${discovery.queued}, ` +
+                `ready ${discovery.readyBefore}->${discovery.readyAfter}, ` +
+                `examined ${discovery.examined}, rejected ${discovery.rejected} ` +
+                `(duplicate ${discovery.rejectedDuplicate}), ` +
+                `next fill ${new Date(discovery.nextFillAt).toISOString()}`,
             );
           }
         })(),

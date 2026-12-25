@@ -41,7 +41,8 @@ try {
     normalizeSourceUrl, duplicateReason, jakartaDayKey, nextDiscoveryAt,
     discoveryMaxInsert, parseFeedItems, prefilterScore, runDiscoveryAttempt,
     insertDiscoveredPost, countryInfo, pageTextPhotoCredit, localizedPlace,
-    DISCOVERY_FEEDS, d1Db, loadConfig,
+    DISCOVERY_FEEDS, d1Db, loadConfig, runQueueFill, readyQueueCount,
+    nextQueueFillAt, applyIndonesianGlossary, QUEUE_MAX_READY,
   } = mod;
 
   // --- Normalisation + duplicate layers ---
@@ -139,6 +140,8 @@ try {
     "dated history title rejected by prefilter");
   assert(weakMixed("Korlantas siapkan bantuan darurat bagi kendaraan bermasalah di jalan", "Bantuan keluarga anak rumah sakit komunitas.") === null,
     "Indonesian preparation-without-result title rejected by prefilter");
+  assert(weakMixed("LeBron James ukir rekor 21 penampilan pada laga Natal 2026 NBA", "Rekor keluarga anak komunitas bantuan.") === null,
+    "sports score/record title rejected by prefilter before examination");
 
   assert(pageTextPhotoCredit("Banner image: A gray wolf in Minnesota. Image by W Eugene Slowik Jr/dalliedee via Center for Biological Diversity (CC-BY 2.0). Credits Rhett Butler") ===
     "W Eugene Slowik Jr/dalliedee via Center for Biological Diversity (CC-BY 2.0)",
@@ -154,7 +157,8 @@ try {
     (await readFile(join(root, "migrations/0001_initial.sql"), "utf8")) +
     (await readFile(join(root, "migrations/0002_photo_credit.sql"), "utf8")) +
     (await readFile(join(root, "migrations/0003_bot_category.sql"), "utf8")) +
-    (await readFile(join(root, "migrations/0004_auto_discovery.sql"), "utf8"));
+    (await readFile(join(root, "migrations/0004_auto_discovery.sql"), "utf8")) +
+    (await readFile(join(root, "migrations/0005_ready_queue.sql"), "utf8"));
   function makeDb(name) {
     const sqlite = new DatabaseSync(join(tmp, name));
     sqlite.exec(migrationSql);
@@ -347,6 +351,275 @@ try {
       if ("id" in outcome) insertedCount += 1;
     }
     assert(insertedCount === 10, "daily cap accepts ten unique posts and refuses the eleventh");
+
+    // --- Ready queue (26 Dec 2026) ---
+    // Glossary: otter is berang-berang, never beruang air (tardigrade).
+    const gloss = applyIndonesianGlossary(
+      "Eurasian otters return", "Otters returned to the waterfront.",
+      "Beruang Air Eurasia kembali", "Beruang air kembali ke waterfront sungai.",
+    );
+    assert(gloss.reject === null && gloss.titleId.startsWith("Berang-berang") &&
+      !/beruang air|waterfront/i.test(gloss.bodyId),
+      "glossary fixes otter=berang-berang and waterfront in Indonesian text");
+    assert(applyIndonesianGlossary(
+      "Tardigrades survive space", "The tardigrade, a water bear, survived.",
+      "Beruang air bertahan di luar angkasa", "Beruang air itu bertahan.",
+    ).reject === null, "beruang air stays when the source really is a tardigrade");
+    assert(applyIndonesianGlossary(
+      "River terrapins released", "Terrapin hatchlings were released.",
+      "Kura-kura sungai dilepas", "Anak kura-kura dilepas.",
+    ).reject === "glossary_terrapin_not_tuntung",
+      "terrapin without tuntung is rejected instead of guessed");
+    // Fill schedule: 30-minute daytime fills, night pause, cap pause.
+    const fillGap = (nextQueueFillAt(now, 0, 0) - now) / 60000;
+    assert(fillGap === 30, "queue fill repeats every 30 minutes in the day");
+    assert(jakartaDayKey(nextQueueFillAt(Date.parse("2026-12-25T18:00:00Z"), 5, 0)) === "2026-12-26" &&
+      nextQueueFillAt(Date.parse("2026-12-25T18:00:00Z"), 5, 0) === Date.parse("2026-12-25T21:30:00Z"),
+      "night fill waits until 04:30 Jakarta");
+    assert(nextQueueFillAt(now, 3, 10) > now + 12 * 3600000,
+      "after ten today with a small queue ready, filling pauses until tomorrow");
+
+    const jpegHash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", jpeg))]
+      .map((b) => b.toString(16).padStart(2, "0")).join("");
+    const storyDateMs = Date.parse("2026-12-24T16:30:59Z");
+    const makePayload = (overrides = {}) => ({
+      titleEn: "Seoul sees return of Eurasian otters after 30 years in Han River",
+      titleId: "Berang-berang Eurasia kembali ke Sungai Han di Seoul setelah 30 tahun",
+      bodyEn: "Scientists in Seoul recorded Eurasian river otters returning to the Han River after 30 years of absence. A solitary otter recorded in 2016 has grown into a breeding group, showing cleaner water and recovering habitat in South Korea's capital.",
+      bodyId: "Ilmuwan di Seoul mencatat berang-berang sungai Eurasia kembali ke Sungai Han setelah hilang selama 30 tahun. Seekor berang-berang yang tercatat pada 2016 kini berkembang menjadi kelompok yang berbiak, menunjukkan air yang lebih bersih dan habitat yang pulih di ibu kota Korea Selatan.",
+      placeEn: "Seoul, South Korea", placeId: "Seoul, Korea Selatan",
+      countryCode: "KR", countryKey: "south-korea", category: "wildlife",
+      publisher: "Test News", sourceUrl: "https://news.example/otters",
+      normalizedUrl: "https://news.example/otters",
+      eventFingerprint: "fingerprint-queue-otters", storyDateMs,
+      photoUrl: "https://images.example/otter.jpg", photoHash: jpegHash,
+      photoCredit: "Hangnamori via iNaturalist", photoMime: "image/jpeg",
+      photoUrlKey: "https://images.example/otter.jpg", glossaryFixes: [],
+      feedId: "test", feedPublisher: "Test News",
+      feedTitle: "Otters return to Seoul river after 30 years",
+      feedUrl: "https://news.example/otters",
+      ...overrides,
+    });
+    const seedReady = (sqlite, payload, score, preparedAt = now, expiresAt = storyDateMs + 7 * 86400000) => {
+      sqlite.prepare(
+        `INSERT INTO discovery_candidates
+           (normalized_url, source_url, feed_id, publisher, title, status, reason,
+            event_fingerprint, photo_hash, first_seen_at, last_seen_at,
+            queue_payload, queue_score, prepared_at, expires_at, story_date)
+         VALUES (?, ?, ?, ?, ?, 'ready', 'ready', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        payload.normalizedUrl, payload.sourceUrl, payload.feedId, payload.publisher,
+        payload.titleEn, payload.eventFingerprint, payload.photoHash,
+        preparedAt, preparedAt, JSON.stringify(payload), score,
+        preparedAt, expiresAt, payload.storyDateMs,
+      );
+    };
+
+    // Fill queues a gate-passing candidate and inserts nothing; the
+    // spaced slot then inserts exactly one from the queue without
+    // touching RSS. The AI writes beruang air; the glossary fixes it
+    // before the candidate is allowed to become ready.
+    const queueDb = makeDb("queue.db");
+    const glossaryAi = {
+      async run() {
+        return { response: JSON.stringify({
+          allow: true, reason: "wildlife return with evidence", category: "wildlife",
+          countryCode: "KR", placeEn: "Seoul, South Korea", placeId: "Seoul, Korea Selatan",
+          translatedTitle: "Beruang Air Eurasia kembali ke Sungai Han setelah 30 tahun",
+          summaryEn: "Scientists in Seoul recorded Eurasian river otters returning to the Han River after 30 years of absence. A solitary otter recorded in 2016 has grown into a breeding group, showing cleaner water and recovering habitat in South Korea's capital.",
+          summaryId: "Ilmuwan di Seoul mencatat beruang air Eurasia kembali ke Sungai Han setelah hilang selama 30 tahun. Seekor beruang air yang tercatat pada 2016 kini berkembang menjadi kelompok yang berbiak di waterfront ibu kota Korea Selatan.",
+          confidence: 0.93,
+        }) };
+      },
+    };
+    const fill = await runQueueFill(
+      { db: queueDb.db, config, ai: glossaryAi }, { now, feeds: [feed] },
+    );
+    assert(fill.queued === 1 && fill.readyAfter === 1,
+      "background fill queues one gate-passing candidate");
+    assert(queueDb.sqlite.prepare("SELECT COUNT(*) AS n FROM posts").get().n === 0,
+      "queue fill inserts no feed post");
+    const readyRow = queueDb.sqlite.prepare(
+      "SELECT queue_payload FROM discovery_candidates WHERE status='ready'",
+    ).get();
+    const readyPayload = JSON.parse(readyRow.queue_payload);
+    assert(readyPayload.titleId.startsWith("Berang-berang") &&
+      !/beruang air|waterfront/i.test(readyPayload.bodyId),
+      "queued Indonesian text carries the glossary fix, not beruang air");
+    const slot = await runDiscoveryAttempt(
+      { db: queueDb.db, config, ai: glossaryAi },
+      { now: now + 80 * 60000, feeds: [badFeed], trigger: "test" },
+    );
+    assert(slot.accepted.length === 1 && slot.insertedFromQueue === 1 &&
+      slot.insertedDirect === 0 && slot.feedsChecked === 0,
+      "spaced slot inserts exactly one from the queue without RSS search");
+    assert(slot.readyBefore === 1 && slot.readyAfter === 0,
+      "queue count falls by exactly the inserted candidate");
+    assert(queueDb.sqlite.prepare(
+      "SELECT title_id FROM posts WHERE origin_kind='auto'",
+    ).get().title_id.startsWith("Berang-berang"),
+      "inserted card title says Berang-berang, not Beruang Air");
+    assert(queueDb.sqlite.prepare(
+      "SELECT reason FROM discovery_candidates WHERE normalized_url LIKE '%otters%'",
+    ).get().reason === "accepted_from_queue",
+      "queue insertion is recorded as accepted_from_queue");
+    queueDb.sqlite.close();
+
+    // A candidate the AI rejects never becomes ready.
+    const rejectDb = makeDb("queue-reject.db");
+    const rejectAi = {
+      async run() {
+        return { response: JSON.stringify({
+          allow: false, reason: "public relations without result", category: "community",
+          countryCode: "KR", placeEn: "Seoul, South Korea", placeId: "Seoul, Korea Selatan",
+          translatedTitle: "Judul uji penolakan antrean kabar baik",
+          summaryEn: "Scientists in Seoul recorded Eurasian river otters returning to the Han River after 30 years of absence. A solitary otter recorded in 2016 has grown into a breeding group, showing cleaner water and recovering habitat in South Korea's capital.",
+          summaryId: "Ilmuwan di Seoul mencatat berang-berang sungai Eurasia kembali ke Sungai Han setelah hilang selama 30 tahun. Seekor berang-berang yang tercatat pada 2016 kini berkembang menjadi kelompok yang berbiak, menunjukkan air yang lebih bersih dan habitat yang pulih di ibu kota Korea Selatan.",
+          confidence: 0.9,
+        }) };
+      },
+    };
+    const rejectFill = await runQueueFill(
+      { db: rejectDb.db, config, ai: rejectAi }, { now, feeds: [feed] },
+    );
+    assert(rejectFill.queued === 0 && rejectFill.readyAfter === 0 &&
+      rejectFill.rejected >= 1,
+      "AI-rejected candidate does not enter the ready queue");
+    rejectDb.sqlite.close();
+
+    // Full queue: filling stops without examining anything.
+    const fullDb = makeDb("queue-full.db");
+    const queuedTopics = [
+      ["Mangrove seedlings planted along the muddy coast", "Bibit mangrove ditanam di pesisir berlumpur", "Fishers planted mangrove seedlings along the muddy coast to shelter young fish and crabs. The green belt now protects homes from waves and erosion.", "TH", "thailand", "Chiang Mai, Thailand"],
+      ["Solar lamps light the mountain school dormitory", "Lampu surya menerangi asrama sekolah gunung", "Solar lamps now light the mountain school dormitory so students can read after sunset. Teachers say evening study hours doubled within one month.", "NP", "country-np", "Pokhara, Nepal"],
+      ["Cataract operations restore sight for elderly farmers", "Operasi katarak memulihkan penglihatan petani lanjut usia", "Eye surgeons operated on elderly farmers and restored their sight in a weekend clinic. Patients walked home seeing their grandchildren clearly again.", "BD", "country-bd", "Dhaka, Bangladesh"],
+      ["Coral fragments grow on underwater nursery frames", "Fragmen karang tumbuh pada rangka pembibitan bawah laut", "Divers tied coral fragments onto underwater nursery frames where they grow before reef planting. Fish already shelter among the young branches.", "FJ", "country-fj", "Suva, Fiji"],
+      ["Library bus reaches remote desert settlements weekly", "Bus perpustakaan menjangkau permukiman gurun terpencil", "A library bus now visits remote desert settlements every week with books and storytelling. Children borrow picture books and return them on the next visit.", "AU", "country-au", "Perth, Australia"],
+      ["Wetland birds return after reed beds recover", "Burung lahan basah kembali sesudah rumpun gelagah pulih", "Herons and egrets returned to the wetland after reed beds recovered from years of drainage. Birdwatchers counted record nests this spring.", "NL", "country-nl", "Utrecht, Netherlands"],
+      ["Community kitchen serves hot meals after the flood", "Dapur umum menyajikan makanan hangat sesudah banjir", "Cooks in the community kitchen served hot meals to families returning after the flood. Neighbours donated rice, vegetables, and cooking gas.", "PH", "philippines", "Cebu, Philippines"],
+      ["Elephant calf rescued from the irrigation canal", "Anak gajah diselamatkan dari saluran irigasi", "Rangers lifted an elephant calf from a steep irrigation canal and reunited it with the herd. The calf walked beside its mother by evening.", "LK", "country-lk", "Colombo, Sri Lanka"],
+    ];
+    queuedTopics.forEach(([titleEn, titleId, bodyEn, countryCode, countryKey, placeEn], index) => {
+      const i = index + 1;
+      seedReady(fullDb.sqlite, makePayload({
+        titleEn, titleId, bodyEn,
+        bodyId: "Relawan dan warga bekerja bersama sampai hasil baik itu benar-benar terlihat dan dirasakan masyarakat setempat. Cerita ini dicatat dari halaman sumber aslinya dengan foto dan kredit yang jelas.",
+        sourceUrl: `https://news.example/queued-${i}`,
+        normalizedUrl: `https://news.example/queued-${i}`,
+        eventFingerprint: `fingerprint-queued-${i}`,
+        photoHash: `hash-queued-${i}`,
+        countryCode, countryKey, placeEn, placeId: placeEn,
+        feedUrl: `https://news.example/queued-${i}`,
+      }), 50 - i);
+    });
+    const fullFill = await runQueueFill(
+      { db: fullDb.db, config, ai: stubAi }, { now, feeds: [feed] },
+    );
+    assert(fullFill.skipped === "queue_full" && fullFill.examined === 0 &&
+      fullFill.queued === 0 && fullFill.readyAfter === QUEUE_MAX_READY,
+      "full ready queue stops filling without examining candidates");
+    fullDb.sqlite.close();
+
+    // Expired and newly-duplicated ready candidates are pruned with
+    // reasons, never inserted, and their history rows stay.
+    const pruneDb = makeDb("queue-prune.db");
+    await insertDiscoveredPost(pruneDb.db, makePost(1), now);
+    seedReady(pruneDb.sqlite, makePayload({
+      titleEn: "Old queued story about mountain forests recovering slowly",
+      titleId: "Cerita antrean lama tentang hutan gunung yang pulih perlahan",
+      bodyEn: "Rangers recorded mountain forest recovering after years of protection and planting by local villages. Young trees now cover the slopes and streams run clear again through the valley below.",
+      sourceUrl: "https://news.example/old-queued",
+      normalizedUrl: "https://news.example/old-queued",
+      eventFingerprint: "fingerprint-old-queued", photoHash: "hash-old-queued",
+      storyDateMs: now - 8 * 86400000,
+      feedUrl: "https://news.example/old-queued",
+    }), 90, now - 86400000, now - 3600000);
+    seedReady(pruneDb.sqlite, makePayload({
+      titleEn: "Different headline about coastal cleanup volunteers",
+      titleId: "Judul berbeda tentang relawan pembersih pantai",
+      bodyEn: "Volunteers cleaned the coastal beach and removed plastic waste with local families this weekend. Children joined the cleanup and the beach is now safe for swimming again.",
+      eventFingerprint: "fingerprint-duplicate-queued",
+      photoHash: "hash-duplicate-queued",
+    }), 80);
+    const pruneFill = await runQueueFill(
+      { db: pruneDb.db, config, ai: stubAi }, { now, feeds: [badFeed] },
+    );
+    assert(pruneFill.pruned === 2 && pruneFill.readyAfter === 0,
+      "expired and duplicate ready candidates are pruned, not inserted");
+    assert(pruneDb.sqlite.prepare(
+      "SELECT COUNT(*) AS n FROM discovery_candidates WHERE reason LIKE 'queue_%'",
+    ).get().n === 2, "pruned candidates keep history rows with queue reasons");
+    assert(pruneDb.sqlite.prepare("SELECT COUNT(*) AS n FROM posts").get().n === 1,
+      "pruning inserts nothing");
+    pruneDb.sqlite.close();
+
+    // Top ready candidate fails the photo re-check; the next ready
+    // candidate inserts instead, still exactly one post.
+    const recheckDb = makeDb("queue-recheck.db");
+    seedReady(recheckDb.sqlite, makePayload({
+      titleEn: "Village solar pumps bring clean water to farming families",
+      titleId: "Pompa surya desa membawa air bersih untuk keluarga petani",
+      bodyEn: "Solar pumps now bring clean water to farming families in a dry valley village. Women no longer walk hours to the river and children attend school instead of carrying water.",
+      sourceUrl: "https://news.example/solar-pumps",
+      normalizedUrl: "https://news.example/solar-pumps",
+      eventFingerprint: "fingerprint-solar-pumps",
+      photoUrl: "https://images.example/missing.jpg",
+      photoHash: "deadbeefdeadbeef",
+      countryCode: "KE", countryKey: "kenya",
+      placeEn: "Nairobi, Kenya", placeId: "Nairobi, Kenya",
+      feedUrl: "https://news.example/solar-pumps",
+    }), 99);
+    seedReady(recheckDb.sqlite, makePayload(), 1);
+    const recheckSlot = await runDiscoveryAttempt(
+      { db: recheckDb.db, config, ai: stubAi },
+      { now, feeds: [badFeed], trigger: "test" },
+    );
+    assert(recheckSlot.accepted.length === 1 && recheckSlot.insertedFromQueue === 1,
+      "failed top ready candidate falls through to the next, still one post");
+    assert(recheckDb.sqlite.prepare(
+      "SELECT status, reason FROM discovery_candidates WHERE normalized_url LIKE '%solar-pumps%'",
+    ).get().reason === "queue_photo_recheck_failed",
+      "photo re-check failure is recorded on the top candidate");
+    assert(recheckDb.sqlite.prepare("SELECT COUNT(*) AS n FROM posts").get().n === 1,
+      "re-check fallthrough creates exactly one card");
+    recheckDb.sqlite.close();
+
+    // Two concurrent slots with one ready candidate: one card only,
+    // and the candidate ends accepted, not rejected as duplicate.
+    const queueRaceDb = makeDb("queue-race.db");
+    seedReady(queueRaceDb.sqlite, makePayload(), 10);
+    const queueRaced = await Promise.all([
+      runDiscoveryAttempt({ db: queueRaceDb.db, config, ai: stubAi },
+        { now, feeds: [badFeed], trigger: "test" }),
+      runDiscoveryAttempt({ db: queueRaceDb.db, config, ai: stubAi },
+        { now, feeds: [badFeed], trigger: "test" }),
+    ]);
+    assert(queueRaced.reduce((sum, r) => sum + r.accepted.length, 0) === 1 &&
+      queueRaceDb.sqlite.prepare("SELECT COUNT(*) AS n FROM posts").get().n === 1,
+      "two concurrent queue slots create exactly one card");
+    assert(queueRaceDb.sqlite.prepare(
+      "SELECT status FROM discovery_candidates WHERE normalized_url LIKE '%otters%'",
+    ).get().status === "accepted",
+      "raced queue candidate ends accepted, not rejected duplicate");
+    queueRaceDb.sqlite.close();
+
+    // Daily cap reached: a ready candidate waits, nothing inserts.
+    seedReady(cap.sqlite, makePayload({
+      titleEn: "Queued story waiting for tomorrow morning slot",
+      titleId: "Cerita antrean menunggu jadwal besok pagi",
+      bodyEn: "Volunteers restored a neighbourhood park and planted shade trees with local school children. Families now gather there every evening and the park stays clean and green.",
+      sourceUrl: "https://news.example/waiting-queued",
+      normalizedUrl: "https://news.example/waiting-queued",
+      eventFingerprint: "fingerprint-waiting-queued",
+      photoHash: "hash-waiting-queued",
+      feedUrl: "https://news.example/waiting-queued",
+    }), 10);
+    const capSlot = await runDiscoveryAttempt(
+      { db: cap.db, config, ai: stubAi }, { now, feeds: [badFeed], trigger: "test" },
+    );
+    assert(capSlot.accepted.length === 0 && capSlot.maxInsert === 0 &&
+      (await readyQueueCount(cap.db)) === 1,
+      "daily cap of ten keeps the ready candidate queued for tomorrow");
     cap.sqlite.close();
   } finally {
     globalThis.fetch = realFetch;

@@ -918,7 +918,8 @@ try {
     (await readFile(join(root, "migrations/0001_initial.sql"), "utf8")) +
     (await readFile(join(root, "migrations/0002_photo_credit.sql"), "utf8")) +
     (await readFile(join(root, "migrations/0003_bot_category.sql"), "utf8")) +
-    (await readFile(join(root, "migrations/0004_auto_discovery.sql"), "utf8"));
+    (await readFile(join(root, "migrations/0004_auto_discovery.sql"), "utf8")) +
+    (await readFile(join(root, "migrations/0005_ready_queue.sql"), "utf8"));
 
   const ownerToken = `owner-test-${randomUUID()}-${randomUUID()}`;
   d1 = new LocalD1(join(tmp, "test.db"), migrationSql);
