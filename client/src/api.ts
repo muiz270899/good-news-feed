@@ -19,10 +19,26 @@ export interface VisitorPost {
   region: "id" | "sea" | "world";
   sourceUrl: string | null;
   photoUrl: string | null;
+  /** Credit written by the photo-source bot; null on old posts. */
+  photoCredit: string | null;
+  /** Card category decided by the bot from the source page; null on
+   * old posts, which keep the "From you / Dari kamu" label. */
+  category: string | null;
   authorName: string | null;
   authorKind: "owner" | "named" | "visitor";
   canDelete: boolean;
   createdAt: string;
+  /** "auto" = inserted by the discovery bot, labelled on the card. */
+  originKind: "visitor" | "auto";
+  titleEn: string | null;
+  titleId: string | null;
+  bodyEn: string | null;
+  bodyId: string | null;
+  placeEn: string | null;
+  placeId: string | null;
+  publisher: string | null;
+  /** Source story date for auto posts; null for visitor posts. */
+  storyDate: string | null;
 }
 
 export interface FeedComment {
@@ -47,6 +63,8 @@ export interface VisitorReel {
   region: "id" | "sea" | "world";
   sourceUrl: string;
   photoUrl: string;
+  photoCredit: string | null;
+  category: string | null;
   authorName: string | null;
   authorKind: "owner" | "named" | "visitor";
   canDelete: boolean;
@@ -95,8 +113,20 @@ export interface PermanentPostIndex {
   countryId: string;
   region: "id" | "sea" | "world";
   sourceUrl: string | null;
+  category: string | null;
   authorName: string | null;
   createdAt: string;
+  /** "auto" = inserted by the discovery bot, labelled on the card. */
+  originKind: "visitor" | "auto";
+  titleEn: string | null;
+  titleId: string | null;
+  bodyEn: string | null;
+  bodyId: string | null;
+  placeEn: string | null;
+  placeId: string | null;
+  publisher: string | null;
+  /** Source story date for auto posts; null for visitor posts. */
+  storyDate: string | null;
 }
 
 export interface ListFeedResponse {
@@ -134,10 +164,25 @@ export interface CreateContentArgs {
   countryId: string;
   region: "id" | "sea" | "world";
   sourceUrl: string;
-  photo: { dataBase64: string; mimeType: string };
+  photoMatch: { sessionId: string; candidateIndex: number; score: number };
+}
+
+export interface PhotoCandidate {
+  index: number;
+  credit: string;
+  variantPaths: string[];
+}
+
+export interface PhotoCandidatesResponse {
+  sessionId: string;
+  candidates: PhotoCandidate[];
 }
 
 interface ActionMap {
+  photoCandidates: {
+    args: { token: string; sourceUrl: string };
+    response: PhotoCandidatesResponse;
+  };
   listFeed: { args: { token: string }; response: ListFeedResponse };
   listFeedPosts: {
     args: { token: string; ids: number[] };
@@ -218,6 +263,8 @@ async function call<Name extends keyof ActionMap>(
 }
 
 export const api = {
+  photoCandidates: (args: ActionMap["photoCandidates"]["args"]) =>
+    call("photoCandidates", args),
   listFeed: (args: ActionMap["listFeed"]["args"]) => call("listFeed", args),
   listFeedPosts: (args: ActionMap["listFeedPosts"]["args"]) =>
     call("listFeedPosts", args),

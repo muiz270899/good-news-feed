@@ -124,6 +124,22 @@ for (let id = 1; id <= 22; id += 1) {
   );
 }
 
+// Foto-cepat experiment assets: WebP quality-75 curated photos at
+// exactly the same pixel dimensions plus tiny blurred placeholders,
+// served only to links carrying ?eksperimen=foto-cepat. The main
+// site keeps naming the original photos above.
+await mkdir(join(assetsOut, "exp"), { recursive: true });
+for (let id = 1; id <= 36; id += 1) {
+  await cp(
+    join(root, "client/src/assets/exp", `story-${id}.webp`),
+    join(assetsOut, "exp", `story-${id}.webp`),
+  );
+  await cp(
+    join(root, "client/src/assets/exp", `story-${id}-blur.webp`),
+    join(assetsOut, "exp", `story-${id}-blur.webp`),
+  );
+}
+
 // Static 1200x630 JPEG share previews at fresh, query-free paths.
 // X kept showing a grey card for the relayed dynamic preview even
 // after robots.txt allowed it, so share crawlers now get plain static

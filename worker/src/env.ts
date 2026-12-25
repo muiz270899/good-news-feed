@@ -29,6 +29,8 @@ export interface Env {
    * the local test can use a stub page. Must stay "false" in production.
    */
   CHECKER_ALLOW_PRIVATE_SOURCE_HOSTS?: string;
+  /** "true" enables the automatic discovery bot (Muiz, 25 Dec 2026). */
+  AUTO_DISCOVERY_ENABLED?: string;
 
   // Secrets, set with `wrangler secret put` (never in wrangler.jsonc).
   /** Secret token that recognises the feed owner. 32–128 characters. */
@@ -48,6 +50,7 @@ export interface Config {
   seedLegacyReels: boolean;
   legacyReelsExpiresAt: Date | null;
   createRateLimitPerHour: number;
+  autoDiscoveryEnabled: boolean;
 }
 
 function clean(value: string | undefined): string | null {
@@ -74,6 +77,7 @@ export function loadConfig(env: Env): Config {
     seedLegacyReels: env.SEED_LEGACY_REELS !== "false",
     legacyReelsExpiresAt:
       legacyDate && !Number.isNaN(legacyDate.getTime()) ? legacyDate : null,
+    autoDiscoveryEnabled: env.AUTO_DISCOVERY_ENABLED === "true",
     createRateLimitPerHour: Math.max(
       1,
       Number(env.CREATE_RATE_LIMIT_PER_HOUR ?? "30") || 30,

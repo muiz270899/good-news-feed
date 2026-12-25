@@ -110,19 +110,34 @@ const BAD_TEXT =
   "the river is still rising, with more heavy rain expected through the " +
   "week and roads cut off in every direction from the town centre.";
 
-let aiMode = "normal"; // normal | throw | unclear
+let aiMode = "normal"; // normal | throw | unclear | badcat | nocat
 const stubAi = {
   async run(model, inputs) {
     if (aiMode === "throw") throw new Error("stub Workers AI unavailable");
     if (aiMode === "unclear") return { response: "I am not sure about this." };
     const prompt = inputs.messages?.[0]?.content ?? "";
     const reject = prompt.includes("BADNEWSMARKER");
+    if (reject) {
+      return {
+        response: JSON.stringify({
+          verdict: "reject",
+          category: "not_good_news",
+          storyCategory: null,
+        }),
+      };
+    }
+    // Bot category from the source page in the same AI call. The
+    // stub page is mangrove planting, so the honest category is
+    // environment; badcat simulates an injected/invented value and
+    // nocat a model that returns no category at all.
+    const storyCategory =
+      aiMode === "badcat" ? "sports" : aiMode === "nocat" ? null : "environment";
     return {
-      response: JSON.stringify(
-        reject
-          ? { verdict: "reject", category: "not_good_news" }
-          : { verdict: "allow", category: "none" },
-      ),
+      response: JSON.stringify({
+        verdict: "allow",
+        category: "none",
+        storyCategory,
+      }),
     };
   },
 };
@@ -133,11 +148,15 @@ const PHOTO = {
   mimeType: "image/jpeg",
 };
 
-function contentArgs(token, title, sourceUrl, photo = PHOTO) {
+function contentArgs(token, title, sourceUrl, photoMatch = {
+  sessionId: "00000000-0000-4000-8000-000000000000",
+  candidateIndex: 0,
+  score: 0.999,
+}) {
   return {
     token,
     title,
-    body: "Isi uji kabar baik dari pengujian lokal.",
+    body: "Isi uji kabar baik dari pengujian lokal. #sungai #gotongroyong",
     place: "Bogor, Indonesia",
     countryCode: "ID",
     countryKey: "indonesia",
@@ -145,17 +164,30 @@ function contentArgs(token, title, sourceUrl, photo = PHOTO) {
     countryId: "Indonesia",
     region: "id",
     sourceUrl,
-    photo,
+    photoMatch,
   };
 }
 
 const tmp = await mkdtemp(join(tmpdir(), "good-news-feed-cf-test-"));
 const source = createServer((req, res) => {
-  const bad = (req.url ?? "").includes("bad");
+  const url = req.url ?? "";
+  if (url.startsWith("/photo")) {
+    res.writeHead(200, { "content-type": "image/jpeg" });
+    res.end(Buffer.from(PHOTO.dataBase64, "base64"));
+    return;
+  }
+  const bad = url.includes("bad");
+  const noImage = url.includes("noimage");
   res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
   res.end(
-    `<!doctype html><html><head><title>${bad ? "Flood disaster" : "Mangroves planted"}</title></head>` +
-      `<body><article><h1>${bad ? "Flood disaster" : "Mangroves planted"}</h1>` +
+    `<!doctype html><html><head><title>${bad ? "Flood disaster" : "Mangroves planted"}</title>` +
+      `<meta property="og:site_name" content="Sungai News"></head>` +
+      `<body><header><img src="/logo.png" alt="logo"></header><article><h1>${bad ? "Flood disaster" : "Mangroves planted"}</h1>` +
+      (noImage
+        ? ""
+        : `<figure><img src="/photo.jpg" width="1200" height="800" alt="Warga menanam mangrove">` +
+          `<figcaption>Warga menanam mangrove di tepi sungai. Foto: Dokumentasi Warga Sungai</figcaption></figure>` +
+          `<img src="/photo2.jpg" width="1200" height="800" alt="Bibit mangrove kedua">`) +
       `<p>${bad ? BAD_TEXT : GOOD_TEXT}</p></article></body></html>`,
   );
 });
@@ -177,6 +209,163 @@ try {
     logLevel: "silent",
   });
   const { createWorker } = await import(pathToFileURL(bundlePath).href);
+
+
+  // Visitor-written hashtags are read from the story body by one pure
+  // client module: first four distinct tags become chips, chip tags
+  // leave the card summary, later tags stay as ordinary words, and
+  // nothing is generated for a visitor who wrote no hashtag.
+  const hashtagBundlePath = join(tmp, "hashtags.mjs");
+  await build({
+    entryPoints: [join(root, "client/src/hashtags.ts")],
+    outfile: hashtagBundlePath,
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    target: ["es2022"],
+    logLevel: "silent",
+  });
+  const { visitorHashtags, visitorHashtagSearchText } = await import(
+    pathToFileURL(hashtagBundlePath).href
+  );
+  const hashtagCases = [
+    ["Tanpa hashtag sama sekali.", [], "Tanpa hashtag sama sekali."],
+    ["#inicontoh", ["inicontoh"], ""],
+    [
+      "Warga membersihkan sungai. #sungai #gotongroyong",
+      ["sungai", "gotongroyong"],
+      "Warga membersihkan sungai.",
+    ],
+    ["#awal kalimat #tengah lanjut #akhir.", ["awal", "tengah", "akhir"], "kalimat lanjut."],
+    ["#Sungai bersih #sungai #SUNGAI lagi", ["Sungai"], "bersih lagi"],
+    [
+      "Satu #dua #tiga #empat #lima",
+      ["dua", "tiga", "empat", "lima"],
+      "Satu",
+    ],
+    [
+      "Satu #dua #tiga #empat #lima #enam #tujuh",
+      ["dua", "tiga", "empat", "lima"],
+      "Satu #enam #tujuh",
+    ],
+    ["Di tengah #sungai, lalu bersih.", ["sungai"], "Di tengah, lalu bersih."],
+    ["(#sungai) warga bersih", ["sungai"], "warga bersih"],
+    [
+      "#café #gotong_royong warga",
+      ["café", "gotong_royong"],
+      "warga",
+    ],
+    ["Tanda # saja, #123 angka, #___ garis", [], "Tanda # saja, #123 angka, #___ garis"],
+    [
+      "#a12345678901234567890123 pas #a123456789012345678901234 kepanjangan",
+      ["a12345678901234567890123"],
+      "pas #a123456789012345678901234 kepanjangan",
+    ],
+    [
+      "Lihat https://example.com/page#sungai dan www.example.com/#bogor lalu #nyata",
+      ["nyata"],
+      "Lihat https://example.com/page#sungai dan www.example.com/#bogor lalu",
+    ],
+    [
+      "Pengunjung menulis sendiri #goodnews di sini",
+      ["goodnews"],
+      "Pengunjung menulis sendiri di sini",
+    ],
+    [
+      "Baris satu #sungai\n\nBaris dua bersih.",
+      ["sungai"],
+      "Baris satu\n\nBaris dua bersih.",
+    ],
+  ];
+  for (const [body, tags, cleaned] of hashtagCases) {
+    const got = visitorHashtags(body);
+    assert(
+      JSON.stringify(got.tags) === JSON.stringify(tags) && got.cleaned === cleaned,
+      `visitor hashtags from ${JSON.stringify(body)} become ${JSON.stringify(tags)} with summary ${JSON.stringify(cleaned)}`,
+    );
+  }
+  assert(
+    visitorHashtagSearchText("Bersih. #Sungai").includes("#sungai") &&
+      visitorHashtagSearchText("Bersih. #Sungai").includes("sungai"),
+    "hashtag search text carries the tag with and without the #",
+  );
+
+  // Card-front 30-word rule (Muiz, 25 Dec 2026), no writing bot:
+  // visitor and curated cards show at most 30 words plus an ellipsis
+  // when longer; Read story keeps the full stored text.
+  const cardSummaryBundlePath = join(tmp, "card-summary.mjs");
+  await build({
+    entryPoints: [join(root, "client/src/card-summary.ts")],
+    outfile: cardSummaryBundlePath,
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    target: ["es2022"],
+    logLevel: "silent",
+  });
+  const { truncateCardSummary, cardSummaryWords } = await import(
+    pathToFileURL(cardSummaryBundlePath).href
+  );
+  const words = (n, prefix = "kata") =>
+    Array.from({ length: n }, (_, i) => `${prefix}${i + 1}`).join(" ");
+  const exact30 = words(30);
+  assert(
+    truncateCardSummary(exact30) === exact30 &&
+      cardSummaryWords(truncateCardSummary(exact30)).length === 30,
+    "visitor body of exactly 30 words shows whole on the card, no ellipsis",
+  );
+  const body31 = words(31);
+  const card31 = truncateCardSummary(body31);
+  assert(
+    card31 === `${exact30}…` && !card31.includes("kata31") &&
+      body31.includes("kata31"),
+    "visitor body of 31 words shows first 30 plus ellipsis on card, word 31 only in full text",
+  );
+  const body200 = `${words(199)} penandaakhir #sungai`;
+  const card200 = truncateCardSummary(visitorHashtags(body200).cleaned);
+  assert(
+    cardSummaryWords(card200.replace(/…$/u, "")).length === 30 &&
+      card200.endsWith("…") && !card200.includes("penandaakhir") &&
+      body200.includes("penandaakhir") &&
+      visitorHashtagSearchText(body200).includes("#sungai"),
+    "visitor body of 200 words plus hashtag shows 30 words on card, full text and hashtag stay searchable",
+  );
+  const short8 = "Warga membersihkan sungai bersama pagi ini dengan gembira";
+  assert(
+    cardSummaryWords(short8).length === 8 &&
+      truncateCardSummary(short8) === short8,
+    "short 8-word visitor body shows the same 8 words on card and in full text",
+  );
+  const hashtagBody =
+    "#awal " + words(27, "isi") + " #tengah #tiga #empat kata28 #kelima kata29 kata30";
+  const hashtagParts = visitorHashtags(hashtagBody);
+  const hashtagCard = truncateCardSummary(hashtagParts.cleaned);
+  assert(
+    hashtagParts.tags.length === 4 &&
+      cardSummaryWords(hashtagCard.replace(/…$/u, "")).length === 30 &&
+      hashtagCard.includes("#kelima") && hashtagCard.includes("kata29") &&
+      !hashtagCard.includes("kata30") && hashtagBody.includes("kata30"),
+    "chip hashtags do not count toward 30 words; fifth hashtag counts as an ordinary word",
+  );
+  // Curated card counts after story 29 became exactly 30 words in
+  // both languages: display truncation only, data not rewritten.
+  const storiesSource = await readFile(join(root, "client/src/stories.ts"), "utf8");
+  const curatedPart = storiesSource.split("export const CURATED_CONTEXT")[0];
+  for (const [key, label] of [["xEn", "English"], ["xId", "Indonesian"]]) {
+    const summaries = [...curatedPart.matchAll(
+      new RegExp(`"id": (\\d+).*?"${key}": "((?:\\\\.|[^"\\\\])*)"`, "g"),
+    )].map((m) => [Number(m[1]), JSON.parse(`"${m[2]}"`)]);
+    const truncated = summaries.filter(([, text]) => cardSummaryWords(text).length > 30);
+    const story29 = summaries.find(([id]) => id === 29)?.[1] ?? "";
+    assert(
+      summaries.length === 36 && cardSummaryWords(story29).length === 30 &&
+        truncateCardSummary(story29) === story29 &&
+        truncated.length === 12 && summaries.length - truncated.length === 24 &&
+        truncated.every(([, text]) =>
+          cardSummaryWords(truncateCardSummary(text).replace(/…$/u, "")).length === 30),
+      `curated ${label} cards: story 29 exactly 30 words whole, 12 truncated at 30 plus ellipsis, 24 whole`,
+    );
+  }
 
   // Share destinations are built by one pure client module. Permanent
   // feed stories must share their unique Good News Feed address on
@@ -365,35 +554,57 @@ try {
       !readmeSource.includes("Lihat kalender"),
     "calendar button, panel, year stack, day/week/month/year modes, chip, styles, and explanations are removed",
   );
-  // Fixed-date proof for 24 Dec 2026 in Asia/Jakarta: Today is
-  // 2026-12-24, 7 days is 2026-12-18..24, and 30 days is
-  // 2026-11-25..2026-12-24. Boundary stories six and twenty-nine
-  // days before today are inside; seven and thirty days before are
-  // outside. The curated counts on that date are Today 0, 7 days 5
-  // (two 20 Dec stories, 20 Dec Turin, plus 23 Dec Bangladesh and
-  // Peru; the 17 Dec Ukraine and Rwanda stories are seven days
-  // before and outside), and 30 days 29 (the seven December 2026
-  // additions inside; 20 Nov and the archive additions are outside).
-  const curatedDateKey = (story) =>
-    `${Math.floor(story.d / 10000)}-${String(Math.floor(story.d / 100) % 100).padStart(2, "0")}-${String(story.d % 100).padStart(2, "0")}`;
-  const inRange = (dateKey, start, end) => dateKey >= start && dateKey <= end;
-  const boundary = [
-    ["2026-12-24", true, true, true],
-    ["2026-12-18", false, true, true],
-    ["2026-12-17", false, false, true],
-    ["2026-11-25", false, false, true],
-    ["2026-11-24", false, false, false],
+  // Posted-date proof (Muiz, 25 Dec 2026): filters follow the
+  // Posted date in this feed, never the news date. The 36 curated
+  // cards are spread twelve each over 22, 23, and 24 Dec 2026,
+  // aligned with the bounty created 22 Dec in Asia/Jakarta, in the
+  // exact card order shown before the spread. With the first
+  // automatic post created 2026-12-25 (news date 2026-12-23),
+  // counts that day are Today 1, 7 days 37, 30 days 37. A post at
+  // 23:59 WIB is in Today that day and leaves Today after Jakarta
+  // midnight while staying in 7 and 30 days; its Posted caption
+  // never changes.
+  const curatedPostedGroups = [
+    ["2026-12-24", [30, 31, 32, 34, 33, 29, 27, 35, 28, 36, 24, 26]],
+    ["2026-12-23", [23, 25, 1, 19, 4, 14, 15, 2, 6, 20, 10, 21]],
+    ["2026-12-22", [13, 11, 8, 5, 9, 3, 7, 22, 17, 16, 12, 18]],
   ];
+  const curatedPostedKey = (story) =>
+    curatedPostedGroups.find(([, ids]) => ids.includes(story.id))?.[0] ?? "";
+  const inRange = (dateKey, start, end) => dateKey >= start && dateKey <= end;
+  const jakartaKey = (iso) => {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit",
+    }).formatToParts(new Date(iso));
+    const part = (type) => parts.find((item) => item.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  };
+  const postedKeys = [...CURATED.map(curatedPostedKey), "2026-12-25"];
   assert(
-    boundary.every(([dateKey, today, days7, days30]) =>
-      inRange(dateKey, "2026-12-24", "2026-12-24") === today &&
-      inRange(dateKey, "2026-12-18", "2026-12-24") === days7 &&
-      inRange(dateKey, "2026-11-25", "2026-12-24") === days30) &&
-      CURATED.filter((story) => curatedDateKey(story) === "2026-12-24").length === 0 &&
-      CURATED.filter((story) => inRange(curatedDateKey(story), "2026-12-18", "2026-12-24")).length === 5 &&
-      CURATED.filter((story) => inRange(curatedDateKey(story), "2026-11-25", "2026-12-24")).length === 29 &&
-      CURATED.filter((story) => story.countryKey === "indonesia" && inRange(curatedDateKey(story), "2026-11-25", "2026-12-24")).length === 12,
-    "simple date boundaries and curated Today 0, 7 days 5, 30 days 29 counts are exact for 24 Dec 2026",
+    curatedPostedGroups.every(([, ids]) => ids.length === 12) &&
+      new Set(curatedPostedGroups.flatMap(([, ids]) => ids)).size === 36 &&
+      CURATED.filter((story) => curatedPostedKey(story) === "2026-12-22").length === 12 &&
+      CURATED.filter((story) => curatedPostedKey(story) === "2026-12-23").length === 12 &&
+      CURATED.filter((story) => curatedPostedKey(story) === "2026-12-24").length === 12 &&
+      appSource.includes("ids: [30, 31, 32, 34, 33, 29, 27, 35, 28, 36, 24, 26]") &&
+      appSource.includes("ids: [23, 25, 1, 19, 4, 14, 15, 2, 6, 20, 10, 21]") &&
+      appSource.includes("ids: [13, 11, 8, 5, 9, 3, 7, 22, 17, 16, 12, 18]") &&
+      postedKeys.filter((key) => key === "2026-12-25").length === 1 &&
+      postedKeys.filter((key) => inRange(key, "2026-12-19", "2026-12-25")).length === 37 &&
+      postedKeys.filter((key) => inRange(key, "2026-11-26", "2026-12-25")).length === 37 &&
+      jakartaKey("2026-12-25T16:59:00Z") === "2026-12-25" &&
+      jakartaKey("2026-12-25T17:00:00Z") === "2026-12-26" &&
+      inRange("2026-12-25", "2026-12-25", "2026-12-25") &&
+      !inRange("2026-12-25", "2026-12-26", "2026-12-26") &&
+      inRange("2026-12-25", "2026-12-20", "2026-12-26") &&
+      inRange("2026-12-25", "2026-11-27", "2026-12-26") &&
+      appSource.includes('newsLabel: "News", postedLabel: "Posted"') &&
+      appSource.includes('newsLabel: "Berita", postedLabel: "Diposting"') &&
+      appSource.includes("function curatedPostedMoment") &&
+      appSource.includes('dateKey: story.postedDateKey ?? ""') &&
+      appSource.includes("dateKey: jakartaDateKey(postedMoment)") &&
+      !appSource.includes("dateKey: jakartaDateKey(moment)"),
+    "posted-date groups, Today 1, 7 days 37, 30 days 37, and Jakarta midnight boundary are exact",
   );
   assert(
     appSource.includes('todayLabel: "Today"') &&
@@ -417,7 +628,7 @@ try {
       appSource.includes('timeZone: "Asia/Jakarta"') &&
       appSource.includes("shiftedDateKey(todayKey, -6)") &&
       appSource.includes("shiftedDateKey(todayKey, -29)") &&
-      appSource.includes("jakartaDateKey(new Date(post.createdAt))") &&
+      appSource.includes("jakartaDateKey(postedMoment)") &&
       appSource.includes("previous?.kind === kind ? null : { kind }") &&
       appSource.includes("t.dateActive(dateFilterLabel, visibleEntries.length)") &&
       appSource.includes("onClick={clearDateFilter}") &&
@@ -489,7 +700,7 @@ try {
     ) &&
       appSource.includes('question === "What is this for?"') &&
       appSource.includes("How do All, Indonesia, All countries, and the date buttons work?") &&
-      appSource.includes("Today means the current Asia/Jakarta date") &&
+      appSource.includes("The date buttons follow the date each post was first created in this feed") &&
       appSource.includes("Country, date, and search can narrow the feed together"),
     "English FAQ keeps its exact sentence, enables the bounty link, and explains All, Indonesia, All countries, and the simple date buttons without a stacked calendar",
   );
@@ -499,7 +710,7 @@ try {
     ) &&
       appSource.includes('question === "Untuk apa halaman ini?"') &&
       appSource.includes("Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?") &&
-      appSource.includes("Hari ini berarti tanggal berjalan menurut Asia/Jakarta") &&
+      appSource.includes("Tombol tanggal mengikuti tanggal postingan pertama dibuat di umpan ini") &&
       appSource.includes("Negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama"),
     "Indonesian FAQ keeps its exact sentence, enables the bounty link, and explains Semua, Indonesia, Semua negara, and the simple date buttons without a stacked calendar",
   );
@@ -540,7 +751,7 @@ try {
     "statistics phrase and story labels are exact in English and Indonesian",
   );
   assert(
-    appSource.includes("<b>{totalStories}</b>") &&
+    appSource.includes("{heroTotalStories ?? \"…\"}") &&
       appSource.includes("<span>{pageText.hm1}</span>") &&
       appSource.includes("<b>100%</b>") &&
       appSource.includes("<span>{pageText.hm3}</span>") &&
@@ -549,47 +760,44 @@ try {
     "live story count, 100 percent source-linked, and zero accounts remain in the statistics grid",
   );
   assert(
-    appSource.includes(
-      'className={`hero-live${statisticsLive ? "" : " is-paused"}`}',
-    ) &&
-      appSource.includes(
-        '<i className="hero-live-dot" aria-hidden="true" />',
-      ) &&
-      appSource.includes('? "LIVE"') &&
-      appSource.indexOf('? "LIVE"') <
+    appSource.includes('<b className="hero-live">') &&
+      appSource.includes('<span className="hero-live-word">LIVE</span>') &&
+      appSource.indexOf('<span className="hero-live-word">LIVE</span>') <
         appSource.indexOf(
-          '<i className="hero-live-dot" aria-hidden="true" />',
+          '<i className="hero-live-dot" ref={heroDotRef} aria-hidden="true" />',
         ) &&
-      appSource.includes('? "JEDA"') &&
-      appSource.includes(': "PAUSED"') &&
+      !appSource.includes('"PAUSED"') &&
+      !appSource.includes('"JEDA"') &&
+      !appSource.includes("statisticsLive") &&
       appSource.includes("<span>{pageText.hm2}</span>") &&
       appSource.indexOf("<span>{pageText.hm2}</span>") <
-        appSource.indexOf('? "LIVE"') &&
-      appSource.includes('"Statistik aktif"') &&
-      appSource.includes('"Live statistics"') &&
-      appSource.includes('"Statistik jeda"') &&
-      appSource.includes('"Statistics paused"'),
-    "top-left cell reads STATISTICS LIVE with the dot right of LIVE only while active and PAUSED/JEDA otherwise",
+        appSource.indexOf('<span className="hero-live-word">LIVE</span>') &&
+      appSource.includes('"Statistik live"') &&
+      appSource.includes('"Live statistics"'),
+    "top-left cell always reads STATISTICS LIVE or STATISTIK LIVE with green LIVE and the pulsing dot right of it, never PAUSED or JEDA",
   );
   const feedQuerySource = appSource.slice(
     appSource.indexOf("const feed = useQuery({"),
     appSource.indexOf("const data = feed.data;"),
   );
-  assert(
-    feedQuerySource.includes("queryFn: () => api.listFeed({ token })") &&
-      feedQuerySource.includes("refetchInterval: 30_000") &&
-      appSource.includes("data?.calendarPosts") &&
-      appSource.includes("const totalStories = feedEntries.length") &&
-      appSource.includes("<b>{totalStories}</b>"),
-    "statistics count is every permanent story in the permanent-post index from the 30-second feed refresh",
+  const workerSource = await readFile(
+    join(root, "worker/src/index.ts"),
+    "utf8",
   );
   assert(
-    appSource.includes("const statisticsLive =") &&
-      appSource.includes("feed.dataUpdatedAt > 0") &&
-      appSource.includes("feed.failureCount === 0") &&
-      appSource.includes("feed.errorUpdatedAt <= feed.dataUpdatedAt") &&
-      appSource.includes('feed.fetchStatus !== "paused"'),
-    "LIVE requires a successful feed load and turns paused when refresh fails",
+    feedQuerySource.includes("queryFn: () => api.listFeed({ token })") &&
+      feedQuerySource.includes("refetchInterval: 20_000") &&
+      feedQuerySource.includes("refetchIntervalInBackground: false") &&
+      feedQuerySource.includes("refetchOnWindowFocus: true") &&
+      feedQuerySource.includes("refetchOnReconnect: true") &&
+      appSource.includes("data?.calendarPosts") &&
+      appSource.includes("const totalStories = feedEntries.length") &&
+      appSource.includes("const heroTotalStories = data ? totalStories : serverFeedTotal") &&
+      appSource.includes('meta[name="gnf-feed-total"]') &&
+      workerSource.includes("SELECT COUNT(*) AS n FROM posts") &&
+      workerSource.includes("CURATED_META.length + Number(row?.n ?? 0)") &&
+      workerSource.includes('name="gnf-feed-total"'),
+    "hero number is truly live: server writes curated plus every permanent post into the page head for the first paint, then the open page rechecks the feed every 20 seconds while visible and on focus, so the count rises without reload and never opens on curated-only 36",
   );
   const heroMetaSource = appSource.slice(
     appSource.indexOf('<div className="hero-meta">'),
@@ -598,8 +806,8 @@ try {
   assert(
     heroMetaSource.length > 0 &&
       heroMetaSource.indexOf("hero-live") <
-        heroMetaSource.indexOf("<b>{totalStories}</b>") &&
-      heroMetaSource.indexOf("<b>{totalStories}</b>") <
+        heroMetaSource.indexOf("{heroTotalStories") &&
+      heroMetaSource.indexOf("{heroTotalStories") <
         heroMetaSource.indexOf("<b>100%</b>") &&
       heroMetaSource.indexOf("<b>100%</b>") <
         heroMetaSource.indexOf("<b>0</b>") &&
@@ -628,15 +836,17 @@ try {
       ) &&
       !themeSource.includes(".hero-live span{animation") &&
       themeSource.includes(
-        ".hero-live.is-paused .hero-live-dot{background:#9a958c;box-shadow:none;animation:none;opacity:1;transform:none}",
-      ),
-    "only the green dot pulses smoothly for two seconds; LIVE text stays still and paused dot is grey",
+        ".hero-meta .hero-live .hero-live-word{color:#1d7a35;font-weight:900}",
+      ) &&
+      themeSource.includes("@keyframes hero-count-glow") &&
+      !themeSource.includes("is-paused"),
+    "green dot pulses continuously beside dark-green bold LIVE, the changed hero number glows green briefly, and no paused state remains",
   );
   assert(
     themeSource.includes(
-      ".ticker-track,.orbit-rotor,.orbit .sat,.hero-live-dot{animation:none}",
-    ),
-    "LIVE dot is still when reduced motion is preferred",
+      ".ticker-track,.orbit-rotor,.orbit .sat{animation:none}",
+    ) && !themeSource.includes(".hero-live-dot{animation:none}"),
+    "hero LIVE dot keeps pulsing continuously by Muiz order, like the five About LIVE dots",
   );
   assert(
     appSource.includes("function placeWithoutCountry(place: string, country: string)") &&
@@ -664,10 +874,51 @@ try {
     "feed heading reads showing only good news / hanya menampilkan kabar baik with the good-news timeline title, no old heading left",
   );
 
-  const migrationSql = await readFile(
-    join(root, "migrations/0001_initial.sql"),
-    "utf8",
+  // Muiz, 25 Dec 2026: the visitor-post zero in About must read as
+  // an active live count, not a permanent fixed number. The sentence
+  // and the statistic box use the same calendarPosts-derived count;
+  // the visual proof script changes a local example from 0 to 1 and
+  // back to 0 without touching the live site.
+  assert(
+    appSource.includes(
+      "termasuk ${visitor} postingan pengunjung saat ini (angka aktif) dan ${auto} postingan ditemukan otomatis. Angka postingan pengunjung langsung berubah bila postingan pengunjung diterima.",
+    ) &&
+      appSource.includes(
+        "Dibuat pengunjung; sumber diperiksa bot website ini. Angka aktif: berubah saat postingan diterima.",
+      ) &&
+      appSource.includes(
+        "including ${visitor} visitor ${visitor === 1 ? \"post\" : \"posts\"} so far (live count) and ${auto} automatically discovered ${auto === 1 ? \"post\" : \"posts\"}. The visitor-post count changes as soon as a visitor post is accepted.",
+      ) &&
+      appSource.includes(
+        "Made by visitors; source checked by this website bot. Live count: changes when a post is accepted.",
+      ) &&
+      appSource.includes(
+        "const visitorPostCount =\n    data?.calendarPosts.filter((post) => post.originKind !== \"auto\").length ?? 0;",
+      ) &&
+      appSource.includes(
+        "t.infoText(totalStories, visitorPostCount, autoPostCount)",
+      ) &&
+      appSource.includes(
+        "[totalStories, countries.length, visitorPostCount, autoPostCount, CURATED.length][i]",
+      ) &&
+      appSource.includes('countLive: "LIVE"') &&
+      (appSource.match(/countLive: "LIVE"/g) ?? []).length === 2 &&
+      appSource.includes('className="count-live"') &&
+      appSource.includes('<i className="count-live-dot" aria-hidden="true" />') &&
+      appSource.includes("{t.countLive}") &&
+      !appSource.includes("countPaused") &&
+      themeSource.includes(".info-sheet .counts .count-live-dot{") &&
+      themeSource.includes("color:#1d7a35") &&
+      themeSource.includes("animation:hero-live-pulse 2s ease-in-out infinite") &&
+      !themeSource.includes(".count-live.is-paused"),
+    "About visitor-post zero is an active live count and all five statistic boxes carry green LIVE text with continuously pulsing green dots",
   );
+
+  const migrationSql =
+    (await readFile(join(root, "migrations/0001_initial.sql"), "utf8")) +
+    (await readFile(join(root, "migrations/0002_photo_credit.sql"), "utf8")) +
+    (await readFile(join(root, "migrations/0003_bot_category.sql"), "utf8")) +
+    (await readFile(join(root, "migrations/0004_auto_discovery.sql"), "utf8"));
 
   const ownerToken = `owner-test-${randomUUID()}-${randomUUID()}`;
   d1 = new LocalD1(join(tmp, "test.db"), migrationSql);
@@ -696,6 +947,18 @@ try {
       cacheControl: response.headers.get("cache-control"),
       json: await response.json(),
     };
+  }
+  // Photo-source bot: open a candidate session on the stub source
+  // page and claim the browser fingerprint match, exactly as the
+  // real form does after matching the attached photo.
+  async function matchedArgs(token, title, sourceUrl, candidateIndex = 0, score = 0.999) {
+    const session = await api("photoCandidates", { token, sourceUrl });
+    assert(session.status === 200, "photo-source bot opens a candidate session");
+    return contentArgs(token, title, sourceUrl, {
+      sessionId: session.json.sessionId,
+      candidateIndex,
+      score,
+    });
   }
   async function page(path) {
     const response = await worker.fetch(new Request(`${base}${path}`), env);
@@ -773,13 +1036,17 @@ try {
   };
   for (const path of ["/", "/index.html"]) {
     const response = await worker.fetch(new Request(`${base}${path}`), badAssetEnv);
+    const homeHtml = await response.text();
     assert(
       response.status === 200 &&
         response.headers.get("content-type") === "text/html; charset=utf-8" &&
         response.headers.get("content-disposition") === null &&
         response.headers.get("cache-control") === "no-store" &&
-        (await response.text()) === storedIndexHtml,
-      `${path} displays the built index.html even when the stored asset type is octet-stream`,
+        homeHtml.includes("<title>") &&
+        /<meta name="gnf-feed-total" content="\d+" \/>/.test(homeHtml) &&
+        homeHtml.replace(/\s*<meta name="gnf-feed-total" content="\d+" \/>/, "") ===
+          storedIndexHtml,
+      `${path} displays the built index.html even when the stored asset type is octet-stream, with only the server feed-total meta added for the correct hero first paint`,
     );
   }
   for (const [path, expectedType] of [
@@ -1059,14 +1326,32 @@ try {
   // 1-2. A creates a permanent feed post; B sees, likes, comments.
   const created = await api(
     "createPost",
-    contentArgs(tokenA, "Uji postingan bersama", `${sourceBase}/good-news`),
+    await matchedArgs(tokenA, "Uji postingan bersama", `${sourceBase}/good-news`),
   );
   assert(created.status === 200 && created.json.id > 0, "visitor A creates a feed post");
   const postId = created.json.id;
   const feedB = await api("listFeed", { token: tokenB });
   const seenByB = feedB.json.posts.find((p) => p.id === postId);
   assert(Boolean(seenByB), "visitor B sees A's post in the shared feed");
+  assert(
+    seenByB.body === "Isi uji kabar baik dari pengujian lokal. #sungai #gotongroyong",
+    "visitor post body with hashtags is stored exactly as written",
+  );
   assert(seenByB.canDelete === false, "visitor B gets no delete right on A's post");
+  assert(
+    seenByB.photoCredit === "Dokumentasi Warga Sungai",
+    "bot-written photo credit comes from the source page caption",
+  );
+  assert(
+    seenByB.category === "environment" && seenByB.region === "id",
+    "bot category from source page stored, region automatic from country",
+    `${seenByB.category}/${seenByB.region}`,
+  );
+  assert(
+    feedB.json.calendarPosts.find((p) => p.id === postId)?.category ===
+      "environment",
+    "permanent-post index carries the bot category too",
+  );
   assert(
     feedB.json.calendarPosts.some((p) => p.id === postId),
     "the permanent-post index carries the new permanent post for every visitor",
@@ -1090,7 +1375,7 @@ try {
     Buffer.from(await photoResponse.arrayBuffer()).equals(
       Buffer.from(PHOTO.dataBase64, "base64"),
     ),
-    "visitor photo bytes are the exact uploaded JPEG, not stringified bytes",
+    "stored photo bytes are the source image the server fetched itself, not stringified bytes",
   );
   assert(
     photoResponse.headers.get("cache-control") === "no-store",
@@ -1148,25 +1433,92 @@ try {
     aiUnclear.status === 400 && aiUnclear.json.error.includes("tidak dapat menilai"),
     "unclear Workers AI verdict rejects visibly",
   );
+  aiMode = "badcat";
+  const badCat = await api(
+    "createPost",
+    await matchedArgs(tokenA, "Uji kategori suntikan", `${sourceBase}/good-news`),
+  );
+  assert(badCat.status === 200, "invented model category does not reject a good post");
+  aiMode = "nocat";
+  const noCat = await api(
+    "createPost",
+    await matchedArgs(tokenA, "Uji tanpa kategori model", `${sourceBase}/good-news`),
+  );
+  assert(noCat.status === 200, "missing model category does not reject a good post");
   aiMode = "normal";
+  const feedCats = await api("listFeed", { token: tokenB });
+  assert(
+    feedCats.json.posts.find((p) => p.id === badCat.json.id)?.category ===
+      "environment",
+    "invented category sports is discarded, page evidence decides environment",
+  );
+  assert(
+    feedCats.json.posts.find((p) => p.id === noCat.json.id)?.category ===
+      "environment",
+    "missing model category falls back to page evidence",
+  );
+  await api("deletePost", { token: tokenA, id: badCat.json.id });
+  await api("deletePost", { token: tokenA, id: noCat.json.id });
   const feedAfterRejects = await api("listFeed", { token: tokenB });
   assert(
     feedAfterRejects.json.posts.length === 1,
     "rejected creations stored nothing",
   );
 
-  // Oversized photo stays out of D1 (row limit protection).
-  const bigPhoto = {
-    dataBase64: Buffer.alloc(1_550_000, 7).toString("base64"),
-    mimeType: "image/jpeg",
-  };
-  const tooBig = await api(
+  // Photo-source bot: a photo that does not match the source page,
+  // a missing session, and a source page with no readable article
+  // image are all rejected visibly and stored nowhere.
+  const unmatched = await api(
     "createPost",
-    contentArgs(tokenA, "Uji foto besar", `${sourceBase}/good-news`, bigPhoto),
+    await matchedArgs(tokenA, "Uji foto tempat lain", `${sourceBase}/good-news`, 0, 0.52),
   );
   assert(
-    tooBig.status === 400 && tooBig.json.error.includes("Foto terlalu besar"),
-    "photo above the D1-safe cap is refused",
+    unmatched.status === 400 &&
+      unmatched.json.error.includes("tidak cocok dengan gambar mana pun") &&
+      unmatched.json.error.includes("wajib diambil langsung dari tautan sumber"),
+    "photo from elsewhere is rejected with the source rule repeated",
+  );
+  const noSession = await api(
+    "createPost",
+    contentArgs(tokenA, "Uji tanpa sesi foto", `${sourceBase}/good-news`),
+  );
+  assert(
+    noSession.status === 400 && noSession.json.error.includes("tidak dapat diperiksa"),
+    "creation without a real photo-match session is rejected",
+  );
+  const noImages = await api("photoCandidates", {
+    token: tokenA,
+    sourceUrl: `${sourceBase}/noimage`,
+  });
+  assert(
+    noImages.status === 400 &&
+      noImages.json.error.includes("tidak mempunyai gambar isi berita"),
+    "source page without a readable article image is rejected clearly",
+  );
+  const sessionCheck = await api("photoCandidates", {
+    token: tokenA,
+    sourceUrl: `${sourceBase}/good-news`,
+  });
+  assert(
+    sessionCheck.status === 200 &&
+      sessionCheck.json.candidates.length === 2 &&
+      sessionCheck.json.candidates[0].credit === "Dokumentasi Warga Sungai",
+    "candidate session lists the two article images, logo excluded, with bot credit",
+  );
+  const candidateProxy = await worker.fetch(
+    new Request(`${base}${sessionCheck.json.candidates[0].variantPaths[0]}`),
+    env,
+  );
+  assert(
+    candidateProxy.status === 200 &&
+      candidateProxy.headers.get("content-type") === "image/jpeg" &&
+      candidateProxy.headers.get("cache-control") === "no-store",
+    "candidate image proxy serves the source image same-origin for fingerprinting",
+  );
+  const feedAfterPhotoRejects = await api("listFeed", { token: tokenB });
+  assert(
+    feedAfterPhotoRejects.json.posts.length === 1,
+    "photo-source rejections stored nothing",
   );
 
   // 3. A deletes; B no longer sees it; photo gone.
@@ -1184,7 +1536,7 @@ try {
   // Permanent post that must survive the reel purge below.
   const permanent = await api(
     "createPost",
-    contentArgs(tokenA, "Uji postingan permanen", `${sourceBase}/good-news`),
+    await matchedArgs(tokenA, "Uji postingan permanen", `${sourceBase}/good-news`, 1),
   );
   assert(permanent.status === 200, "permanent feed post created");
 
@@ -1229,7 +1581,7 @@ try {
   // Visitor text is escaped and truncated in the preview head.
   const evilTitle = '"><script>alert(1)</script> Kabar baik';
   const evil = await api("createPost", {
-    ...contentArgs(tokenA, evilTitle, `${sourceBase}/good-news`),
+    ...(await matchedArgs(tokenA, evilTitle, `${sourceBase}/good-news`)),
     body: `Isi & <b>tebal</b> "kutip" ${"panjang ".repeat(35)}`,
   });
   assert(evil.status === 200, "post with hostile-looking text is stored as text");
@@ -1276,15 +1628,61 @@ try {
     "sitemap drops the deleted post and keeps the live one",
   );
 
+  // Permanent visitor body safety cap: exactly 20,000 characters is
+  // stored whole; 20,001 is rejected clearly and stored nowhere.
+  const body20000 = "a".repeat(20_000);
+  const longPost = await api("createPost", {
+    ...(await matchedArgs(tokenA, "Uji isi 20000 aksara", `${sourceBase}/good-news`)),
+    body: body20000,
+  });
+  assert(longPost.status === 200, "permanent visitor body of exactly 20,000 characters is accepted");
+  const longFeed = await api("listFeed", { token: tokenB });
+  assert(
+    longFeed.json.posts.find((p) => p.id === longPost.json.id)?.body === body20000,
+    "20,000-character visitor body is stored exactly, never cut",
+  );
+  const body20001 = "b".repeat(20_001);
+  const tooLongPost = await api("createPost", {
+    ...contentArgs(tokenA, "Uji isi 20001 aksara", `${sourceBase}/good-news`),
+    body: body20001,
+  });
+  assert(
+    tooLongPost.status === 400 &&
+      tooLongPost.json.error.includes("20.000 aksara") &&
+      tooLongPost.json.error.includes("tidak ada tulisan yang dipotong"),
+    "permanent visitor body of 20,001 characters is rejected with a clear message",
+  );
+  const feedAfterTooLong = await api("listFeed", { token: tokenB });
+  assert(
+    !feedAfterTooLong.json.posts.some((p) => p.title === "Uji isi 20001 aksara") &&
+      !feedAfterTooLong.json.calendarPosts.some((p) => p.title === "Uji isi 20001 aksara"),
+    "rejected 20,001-character body is stored nowhere, not truncated into the feed",
+  );
+  const longDeleted = await api("deletePost", { token: tokenA, id: longPost.json.id });
+  assert(longDeleted.status === 200, "creator deletes the 20,000-character test post");
+
   // 4. Reel: shared, separate from feed, exactly 24 hours.
   const reel = await api(
     "createReel",
-    contentArgs(tokenA, "Uji reels bersama", `${sourceBase}/good-news`),
+    await matchedArgs(tokenA, "Uji reels bersama", `${sourceBase}/good-news`),
   );
   assert(reel.status === 200 && reel.json.id > 0, "visitor A creates a reel");
   const reelsB = await api("listReels", { token: tokenB });
   const seenReel = reelsB.json.reels.find((r) => r.id === reel.json.id);
   assert(Boolean(seenReel), "visitor B sees A's reel");
+  assert(
+    seenReel.body === "Isi uji kabar baik dari pengujian lokal. #sungai #gotongroyong",
+    "visitor story body with hashtags is stored exactly as written",
+  );
+  assert(
+    seenReel.photoCredit === "Dokumentasi Warga Sungai",
+    "24-hour visitor story carries the same bot-written photo credit",
+  );
+  assert(
+    seenReel.category === "environment" && seenReel.region === "id",
+    "24-hour visitor story carries bot category and automatic region",
+    `${seenReel.category}/${seenReel.region}`,
+  );
   assert(
     new Date(seenReel.expiresAt).getTime() - new Date(seenReel.createdAt).getTime() ===
       86_400_000,

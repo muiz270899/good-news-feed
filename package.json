@@ -5,7 +5,7 @@
     "react-dom": "^19.2.5",
     "zod": "^4.4.3"
   },
-  "description": "Good News Feed on Cloudflare Workers Free: Static Assets, one shared D1 database, Cron Trigger, Workers AI checker bot. Permanent feed, 24-hour visitor stories, no account needed.",
+  "description": "Good News Feed on Cloudflare Workers Free: Static Assets, one shared D1 database, Cron Trigger, Workers AI checker and automatic-discovery bots. Permanent feed, ten unique automatically discovered posts per Jakarta day spaced one at a time, 24-hour visitor stories, no account needed.",
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
     "@tailwindcss/postcss": "^4.1.13",
@@ -26,13 +26,12 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "npm run build && wrangler dev --local",
-    "deploy": "npm run build && wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply good-news-feed --local",
-    "db:migrate:remote": "wrangler d1 migrations apply good-news-feed --remote",
     "typecheck": "tsc --noEmit -p client/tsconfig.json && tsc --noEmit -p worker/tsconfig.json",
-    "test": "npm run build && node scripts/test-local.mjs && node scripts/test-wrangler.mjs",
+    "test": "npm run build && node scripts/test-local.mjs && node scripts/test-discovery.mjs && node scripts/test-wrangler.mjs",
     "test:local": "npm run build && node scripts/test-local.mjs",
-    "test:wrangler": "npm run build && node scripts/test-wrangler.mjs"
+    "test:wrangler": "npm run build && node scripts/test-wrangler.mjs",
+    "test:discovery": "node scripts/test-discovery.mjs"
   },
   "type": "module",
   "version": "1.0.0"

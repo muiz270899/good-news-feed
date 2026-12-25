@@ -19,10 +19,11 @@
 // - The checker bot reads only the submitted source link and asks
 //   Workers AI (AI binding); any failure rejects the post visibly.
 
-import { actions, cleanupExpiredReels, type ActionName } from "./actions";
+import { actions, candidateImage, cleanupExpiredReels, type ActionName } from "./actions";
 import { checkerConfigured, type AiRunner } from "./checker";
 import { CURATED_META } from "./curated-meta";
 import { d1Db, ensureSeeded } from "./db";
+import { maybeRunDiscovery } from "./discovery";
 import { loadConfig, type Env } from "./env";
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -173,7 +174,7 @@ const CURATED_PHOTOS: Record<
   },
   "30": {
     url: "https://www.torinoggi.it/fileadmin/archivio/torinoggi/2026/12/team_trapianti_molinette.jpeg",
-    referer: "https://dev.laviaitalia.com.br/noticias/saude/turim-transplante-dividido-figado-salva-crianca-homem?seo=en",
+    referer: "https://www.cittadellasalute.to.it/index.php?view=article&catid=539%3Acomunicati-stampa-2026&id=28461%3Aper-la-prima-volta-in-italia-fegato-di-donatore-a-cuore-fermo-diviso-in-due-parti-con-tecnica-split-salva-un-bambino-e-un-adulto-allospedale-molinette-di-torino&format=pdf&option=com_content&Itemid=71",
     extension: "jpg",
     contentType: "image/jpeg",
   },
@@ -533,6 +534,34 @@ function notFoundPage(request: Request): Response {
   return htmlResponse(request, 404, html);
 }
 
+// Correct first paint for the hero statistics: the Worker counts
+// every permanent post in the shared database (automatically
+// discovered and visitor posts alike; 24-hour visitor stories live
+// in their own table and never enter this count) and writes
+// curated + posts into the page head. The client shows that number
+// until its first live feed check lands, so the hero never opens on
+// the curated-only count while data is still travelling.
+async function serverFeedTotal(env: Env): Promise<number | null> {
+  try {
+    const db = d1Db(env.DB);
+    const [row] = await db.query<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM posts",
+    );
+    return CURATED_META.length + Number(row?.n ?? 0);
+  } catch {
+    return null;
+  }
+}
+
+function withFeedTotal(html: string, total: number | null): string {
+  if (total === null) return html;
+  const meta = `<meta name="gnf-feed-total" content="${total}" />`;
+  if (/<meta\s+name="gnf-feed-total"[^>]*\/>/.test(html)) {
+    return html.replace(/<meta\s+name="gnf-feed-total"[^>]*\/>/, meta);
+  }
+  return html.replace("</head>", `    ${meta}\n  </head>`);
+}
+
 async function appShell(
   request: Request,
   env: Env,
@@ -545,10 +574,18 @@ async function appShell(
     );
     if (indexResponse.ok) {
       const indexHtml = await indexResponse.text();
-      return htmlResponse(request, 200, withStoryHead(indexHtml, origin, meta));
+      return htmlResponse(
+        request,
+        200,
+        withFeedTotal(withStoryHead(indexHtml, origin, meta), await serverFeedTotal(env)),
+      );
     }
   }
-  return htmlResponse(request, 200, fallbackShell(origin, meta));
+  return htmlResponse(
+    request,
+    200,
+    withFeedTotal(fallbackShell(origin, meta), await serverFeedTotal(env)),
+  );
 }
 
 const STORY_PATH = /^\/story\/(curated|post)-([0-9]{1,10})$/;
@@ -585,17 +622,30 @@ async function storyPage(
   const [post] = await db.query<{
     title: string;
     body: string;
+    title_en: string | null;
+    title_id: string | null;
+    body_en: string | null;
+    body_id: string | null;
     photo_id: string | null;
-  }>("SELECT title, body, photo_id FROM posts WHERE id = ?", [id]);
+  }>(
+    "SELECT title, body, title_en, title_id, body_en, body_id, photo_id FROM posts WHERE id = ?",
+    [id],
+  );
   // A deleted or never-existing post answers with the plain 404 page:
   // no old title, body, or photo survives in the preview.
   if (!post) return notFoundPage(request);
+  const postTitle = indonesian
+    ? post.title_id ?? post.title
+    : post.title_en ?? post.title;
+  const postBody = indonesian
+    ? post.body_id ?? post.body
+    : post.body_en ?? post.body;
   return appShell(request, env, url.origin, {
-    title: `${cleanMetaText(post.title, 110)} — ${SITE_NAME}`,
-    description: post.body,
+    title: `${cleanMetaText(postTitle, 110)} — ${SITE_NAME}`,
+    description: postBody,
     canonicalPath,
     imagePath: post.photo_id ? `/post-photo/${post.photo_id}` : "/assets/preview-home.jpg",
-    imageAlt: cleanMetaText(post.title, 180),
+    imageAlt: cleanMetaText(postTitle, 180),
     locale: indonesian ? "id_ID" : "en_US",
     type: "article",
   });
@@ -614,6 +664,7 @@ function robotsTxt(request: Request, origin: string): Response {
     "Allow: /post-photo/",
     "Disallow: /api/",
     "Disallow: /photos/",
+    "Disallow: /source-candidate/",
     "",
     `Sitemap: ${origin}/sitemap.xml`,
     "",
@@ -691,7 +742,9 @@ export function createWorker(overrides: WorkerOverrides = {}) {
             return jsonResponse(404, { error: "Permintaan tidak dikenal." });
           }
           if (
-            (name === "createPost" || name === "createReel") &&
+            (name === "createPost" ||
+              name === "createReel" ||
+              name === "photoCandidates") &&
             createRateLimited(
               request.headers.get("cf-connecting-ip") ?? "unknown",
               config.createRateLimitPerHour,
@@ -727,6 +780,37 @@ export function createWorker(overrides: WorkerOverrides = {}) {
           );
         }
 
+        // Photo-source bot candidate proxy: serves one article image
+        // of a submitted source page, named only by its short-lived
+        // server-made session, so the browser can fingerprint the
+        // attached photo against it same-origin. No arbitrary address
+        // can be relayed here.
+        const candidateMatch =
+          /^\/source-candidate\/([0-9a-f-]{36})\/(\d{1,2})\/(\d{1,2})$/.exec(pathname);
+        if (
+          candidateMatch &&
+          (request.method === "GET" || request.method === "HEAD")
+        ) {
+          const image = await candidateImage(
+            d1Db(env.DB),
+            config,
+            candidateMatch[1] ?? "",
+            Number(candidateMatch[2]),
+            Number(candidateMatch[3]),
+          );
+          if (!image) {
+            return jsonResponse(404, { error: "Gambar sumber tidak ditemukan." });
+          }
+          const headers = {
+            ...SECURITY_HEADERS,
+            "content-type": image.mimeType,
+            "content-length": String(image.bytes.byteLength),
+            "cache-control": "no-store",
+          };
+          if (request.method === "HEAD") return new Response(null, { headers });
+          return new Response(image.bytes, { headers });
+        }
+
         if (
           pathname.startsWith("/curated-photo/") &&
           (request.method === "GET" || request.method === "HEAD")
@@ -741,7 +825,8 @@ export function createWorker(overrides: WorkerOverrides = {}) {
           pathname.startsWith("/api/") ||
           pathname.startsWith("/photos/") ||
           pathname.startsWith("/post-photo/") ||
-          pathname.startsWith("/curated-photo/")
+          pathname.startsWith("/curated-photo/") ||
+          pathname.startsWith("/source-candidate/")
         ) {
           return jsonResponse(405, {
             error: "Cara permintaan tidak didukung.",
@@ -796,7 +881,10 @@ export function createWorker(overrides: WorkerOverrides = {}) {
               return htmlResponse(
                 request,
                 200,
-                await indexResponse.text(),
+                withFeedTotal(
+                  await indexResponse.text(),
+                  await serverFeedTotal(env),
+                ),
                 "no-store",
               );
             }
@@ -804,16 +892,19 @@ export function createWorker(overrides: WorkerOverrides = {}) {
           return htmlResponse(
             request,
             200,
-            fallbackShell(url.origin, {
-              title: HOME_TITLE,
-              description: HOME_DESCRIPTION,
-              canonicalPath: "/",
-              imagePath: "/assets/preview-home.jpg",
-              imageAlt:
-                "Good News Feed — only the good stuff happening in the world, built for poidh bounty 1627",
-              locale: "en_US",
-              type: "website",
-            }),
+            withFeedTotal(
+              fallbackShell(url.origin, {
+                title: HOME_TITLE,
+                description: HOME_DESCRIPTION,
+                canonicalPath: "/",
+                imagePath: "/assets/preview-home.jpg",
+                imageAlt:
+                  "Good News Feed — only the good stuff happening in the world, built for poidh bounty 1627",
+                locale: "en_US",
+                type: "website",
+              }),
+              await serverFeedTotal(env),
+            ),
           );
         }
 
@@ -845,7 +936,10 @@ export function createWorker(overrides: WorkerOverrides = {}) {
     },
 
     // Cron Trigger, every minute: expired reels and legacy reel lists
-    // are deleted completely even if nobody opens the page.
+    // are deleted completely even if nobody opens the page. The same
+    // minute tick runs automatic discovery only when its next spaced
+    // slot is due (one post at a time, ten unique posts per Jakarta
+    // day); on every other minute it is a cheap no-op check.
     async scheduled(
       _event: ScheduledController,
       env: Env,
@@ -860,6 +954,21 @@ export function createWorker(overrides: WorkerOverrides = {}) {
           if (result.deletedReels > 0 || result.deletedLegacyLists > 0) {
             console.log(
               `cron purge: ${result.deletedReels} reels, ${result.deletedLegacyLists} legacy lists deleted`,
+            );
+          }
+          const discovery = await maybeRunDiscovery({
+            db,
+            config,
+            ai: overrides.ai ?? (env.AI as unknown as AiRunner | undefined),
+          }).catch((error: unknown) => {
+            console.error("automatic discovery failed", error);
+            return null;
+          });
+          if (discovery) {
+            console.log(
+              `discovery ${discovery.day}: accepted ${discovery.accepted.length}, ` +
+                `today ${discovery.acceptedToday}/10, rejected ${discovery.rejected} ` +
+                `(duplicate ${discovery.rejectedDuplicate}), next ${new Date(discovery.nextAt).toISOString()}`,
             );
           }
         })(),

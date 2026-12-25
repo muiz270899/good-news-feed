@@ -17,6 +17,8 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
 - **Permanent home feed** with 36 curated, source-linked good-news stories
   from Indonesia and around the world, in English and Indonesian, with
   source photographs, publisher names, and links to the original reporting.
+  A discovery bot also inserts fresh permanent posts labelled
+  “Automatically discovered / Ditemukan otomatis” (see below).
 - **Read story panel:** each curated story opens a panel with fuller context
   (two to three extra paragraphs in English and Indonesian, written from the
   story's own source). The text area scrolls up and down; the source,
@@ -37,8 +39,8 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   everyone. Only the creator can delete their own post or visitor story; the server
   rejects deletion by anyone else.
 - **Unique story addresses:** every curated story lives at
-  `/story/curated-<id>` and every permanent visitor post at
-  `/story/post-<id>`. Opening the address directly opens that story's
+  `/story/curated-<id>` and every permanent visitor or automatically
+  discovered post at `/story/post-<id>`. Opening the address directly opens that story's
   Read story panel, and the server answers with that story's own Open
   Graph and Twitter Card preview (title, summary, and photo) before any
   JavaScript runs. Facebook, X, Farcaster, Instagram copy text, and
@@ -48,20 +50,69 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   or photo. Every curated story's share preview is a static
   1200 × 630 JPEG at `/assets/preview-story-<id>.jpg` (a derivative crop
   of the story photo; story 25 uses the branded image because its card
-  photo is only 180 × 135), and the home page carries its own
-  1200 × 630 share image naming the bounty, real favicons, `robots.txt`,
-  and a `sitemap.xml` listing
-  the home page, all 36 curated stories, and live visitor posts.
+  photo is only 180 × 135). Only the home page share image carries the
+  “built for poidh bounty 1627” badge; curated, visitor, and automatically
+  discovered story previews use that story's own photo with its title and
+  summary in the metadata, without a bounty badge. The site also has real
+  favicons, `robots.txt`, and a `sitemap.xml` listing the home page, all
+  36 curated stories, and live permanent posts.
 - **Like counts for everyone:** feed cards show the numeric like count to
   the liker and to other visitors alike; the heart state itself is
   per-visitor.
+- **Live statistics:** the hero count, the five About statistics boxes
+  (stories, countries, visitor posts, automatically discovered, curated),
+  the filter counts, and the closing cards all read the same live feed
+  data. An open page re-checks every 20 seconds and when the tab becomes
+  visible again, so a new automatic or visitor post raises the numbers
+  without a reload; the marker always reads STATISTICS LIVE with a
+  pulsing green dot, and if one check fails the last correct numbers stay
+  while the next check retries.
 - **Checker bot:** before a visitor post or visitor story is published, a bot opens
-  only the submitted source link, extracts the readable text, and asks
+  the submitted source link, extracts the readable text, and asks
   Workers AI whether that page itself is good news. The headline, body, and
-  place written by the visitor are not examined. If the source cannot be
+  place written by the visitor are not examined as good news. If the source cannot be
   read, is not good news, or the verdict is unclear or unavailable, the
   submission is rejected visibly in the form and nothing is stored — it is
   never let through unchecked.
+- **Photo-source bot:** the visitor photo must be taken directly from the
+  entered good-news source link. The form states this on the photo box,
+  with an exclamation button opening the full rule. The bot collects the
+  article images of the source page (any one of them may be used; logos,
+  icons, and related-story thumbnails do not count), the browser
+  fingerprints the attached photo against them, and a photo from anywhere
+  else is rejected visibly with the rule repeated. On a match the server
+  fetches and stores that source image itself — visitor photo bytes are
+  never stored — and writes the photo credit automatically from the
+  source page: the photographer or organisation when the page states it,
+  otherwise the publisher or site name, otherwise the source domain. A
+  credit is never invented, and matching proves where the photo came
+  from, not a licence to republish it.
+- **Automatic discovery bot:** throughout the day the bot reads a narrow
+  list of trusted RSS feeds (dedicated good-news outlets plus ANTARA,
+  Mongabay, UN News, The Guardian, and BBC News), opens the original
+  source page, and inserts permanent home-feed posts directly, labelled
+  “Automatically discovered” in English and “Ditemukan otomatis” in
+  Indonesian on the card and in Read story. The target is ten unique
+  posts per Asia/Jakarta calendar day, normally one post at a time with
+  a gap of roughly 80–105 minutes (a normal day runs 05:50–20:50 WIB);
+  only a late-evening catch-up attempt may insert two, and that is
+  recorded in the run audit. Ten is a target with the quality filter
+  intact, never a reason to insert a duplicate or a weak story: if fewer
+  candidates genuinely pass, fewer enter. Every candidate needs a fresh
+  date (preferred within 72 hours, at most seven days, shown honestly),
+  a proved place and country, a concrete good result, bilingual title
+  and two-sentence summaries bound to the source page, and an article
+  photo taken directly from that page with traceable credit. Duplicates
+  are rejected in layers — normalised source address, the same event
+  from another publisher, a similar title, the same photo hash, seen
+  candidates recorded with their rejection reason, and unique database
+  indexes plus a conditional insert so concurrent attempts cannot make
+  two cards. A feed answering 403 or 429 is stopped for that attempt and
+  never bypassed. `AUTO_DISCOVERY_ENABLED=false`, or
+  `app_meta.discovery_enabled='false'` in D1, stops the bot without
+  deleting posts it already inserted; visitors cannot delete automatic
+  posts. Each attempt leaves an audit row (feeds checked, candidates
+  found/examined/rejected, duplicates rejected, accepted, next slot).
 - **Interface details:** a Dynamic Island-style header capsule that shrinks
   and disappears while scrolling down and returns while scrolling up, a
   green handwritten "built for poidh bounty 1627" link to the bounty page,
@@ -80,9 +131,11 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   the current Asia/Jakarta date, 7 days is today plus the six
   previous dates, 30 days is today plus the twenty-nine previous
   dates, and Pick a date uses the browser or phone date picker for
-  one chosen date. Curated stories use their source date; permanent
-  visitor posts use their submission date in Asia/Jakarta; visitor stories
-  do not enter the permanent-feed date filter. Date-button counts come
+  one chosen date. Every date choice follows the Asia/Jakarta date
+  a post was first created in this feed, including curated, visitor,
+  and automatically discovered posts. Each card separates that
+  Posted date from the original News date; visitor stories do not
+  enter the permanent-feed date filter. Date-button counts come
   from the active country and search without the active date choice,
   so they match the cards each choice shows. Country, date, and
   search narrow the same feed together. All clears the country and
@@ -90,17 +143,37 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   date button again, or the cross on its marker, clears only the
   date. There is no stacked calendar panel and no second All button
   in the date row.
-  Visitor photos are compressed in the browser and stored as D1
-  blobs under D1's row-size limit.
+  The displayed visitor photo is the matched source image, stored as a
+  D1 blob under D1's row-size limit, with its bot-written credit in the
+  white box that follows the credit text length.
 
 ## Honest limits
 
-- New curated stories are **not** discovered on an automatic schedule yet.
-  Fresh content arrives through visitor posts and visitor stories, each checked
-  against its source link by the bot described above.
+- Automatic discovery targets ten unique posts a day but does not
+  guarantee ten: a source can block the bot (Good News Network's feed
+  answered 403 on 25 December 2026 and is now checked only occasionally
+  in the rotation), a day can have fewer stories that pass every check,
+  and the bot then inserts only those and records why. Summaries and
+  translations are written by Workers AI from the source page and are
+  validated for length, proved country and place, grounded digit
+  numbers, category, photo, credit, and duplicates, but a translation
+  can still be awkward or miss a nuance; the original source link is
+  always on the card. Photo matching proves the photo came from the
+  source page, not a republication licence, unless the credit itself
+  states one.
 - The checker bot judges only the source page, by design. Visitor-written
   text that does not match its source can therefore pass if the source
-  itself is genuinely good news.
+  itself is genuinely good news. The photo is the exception: it must
+  match an article image on the source page. A heavily cropped photo
+  (about 80% or less of the original kept) is not recognised and is
+  rejected; the visitor attaches the image as it appears on the source
+  page instead. A source page that blocks the bot or shows no readable
+  article image cannot be used until it can be read.
+- The photo-source bot and the automatic discovery bot run on the live
+  site. The first automatic post entered on 25 December 2026 at
+  09:44 WIB; its first stored photo credit was a generic site tagline,
+  which was corrected the same morning from the source page's banner
+  credit, and the bot now rejects generic tagline credits.
 - Free-tier limits apply: if a daily Cloudflare free allowance (requests,
   D1 rows, Workers AI neurons) is exhausted, the affected action pauses
   until the allowance resets instead of producing a bill. Reading the feed
@@ -111,7 +184,7 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
 
 - **Static Assets** serves the built client in `dist/client/` (including the
   22 story photographs at stable `/assets/story-<id>.jpg` paths, the
-  27 static share previews at `/assets/preview-*.jpg`, the share
+  36 static share previews at `/assets/preview-*.jpg`, the share
   image, and the favicons). The Worker runs first for every path
   (`run_worker_first` in `wrangler.jsonc`) so it can answer the API,
   visitor photos, unique story addresses with server-side previews,
@@ -120,19 +193,25 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   cannot pair a fresh page with a stale fixed-name bundle after a deploy;
   stable `main.js` and `main.css` aliases contain the same current build
   with `no-cache` for pages opened before publication.
-- **One shared D1 database** (`migrations/0001_initial.sql`) stores
-  permanent feed posts, 24-hour visitor stories, likes, comments, and visitor photos.
-  Visitor photos are compressed in the browser to roughly 1.4 MB or less
-  and stored as D1 blobs; the Worker rejects photos above 1,500,000 bytes,
-  safely under D1's 2,000,000-byte row limit.
+- **One shared D1 database** (migrations `0001`–`0004`) stores permanent
+  feed posts (visitor and automatically discovered, with bilingual
+  fields, publisher, story date, normalised source address, event
+  fingerprint, and photo hash for auto posts), discovery candidates and
+  run audits, 24-hour visitor stories, likes, comments, visitor photos,
+  their bot-written photo credits, and short-lived photo-match sessions. The
+  matched source image is stored as a D1 blob; the Worker only stores a
+  variant of at most 1,500,000 bytes, safely under D1's 2,000,000-byte
+  row limit.
 - **Dynamic responses and visitor photos use `Cache-Control: no-store`**,
   so creations and deletions are visible to other visitors immediately.
   Static files use `public/_headers`.
 - **Cron Trigger every minute** deletes visitor stories past their
   24 hours and expired legacy visitor-story lists, together with their
-  photos, likes, and comments, in one atomic D1 batch. The permanent feed
-  is never touched. The same cleanup also runs on related reads, and
-  expired visitor stories are never sent to any visitor.
+  photos, likes, and comments, in one atomic D1 batch, and runs automatic
+  discovery only when its next spaced slot is due (a cheap no-op check on
+  other minutes, guarded by a lock row). The permanent feed is never
+  touched by the cleanup. The same cleanup also runs on related reads,
+  and expired visitor stories are never sent to any visitor.
 - **No visitor accounts.** Each visitor's browser keeps its own random
   token; the server stores only a fingerprint of it. That token is the
   creator proof for deleting your own post or visitor story.
@@ -150,23 +229,24 @@ npm run build            # build dist/client/ for Static Assets
 npm run db:migrate:local # apply migrations to local D1
 npm run dev              # wrangler dev --local
 npm run typecheck        # typecheck client and Worker
-npm test                 # build + local Worker tests + Wrangler local tests
+npm test                 # build + local + discovery + Wrangler tests
 ```
 
 Workers AI has no local simulation. Under `wrangler dev --local`, reading
 the feed works, but creating a post or visitor story is refused visibly because the
 bot cannot judge the source. That fail-closed behaviour is intended.
 
-Verified locally: typecheck passes; `scripts/test-local.mjs` passes 71
-checks (shared visibility between two visitors, creator-only deletion,
-exact visitor-photo bytes from D1, like/comment visibility, 24-hour
-visitor-story expiry and Cron purge, checker rejections, `no-store` headers, unique
-story addresses with server-side share previews, Facebook/X/Farcaster/
-Instagram/copy destinations for curated and visitor stories, robots.txt,
-sitemap.xml, and honest 404 pages); and `scripts/test-wrangler.mjs`
-passes 48 checks
-with real Wrangler local dev, local D1 migrations, Static Assets, the
-share image and favicons, and the scheduled handler.
+Verified locally on 25 December 2026: typecheck passes;
+`scripts/test-local.mjs` passes 447 checks, `scripts/test-discovery.mjs`
+passes 46 checks (normalised-address, same-event, similar-title, and
+same-photo duplicates, concurrent insertion creating one card, the
+ten-a-day cap, the spaced one-at-a-time schedule with late catch-up of
+at most two, prefilter rejections, a 403 feed not stopping an attempt,
+summary-format repair, carry-forward re-judging of format-failed
+candidates, banner photo credit, and localised place), and
+`scripts/test-wrangler.mjs` passes 158 checks with real Wrangler local
+dev, local D1 migrations, Static Assets, the share image and favicons,
+and the scheduled handler.
 
 ## Deploy your own copy
 
@@ -184,9 +264,11 @@ npx wrangler d1 create good-news-feed
    subdomain name; your public address becomes
    `https://good-news-feed.<that-name>.workers.dev`.
 2. `npx wrangler d1 create good-news-feed` prints a `database_id`. Put that
-   value in `wrangler.jsonc`, replacing the `database_id` committed there
-   (it identifies the live deployment's database and grants no access by
-   itself; your copy needs your own database).
+   value in `wrangler.jsonc`, replacing the placeholder `database_id`
+   committed there, and set the Worker `name` in the same file to the name
+   you want for your copy (the committed name is a local-proof name). Your
+   copy needs its own database; no live database identifier or secret is
+   committed in this repository.
 3. Decide the legacy Indonesia/Bhutan visitor-story lists on a brand-new database
    before visitors use it: keep `SEED_LEGACY_REELS` as `"true"` to seed
    them once with a 24-hour countdown from first use, set it to `"false"`
@@ -242,7 +324,22 @@ terjadi di dunia, dibuat untuk
 [poidh Base Bounty 1627](https://poidh.xyz/base/bounty/1627) dan hidup di
 https://good-news-feed.muizfingerstyle.workers.dev tanpa perlu masuk akun.
 
-Umpan beranda bersifat permanen dengan 36 cerita terkurasi bertautan sumber;
+Umpan beranda bersifat permanen dengan 36 cerita terkurasi bertautan sumber,
+ditambah postingan permanen yang ditemukan bot sendiri dari umpan RSS
+sumber tepercaya dan diberi label “Ditemukan otomatis” pada kartu dan
+Baca cerita. Sasarannya sepuluh postingan unik per hari Asia/Jakarta,
+biasanya satu postingan pada satu waktu dengan jeda sekitar 80 sampai
+105 menit, bukan sepuluh sekaligus; hanya percobaan susulan menjelang
+akhir hari yang boleh memasukkan paling banyak dua, dan itu dicatat.
+Sepuluh adalah sasaran dengan saringan mutu tetap: peristiwa yang sama
+dari penerbit lain, judul mirip, foto sama, dan tautan sumber sama
+ditolak sebagai postingan ganda, dan bila cerita yang benar-benar lolos
+kurang dari sepuluh, yang masuk hanya yang lolos itu. Setiap postingan
+otomatis wajib mempunyai tanggal segar yang ditampilkan jujur, tempat
+dan negara yang terbukti, hasil baik yang nyata, judul dan ringkasan
+dua bahasa yang terikat halaman sumber, serta foto artikel langsung
+dari halaman sumber dengan kredit yang dapat ditunjuk. Sumber yang
+menjawab 403 atau 429 dihentikan pada percobaan itu dan tidak diakali.
 tombol Read story membuka konteks isi berita yang lebih lengkap dalam
 bahasa Inggris dan bahasa Indonesia, dan teksnya dapat digulir ke bawah dan
 ke atas. Tombol tambah hijau membuat postingan umpan permanen, sedangkan
@@ -256,9 +353,13 @@ kegagalan apa pun menolak postingan secara terlihat dan tidak pernah
 meloloskan postingan tanpa pemeriksaan.
 
 Setiap cerita terkurasi mempunyai alamat unik `/story/curated-<id>` dan
-setiap postingan pengunjung permanen mempunyai alamat unik
-`/story/post-<id>`, lengkap dengan pratinjau bagikan khusus cerita itu dari
-sisi server. Tombol bagikan dan salin tautan memakai alamat cerita di Good
+setiap postingan permanen pengunjung atau ditemukan otomatis mempunyai
+alamat unik `/story/post-<id>`, lengkap dengan pratinjau bagikan khusus
+cerita itu dari sisi server. Hanya gambar pratinjau halaman utama yang
+memakai lencana “built for poidh bounty 1627”; pratinjau cerita
+terkurasi, postingan pengunjung, dan postingan otomatis memakai foto
+cerita itu sendiri dengan judul dan keterangan cerita, tanpa lencana
+bounty. Tombol bagikan dan salin tautan memakai alamat cerita di Good
 News Feed, sedangkan tombol membuka sumber tetap menuju sumber aslinya.
 Alamat postingan yang sudah dihapus pembuatnya menjawab 404 tanpa judul,
 isi, atau foto lamanya.
@@ -278,9 +379,12 @@ berjalan menurut Asia/Jakarta, 7 hari adalah hari berjalan dan enam
 tanggal sebelumnya, 30 hari adalah hari berjalan dan dua puluh
 sembilan tanggal sebelumnya, dan Pilih tanggal memakai pemilih
 tanggal bawaan peramban atau telepon untuk satu tanggal pilihan.
-Cerita pilihan memakai tanggal sumbernya; postingan permanen
-pengunjung memakai tanggal pengirimannya menurut Asia/Jakarta; cerita
-pengunjung tidak masuk saringan tanggal umpan permanen. Jumlah tombol tanggal
+Setiap pilihan tanggal mengikuti tanggal postingan pertama dibuat
+di umpan ini menurut Asia/Jakarta, termasuk cerita terkurasi,
+postingan pengunjung, dan postingan yang ditemukan otomatis.
+Setiap kartu memisahkan tanggal Diposting itu dari tanggal Berita
+aslinya; cerita pengunjung tidak masuk saringan tanggal umpan
+permanen. Jumlah tombol tanggal
 berasal dari negara dan pencarian yang aktif tanpa pilihan tanggal
 yang aktif, sehingga cocok dengan kartu yang ditampilkan setiap
 pilihan. Negara, tanggal, dan pencarian mempersempit umpan yang sama
@@ -290,7 +394,22 @@ lagi, atau tanda silang pada penandanya, hanya menghapus tanggal.
 Tidak ada panel kalender bertumpuk dan tidak ada tombol Semua kedua
 pada baris tanggal.
 
-Batas jujurnya: penemuan cerita terkurasi otomatis terjadwal belum berjalan.
+Statistiknya hidup: angka hero, lima kotak statistik Tentang (cerita,
+negara, postingan pengunjung, ditemukan otomatis, terkurasi), jumlah
+pada tombol saringan, dan kartu penutup membaca data umpan langsung yang
+sama. Halaman yang terbuka memeriksa ulang setiap 20 detik dan saat tab
+terlihat lagi, sehingga postingan otomatis atau postingan pengunjung
+baru menaikkan angkanya tanpa memuat ulang; penandanya selalu bertuliskan
+STATISTIK LIVE dengan titik hijau berdenyut.
+
+Batas jujurnya: sasaran sepuluh postingan otomatis sehari tidak
+dijanjikan selalu tercapai bila cerita layak kurang atau sumber
+memblokir bot. Ringkasan dan terjemahan ditulis Workers AI dari halaman
+sumber dan diperiksa panjangnya, negara dan tempatnya, angka digitnya,
+kategori, foto, kredit, dan duplikatnya, tetapi terjemahan masih dapat
+kaku atau meleset nuansanya; tautan sumber asli selalu ada pada kartu.
+Pencocokan foto membuktikan foto berasal dari halaman sumber, bukan
+izin pakai ulang, kecuali kreditnya sendiri menyatakan lisensi.
 Cara
 menjalankan di komputer lokal dan menerbitkan salinan sendiri ada pada
 bagian Run and test locally dan Deploy your own copy di atas; seluruhnya

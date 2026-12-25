@@ -3,17 +3,14 @@
   // Cron Trigger + Workers AI. No R2, no card, no paid plan.
   //
   // Before the first deploy (see README.md):
-  //   1. npx wrangler login                     (Muiz's Cloudflare account)
   //   2. npx wrangler d1 create good-news-feed  (prints database_id)
   //   3. paste that database_id below, replacing the placeholder
-  //   4. npm run db:migrate:remote
-  //   5. npx wrangler secret put OWNER_TOKEN    (optional but recommended)
   //   6. npm run deploy
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "good-news-feed",
+  "name": "good-news-feed-local-proof-only",
   "main": "worker/src/index.ts",
   "compatibility_date": "2025-09-27",
-  "workers_dev": true,
+  "workers_dev": false,
 
   // The built client. The Worker runs first for every path so it can
   // answer the API, visitor photos, unique story addresses with
@@ -33,7 +30,7 @@
     {
       "binding": "DB",
       "database_name": "good-news-feed",
-      "database_id": "d9a28569-1373-48d6-9ad1-fb09c948bdc7",
+      "database_id": "00000000-0000-4000-8000-000000000001",
       "migrations_dir": "migrations"
     }
   ],
@@ -62,7 +59,11 @@
     // Creation attempts allowed per address per hour (checker brake).
     "CREATE_RATE_LIMIT_PER_HOUR": "30",
     // Local testing only. Must stay "false" in production.
-    "CHECKER_ALLOW_PRIVATE_SOURCE_HOSTS": "false"
+    "CHECKER_ALLOW_PRIVATE_SOURCE_HOSTS": "false",
+    // Automatic discovery bot: ten unique posts per Asia/Jakarta day,
+    // one at a time with a gap. Set to "false" to stop it without
+    // deleting any post it already inserted.
+    "AUTO_DISCOVERY_ENABLED": "true"
   },
 
   "observability": {

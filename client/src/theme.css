@@ -27,7 +27,7 @@
   .skip:focus{top:14px}
   :focus-visible{outline:3px solid #000;outline-offset:2px;border-radius:6px}
   .progress{position:fixed;top:0;left:0;right:0;height:4px;z-index:90;background:transparent}
-  .progress i{display:block;height:100%;width:0;background:var(--lime);border-right:2px solid #000}
+  .progress i{display:block;height:100%;width:100%;background:var(--lime);border-right:2px solid #000;transform:scaleX(0);transform-origin:0 50%;will-change:transform}
 
   /* ---------- floating capsule nav (public-site design) ---------- */
   .nav-shell{position:fixed;top:14px;left:0;right:0;z-index:60;padding:0 14px;pointer-events:none}
@@ -97,9 +97,10 @@
   .hero-meta>div>span{display:block;margin-top:5px;font-size:12px;line-height:1.25;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;font-weight:600}
   .hero-meta .hero-live{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;column-gap:8px;row-gap:3px;min-height:46px;font-size:19px;line-height:1.08;letter-spacing:.025em}
   .hero-meta .hero-live span{font:inherit;color:inherit;letter-spacing:inherit;text-transform:uppercase}
+  .hero-meta .hero-live .hero-live-word{color:#1d7a35;font-weight:900}
+  .hero-meta .hero-count-changed{display:inline-block;animation:hero-count-glow 1.4s ease-in-out 1}
+  @keyframes hero-count-glow{0%{color:#1d7a35;transform:scale(1.18)}100%{color:inherit;transform:scale(1)}}
   .hero-live-dot{width:11px;height:11px;flex:none;border-radius:50%;background:#35b558;box-shadow:0 0 0 0 rgba(53,181,88,.38);animation:hero-live-pulse 2s ease-in-out infinite}
-  .hero-meta .hero-live.is-paused{color:var(--muted)}
-  .hero-live.is-paused .hero-live-dot{background:#9a958c;box-shadow:none;animation:none;opacity:1;transform:none}
   @keyframes hero-live-pulse{0%,100%{transform:scale(.92);opacity:.72;box-shadow:0 0 0 0 rgba(53,181,88,.38)}50%{transform:scale(1.12);opacity:1;box-shadow:0 0 0 6px rgba(53,181,88,0)}}
 
   /* mosaic band */
@@ -136,6 +137,23 @@
   /* ---------- social feed tools: story circles + tabs + search ---------- */
   .feed-shell{max-width:720px;margin:0 auto}
   .app-panel{background:#fff;border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);padding:18px 18px 16px}
+  /* Desktop width (Muiz, 25 Dec 2026): every card, the 24-hour
+     visitor stories panel, the filter rows, the search box, and
+     the showing line follow the Hero text span he marked in red —
+     left edge on the red line at the start of the "Kronologi kabar
+     baik" heading, right edge on the right edge of the circled
+     explanation column. That span is the .wrap content box, so on
+     desktop the feed column takes the whole wrap width and the
+     white app-panel inset (18px padding plus border, which pushed
+     the panel and filters 19px inside the cards) is removed, so
+     every left edge is one line and every right edge is one line.
+     Phone widths keep the previous column exactly: Muiz judged
+     the phone display correct. */
+  @media (min-width:821px){
+    .feed-shell{max-width:none}
+    .app-panel{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0}
+    .feed-shell .feed-count{margin-left:0;margin-right:0}
+  }
   .stories{display:flex;gap:16px;align-items:flex-start;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .stories::-webkit-scrollbar{display:none}
   .story{border:0;background:transparent;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;flex:none;width:78px}
@@ -257,38 +275,38 @@
   .collection-meta{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:22px}
 
   /* ---------- feed posts: colourful stacked cards ----------
-     Every post is sticky at one shared top offset (set for the whole
-     list in layoutStack from the tallest card): the old card stays
-     pinned behind while the next card rises over it like a sheet,
-     with a long overlap, and the covered card shrinks a little and
-     dims. This is the geometry of 24 Dec 2026 08.00 WIB, which Muiz
+     Every post is sticky at one shared bottom (per-card top set
+     in layoutStack so every pinned bottom edge stops on the same
+     screen line): the old card stays pinned behind while the
+     next card rises over it like a sheet, with a long overlap,
+     and the covered card shrinks a little. It does not dim:
+     Muiz ordered the gradual black overlay removed permanently
+     on 25 Dec 2026 after the experiment, keeping the shrink.
+     This is the geometry of 24 Dec 2026 08.00 WIB, which Muiz
      chose again that day at 12.02. */
   .feed{display:block;padding-bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   .post{position:sticky;top:96px;background:var(--c);border:1.5px solid #000;border-radius:30px;padding:20px;margin-bottom:24px;box-shadow:0 4px 14px rgba(0,0,0,.07);scroll-margin-top:110px}
-  /* The 08.00 shrink-and-dim, rebuilt cleanly: the covered card
-     shrinks from its centre-top origin to scale 0.945 and dims
-     under the .post-dim overlay up to opacity 0.42, both derived
-     from the scroll position in updateStack. The 08.00 code toggled
-     will-change exactly when covering started and dimmed through a
-     CSS variable, which repainted a frame behind the scroll on
-     Muiz's phone and showed the covered card doubled. Here the
-     layer is prepared well before covering (stack-ready, only for
-     cards near the pin), scale and overlay opacity are compositor
-     properties on that prepared layer, and updateStack clips a
-     covered card only below a line a lag margin above its direct
-     covering card's bottom edge (behind that opaque card, so the
-     margin is invisible), so a taller card behind a shorter one
-     never paints its dim into the gap even when the phone's
-     compositor scrolls a frame ahead of the main thread, while
-     the long overlap above the covering card's top edge is
-     untouched. A covered card is also hidden once the covering
-     card's top edge is above the viewport, when its only
-     uncovered sliver is already off-screen, and a card covered
-     98.5% is hidden. */
-  .post{transform-origin:50% 0}
-  .post.stack-ready{will-change:transform;animation:none}
-  .post-dim{position:absolute;inset:0;border-radius:inherit;background:#000;opacity:0;pointer-events:none;z-index:8}
-  .post.stack-ready .post-dim{will-change:opacity}
+  /* The 08.00 shrink, rebuilt cleanly: the covered card shrinks
+     from its centre-top origin to scale 0.945, derived from the
+     scroll position in updateStack, with no dim overlay and no
+     per-frame opacity write. The card's compositor layer is
+     prepared well before covering (stack-ready, only for cards
+     near the pin) and scale is a compositor property on that
+     prepared layer. updateStack clips a covered card only below
+     a line a lag margin above its direct covering card's bottom
+     edge (behind that opaque card, so the margin is invisible),
+     so a taller card behind a shorter one never paints into
+     the gap even when the phone's compositor scrolls a frame
+     ahead of the main thread, while the long overlap above the
+     covering card's top edge is untouched. A covered card is
+     also hidden once the covering card's top edge is above the
+     viewport, when its only uncovered sliver is already
+     off-screen, and a card covered 98.5% is hidden. */
+  /* No zoom in either direction (Muiz, 25 Dec 2026): covered cards
+     keep scale 1, so no transform-origin and no transform layer;
+     only the clip that keeps a covered card behind its covering
+     sheet is prepared near the pin. */
+  .post.stack-ready{will-change:clip-path;animation:none}
   .post.flash{outline:3px solid #000;outline-offset:3px}
   @media (min-width:700px) and (min-height:820px){
     .post{margin-bottom:clamp(52px,9vh,88px)}
@@ -299,6 +317,21 @@
   .who .name-row{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
   .who .name{font-weight:700;font-size:16px;line-height:1.25;letter-spacing:-.01em}
   .cat-label{flex:none;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;background:#fff;color:#000;border:1.5px solid #000;border-radius:999px;padding:3px 10px}
+  .cat-label.auto-label{background:#c4f041}
+  /* Auto card head (Muiz, 25 Dec 2026): the long green label gets
+     its own row under category + region, so the black region pill
+     can never cover its last letters and the date/place line below
+     is never covered either. Curated and visitor heads unchanged. */
+  .post-head.auto-head{align-items:flex-start}
+  .post-head.auto-head .who{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+  .post-head.auto-head .auto-label-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+  .post-head.auto-head .auto-label{white-space:nowrap;max-width:100%}
+  .post-head.auto-head .meta{margin-top:0}
+  @media (min-width:700px){
+    .post-head.auto-head .who{flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:6px}
+    .post-head.auto-head .auto-label-row{display:contents}
+    .post-head.auto-head .meta{flex-basis:100%}
+  }
   .who .meta{font-size:13px;color:rgba(0,0,0,.66);font-weight:600;line-height:1.4;margin-top:2px}
   .count-pill{flex:none;background:#000;color:#fff;border-radius:999px;padding:6px 13px;font-size:13px;font-weight:700;letter-spacing:.04em}
   .photo{position:relative;width:100%;border:1.5px solid #000;border-radius:22px;overflow:hidden;background:var(--c);aspect-ratio:4/2.9;isolation:isolate;container-type:inline-size}
@@ -311,11 +344,17 @@
   .photo-art .art-hand{position:absolute;left:22px;bottom:20px;z-index:2;width:min(340px,calc(48% - 22px));font-family:var(--hand);font-size:clamp(19px,5.4vw,30px);font-weight:700;line-height:1.05;hyphens:auto;transform:rotate(-2deg)}
   .photo-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:3;display:block;opacity:0}
   .photo.loaded .photo-img{opacity:1}
+  /* Foto-cepat experiment only: tiny blurred placeholder of the same
+     photo under the sharp image, and a short fade when it arrives.
+     Card height is fixed by .photo aspect-ratio either way. */
+  .photo-blur{position:absolute;inset:-6%;width:112%;height:112%;object-fit:cover;z-index:1;display:block;filter:blur(14px) saturate(1.1)}
+  .photo-img.exp-fade{transition:opacity .28s ease}
+  @media (prefers-reduced-motion: reduce){.photo-img.exp-fade{transition:none}}
   .photo-shade{position:absolute;inset:0;z-index:4;background:linear-gradient(to bottom,rgba(0,0,0,.30),transparent 32%,transparent 66%,rgba(0,0,0,.42));pointer-events:none}
   .photo-top{position:absolute;z-index:5;top:14px;left:14px;right:14px;display:flex;gap:7px;flex-wrap:wrap}
   .pchip{display:inline-flex;background:#fff;color:#000;border:1.5px solid #000;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
   .pchip.dark{background:#000;color:#fff}
-  .photo-credit{position:absolute;z-index:5;left:14px;bottom:13px;max-width:calc(100% - 118px);background:#fff;color:#000;border:1.5px solid #000;border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:700;line-height:1.35;margin:0}
+  .photo-credit{position:absolute;z-index:5;left:14px;bottom:13px;box-sizing:border-box;width:max-content;max-width:calc(100% - 28px);background:#fff;color:#000;border:1.5px solid #000;border-radius:18px;padding:5px 12px;font-size:11.5px;font-weight:700;line-height:1.35;margin:0;overflow-wrap:anywhere;word-break:break-word}
   .photo:not(.loaded) .img-only{display:none}
   .burst{position:absolute;z-index:6;left:50%;top:48%;transform:translate(-50%,-50%) scale(.4);color:var(--coral);opacity:0;pointer-events:none}
   .burst svg{width:104px;height:104px;filter:drop-shadow(0 8px 24px rgba(0,0,0,.35))}
@@ -326,8 +365,11 @@
   .caption h3 button{background:none;border:0;padding:0;margin:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
   .caption h3 button:hover{text-decoration:underline}
   .summary{font-size:16px;line-height:1.55;margin:0;color:var(--ink2);max-width:52ch}
-  .tags{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
-  .tag{font-size:12px;font-weight:700;background:rgba(255,255,255,.75);border:1.5px solid #000;border-radius:999px;padding:4px 11px}
+  .tags{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px;min-width:0}
+  .tag{font-size:12px;font-weight:700;background:rgba(255,255,255,.75);border:1.5px solid #000;border-radius:999px;padding:4px 11px;max-width:100%;overflow-wrap:anywhere}
+  /* Visitor-written hashtag chips inside the dark 24-hour viewer. */
+  .reel-tags{margin:-4px 0 16px}
+  .reel-tags .tag{background:rgba(255,255,255,.92);color:#111}
   .actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1.5px solid rgba(0,0,0,.22)}
   .actions button{border:0;background:transparent;color:var(--ink);display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:700;padding:8px 10px;border-radius:999px;position:relative;min-height:42px}
   .actions button:hover{background:rgba(255,255,255,.65)}
@@ -371,14 +413,39 @@
 
   /* ---------- floating bottom nav ---------- */
   .bottom-nav{position:fixed;z-index:65;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));bottom:calc(6px + env(safe-area-inset-bottom,0px));display:flex;align-items:flex-end;justify-content:space-around;background:#fff;border:1.5px solid #000;border-radius:999px;padding:8px;box-shadow:0 16px 42px rgba(0,0,0,.18)}
-  .bottom-nav button{border:0;background:transparent;color:rgba(0,0,0,.62);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:700;padding:5px 10px;border-radius:999px;min-width:58px;position:relative}
+  .bottom-nav button{border:0;background:transparent;color:rgba(0,0,0,.62);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:700;padding:5px 10px;border-radius:999px;min-width:58px;position:relative;touch-action:none;-webkit-tap-highlight-color:transparent}
   .bottom-nav button svg{width:22px;height:22px}
   .bottom-nav button.on{color:#000}
   .bottom-nav button:not(.plus)::after{content:"";width:6px;height:6px;border-radius:50%;background:transparent;border:1px solid transparent}
   .bottom-nav button.on:not(.plus)::after{background:var(--lime);border-color:#000}
   .bottom-nav .plus{width:56px;height:56px;min-width:56px;border-radius:50%;background:var(--lime);color:#000;display:grid;place-items:center;margin-top:-26px;border:2px solid #000;box-shadow:0 10px 24px rgba(0,0,0,.22);padding:0}
   .bottom-nav .plus:hover{background:var(--lime2)}
+  /* Instant press feedback (Muiz, 25 Dec 2026: first tap felt dead).
+     No transition and no movement: the pressed pill simply darkens
+     the moment the finger lands, so a tap never looks ignored. */
+  .bottom-nav button:not(.plus):active{background:rgba(0,0,0,.08)}
+  .bottom-nav .plus:active{background:var(--lime2)}
   .bottom-nav .plus svg{width:27px;height:27px}
+  /* Desktop bottom navigation follows the card/Hero span (Muiz,
+     25 Dec 2026: in desktop view the 560px navigation left large
+     empty space on both sides of the 924px card). Desktop only;
+     phone navigation is unchanged. Width matches the centred
+     panels: 924px edges 28-952 at 980, 1284px edges 41-1325 at
+     1366. Buttons spread across the full width with larger press
+     areas, the green plus stays centred, and the bar stays opaque
+     white. Feed bottom padding grows a little on desktop so the
+     end card buttons clear the taller bar. */
+  @media (min-width:700px){
+    .bottom-nav{width:min(720px,calc(100% - 56px));padding:8px 18px}
+    .bottom-nav button{flex:1 1 0;font-size:12px;padding:6px 10px;gap:3px}
+    .bottom-nav button svg{width:26px;height:26px}
+    .bottom-nav .plus{flex:0 0 64px;width:64px;height:64px;min-width:64px;margin-top:-30px}
+    .bottom-nav .plus svg{width:30px;height:30px}
+    .feed{padding-bottom:calc(120px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  }
+  @media (min-width:821px){
+    .bottom-nav{width:min(1284px,calc(100% - 56px))}
+  }
   .bottom-nav .badge{position:relative;display:inline-grid;place-items:center}
   .bottom-nav .badge i{position:absolute;top:-5px;right:-11px;background:#000;color:var(--lime);font-style:normal;font-size:10px;font-weight:800;border-radius:99px;min-width:17px;height:17px;display:grid;place-items:center;padding:0 4px}
 
@@ -455,12 +522,87 @@
   .sheet p{font-size:15.5px;line-height:1.6;color:var(--ink2);margin:0 0 14px}
   .sheet .meta{color:var(--muted);font-size:13.5px;line-height:1.6;font-weight:600}
   .sheet-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}
-  .detail-sheet{display:flex;flex-direction:column;height:min(88dvh,760px);overflow:hidden;overscroll-behavior:contain}
+  /* Muiz, 25 Dec 2026 video: scrolling Read story (Turin) ghosted,
+     doubled, and was not smooth. Same repaint stack as About and
+     Create before their fixes: native modal dialog (inert flip on
+     open/close), full-screen backdrop blur, and a scroll layer with
+     no paint containment over a still-animating feed. Read story is
+     now a plain overlay like About; the sheet is only a rounded
+     clipping shell (same shape, size, and place), .detail-scroll
+     is the one solid white scroll layer with paint containment and
+     the side padding moved inside it, each story section carries
+     layout+paint containment, and the actions sit in their own
+     contained white bar. No scroll listener, no body variables, no
+     parallax: the content follows the finger 1:1. Closing has no
+     animation at all; the settle transition below only returns a
+     short handle drag. */
+  .detail-sheet{display:flex;flex-direction:column;height:min(88dvh,760px);width:100%;max-width:560px;overflow:hidden;overscroll-behavior:contain;padding:14px 0 0;touch-action:pan-y;transition:transform .18s cubic-bezier(.32,.72,.24,1)}
+  .detail-sheet.detail-dragging{transition:none}
   .detail-sheet .grab{flex:none}
-  .detail-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-gutter:stable;padding-right:2px}
-  .detail-scroll:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:8px}
+  .detail-grab{position:relative;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  .detail-grab::before{content:"";position:absolute;left:50%;top:50%;width:190px;height:46px;transform:translate(-50%,-50%)}
+  .detail-grab:active{cursor:grabbing}
+  .detail-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-gutter:stable;background:#fff;contain:layout paint;padding:0 24px}
+  .detail-scroll:focus-visible{outline:2px solid var(--ink);outline-offset:-2px;border-radius:8px}
+  .detail-scroll>.pchip,.detail-scroll>h3,.detail-body p,.detail-scroll>.meta{contain:layout paint}
   .detail-body p{overflow-wrap:anywhere}
-  .detail-actions{flex:none;position:relative;z-index:1;margin:14px -24px calc(-26px - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));padding:14px 24px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:#fff;border-top:1px solid var(--line)}
+  .detail-actions{flex:none;position:relative;z-index:1;margin:0;padding:14px 24px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:#fff;border-top:1px solid var(--line);contain:layout paint}
+  /* While Read story is open, background animations pause so they
+     cannot steal frames from the story scroll; the live numbers
+     keep updating behind the dim. */
+  body.detail-open .ticker-track,body.detail-open .orbit-rotor,body.detail-open .orbit .sat,body.detail-open .hero-live-dot{animation-play-state:paused!important}
+  /* Touch at any width (including desktop view on Muiz's phone):
+     dim without full-screen blur, and every animation behind the
+     open panel paused. A mouse desktop keeps its blur. */
+  @media (pointer:coarse){
+    #detail-dialog{background:rgba(0,0,0,.6);backdrop-filter:none;-webkit-backdrop-filter:none}
+    body.detail-open .page *,body.detail-open .nav-shell *,body.detail-open .bottom-nav *{animation-play-state:paused!important}
+  }
+  /* Read story and About are centred windows on desktop only
+     (Muiz, 25 Dec 2026: both problems happened in desktop view on
+     his phone; "Panel lebar di tengah layar seperti jendela", then
+     the near-full-height version was rejected as "Terlalu memenuhi
+     layar", clarified "Maksud saya terlalu tinggi Muse, lebar nya
+     sudah Ok" — the 924px width at 980 stays, only the height was
+     too much, with a large empty white area under short Read story
+     text). Only these two dialogs change, and only at 700px and
+     wider; Share, Create, and Delete keep the shared 560px dialog
+     width and bottom-sheet layout, and phone widths keep the
+     previous full-width panels and drag behaviour exactly. Width
+     follows the card/Hero span: 924px edges 28-952 at 980, 1284px
+     edges 41-1325 at 1366. Height follows content up to 80dvh
+     (provisional midpoint of the 75-80% recommendation, pending
+     Muiz choosing among 60/70/75/80/85% examples): short Read
+     story text ends just above its actions with no large empty
+     area, long About content scrolls inside the window. */
+  @media (min-width:700px){
+    #detail-dialog .detail-sheet{width:min(720px,calc(100vw - 56px));max-width:none;height:auto;max-height:80dvh;border-radius:28px;box-shadow:0 24px 70px rgba(0,0,0,.28)}
+    #info-dialog .info-sheet{width:min(720px,calc(100vw - 56px));max-width:none;height:auto;max-height:60dvh;border-radius:28px;box-shadow:0 24px 70px rgba(0,0,0,.28)}
+    .detail-scroll h3,.detail-body,.detail-scroll .meta{max-width:760px;margin-left:auto;margin-right:auto}
+    .detail-scroll h3{font-size:34px;line-height:1.14;margin-bottom:16px}
+    .detail-scroll .detail-body p{font-size:18px;line-height:1.65;margin-bottom:18px}
+    .detail-scroll .meta{font-size:14.5px;line-height:1.55}
+    .detail-scroll .pchip{display:flex;width:fit-content;font-size:12.5px;margin-left:max(0px,calc((100% - 760px)/2))}
+    .detail-actions{justify-content:center}
+    .detail-actions .btn{font-size:16px;padding:13px 24px}
+    .info-sheet h3{max-width:760px;margin-left:auto;margin-right:auto;font-size:34px;line-height:1.14;margin-bottom:16px}
+    .info-sheet>p{max-width:760px;margin-left:auto;margin-right:auto;font-size:18px;line-height:1.65;margin-bottom:18px}
+    .info-sheet .meta{font-size:14.5px}
+    .info-sheet .counts{max-width:760px;margin-left:auto;margin-right:auto}
+    .info-sheet .counts b{font-size:28px}
+    .info-sheet .counts span{font-size:12.5px}
+    .info-sheet .counts .count-note{font-size:11.5px}
+    .info-sheet .info-origin{max-width:760px;margin-left:auto;margin-right:auto;font-size:16px;line-height:1.6}
+    .info-sheet .src-list{max-width:760px;margin-left:auto;margin-right:auto}
+    .info-sheet .sheet-actions{justify-content:center}
+    .info-sheet .src-list a,.info-sheet .src-list .src-row{font-size:16px;line-height:1.45;padding:14px 2px}
+    .info-sheet .src-list .src-name{font-size:13.5px}
+    .info-sheet .sheet-actions .btn{font-size:16px;padding:13px 24px}
+  }
+  @media (min-width:821px){
+    #detail-dialog .detail-sheet{width:min(1284px,calc(100vw - 56px))}
+    #info-dialog .info-sheet{width:min(1284px,calc(100vw - 56px))}
+  }
   #share-dialog{margin:auto auto 0}
   @media (min-width:700px){#share-dialog{margin:auto}}
   .share-story{font-size:14.5px;line-height:1.5;color:var(--muted);margin:0 0 18px}
@@ -474,10 +616,14 @@
   .src-list a,.src-list .src-row{display:flex;justify-content:space-between;gap:14px;padding:12px 2px;text-decoration:none;font-size:14.5px;line-height:1.4}
   .src-list a:hover{text-decoration:underline}
   .src-list .src-name{color:var(--muted);white-space:nowrap;font-size:12.5px;padding-top:2px;text-align:right;font-weight:600}
-  .counts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0 6px}
-  .counts div{background:var(--bg);border:1.5px solid #000;border-radius:16px;padding:13px 6px;text-align:center}
+  .counts{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:16px 0 6px}
+  .counts div{background:var(--bg);border:1.5px solid #000;border-radius:16px;padding:11px 6px 13px;text-align:center;min-width:0}
+  .info-sheet .counts .count-live{display:inline-flex;align-items:center;justify-content:center;gap:5px;margin:0 auto 7px;padding:3px 7px;border:1px solid rgba(29,122,53,.50);border-radius:999px;background:rgba(53,181,88,.12);color:#1d7a35;font-size:9.5px;line-height:1;letter-spacing:.08em;font-weight:900}
+  .info-sheet .counts .count-live-dot{width:7px;height:7px;flex:none;border-radius:50%;background:#35b558;box-shadow:0 0 0 0 rgba(53,181,88,.38);animation:hero-live-pulse 2s ease-in-out infinite}
   .counts b{display:block;font-size:23px;letter-spacing:-.03em}
   .counts span{font-size:11px;color:var(--muted);font-weight:700}
+  .counts .count-note{display:block;margin-top:7px;font-size:11px;line-height:1.45;color:var(--muted);font-weight:600;overflow-wrap:break-word}
+  .info-origin{margin:12px 2px 0;font-size:14.5px;line-height:1.55}
   .comment-list{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-direction:column;gap:12px}
   .comment-list li{display:flex;gap:10px;align-items:flex-start}
   .comment-list .avatar{width:34px;height:34px;font-size:14px;background:var(--lime)}
@@ -522,26 +668,147 @@
      than the sheet (the offset is set from the drag, in JS) */
   body.create-sheet-active .page:not([hidden]),body.create-sheet-active .nav-shell{transform:translateY(var(--create-parallax,0px))}
   body.create-sheet-active .bottom-nav{transform:translateX(-50%) translateY(var(--create-parallax,0px))}
-  /* the circled drag handle on the About sheet: drag up to open it
-     fully, drag down to close it. The bar keeps its exact look; an
-     invisible larger area around it catches the finger. */
+  .create-scroll{display:contents}
+  /* Muiz, 25 Dec 2026 video: scrolling the phone Create form left
+     ghosted, doubled labels and fields behind (Judul, Tempat, Apa
+     yang terjadi, Foto, Tautan sumber smearing over their boxes).
+     Same repaint stack as the phone About panel before its fix:
+     the rounded bordered sheet was itself the scroller with
+     will-change:transform, over a full-screen backdrop-filter
+     blur, with the feed animations still running behind the dim.
+     Phone only, mirroring the About repair: the form becomes a
+     plain clipping shell (same rounded top, border, and shape),
+     .create-scroll is the one solid white scroll layer with paint
+     containment and the sheet padding moved inside it, the
+     backdrop keeps its dim (still fading with --create-dim on
+     close) but loses the blur, the page behind loses any parallax
+     transform, and every animation behind the open form is paused
+     so nothing behind the dim repaints during the form scroll.
+     Each form section carries layout+paint containment except the
+     Place field, whose country suggestion list must overflow its
+     box, so that one keeps layout containment only. Desktop keeps
+     display:contents above, so its sheet, blur, and layout are
+     unchanged. Feed scroll position is untouched, so closing the
+     form returns to the same place. */
+  @media (max-width:699px){
+    #create-dialog::backdrop{background:rgba(0,0,0,var(--create-dim,.6));backdrop-filter:none;-webkit-backdrop-filter:none}
+    #create-dialog .create-sheet{display:flex;flex-direction:column;overflow:hidden;padding:0;will-change:auto;touch-action:pan-y}
+    .create-scroll{display:block;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#fff;contain:layout paint;padding:14px 24px calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    .create-scroll>h3,.create-scroll>p,.create-scroll>.field,.create-scroll>.create-error,.create-scroll>.sheet-actions{contain:layout paint}
+    .create-scroll>.field.create-field-place{contain:layout}
+    body.create-form-open .page:not([hidden]),body.create-form-open .nav-shell{transform:none;transition:none}
+    body.create-form-open .bottom-nav{transform:translateX(-50%);transition:none}
+    body.create-form-open .page *,body.create-form-open .nav-shell *,body.create-form-open .bottom-nav *,body.create-form-open dialog:not(#create-dialog) *{animation-play-state:paused!important}
+  }
+  /* About has no drag handle: one x button in its fixed header
+     closes it instantly (Muiz, 25 Dec 2026). */
   /* the About sheet is anchored to the bottom edge of the screen, so
      no empty dark space and no bottom navigation peek out below it;
      the safe gap for the phone's system buttons is the sheet's own
      bottom padding (see .sheet), inside the panel */
-  #info-dialog{max-height:none;margin:auto auto 0}
-  #info-dialog::backdrop{background:rgba(0,0,0,var(--info-dim,.55));backdrop-filter:blur(var(--info-blur,3px));-webkit-backdrop-filter:blur(var(--info-blur,3px));transition:background .38s cubic-bezier(.32,.72,.24,1),backdrop-filter .38s cubic-bezier(.32,.72,.24,1),-webkit-backdrop-filter .38s cubic-bezier(.32,.72,.24,1)}
-  .info-sheet{border-radius:28px 28px 0 0;overscroll-behavior:contain;will-change:transform,height;transition:height .38s cubic-bezier(.32,.72,.24,1),max-height .38s cubic-bezier(.32,.72,.24,1),transform .38s cubic-bezier(.32,.72,.24,1),border-radius .38s cubic-bezier(.32,.72,.24,1),padding-top .38s cubic-bezier(.32,.72,.24,1)}
-  .info-sheet-full{height:100dvh;max-height:100dvh;border-radius:28px 28px 0 0;padding-top:calc(14px + env(safe-area-inset-top,0px))}
-  .info-sheet-dragging{transition:none}
-  .info-grab{position:relative;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-  .info-grab::before{content:"";position:absolute;left:50%;top:50%;width:190px;height:46px;transform:translate(-50%,-50%)}
-  .info-grab:active{cursor:grabbing}
+  /* About overlay (not a modal dialog): closing a native modal
+     dialog restyled the whole inert page, measured about 205ms
+     at 980px touch with 8x CPU throttling, which Muiz felt as
+     the panel closing very late. The overlay keeps the same dim,
+     sheet size, and bottom-sheet phone / centred desktop window
+     geometry; only the inert flip is gone. */
+  .sheet-overlay{position:fixed;inset:0;z-index:100;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);touch-action:none;overscroll-behavior:contain;outline:none}
+  .sheet-overlay.open{display:flex}
+  @media (min-width:700px){.sheet-overlay{align-items:center}}
+  #info-dialog .info-sheet{touch-action:pan-y}
+  @media (max-width:699px){#info-dialog .info-sheet{width:100%;max-width:560px}}
+  /* Muiz, 25 Dec 2026: no fading About backdrop and no closing
+     animation at all. The dim and blur stay fixed while About is
+     open or dragged, then card and backdrop disappear instantly on
+     close. The sheet transition below remains only for opening,
+     expanding, and settling back from an insufficient drag. */
+  #info-dialog{transition:none}
+  /* Muiz, 25 Dec 2026: no grey drag handle on About. The title and
+     one x button live in a fixed header outside the scroll layer,
+     so the x stays visible without covering scrolling text. The
+     23px title offset replaces the old handle height plus its
+     margin, keeping the title and first paragraph exactly where
+     they were; the panel outer size and place are unchanged. */
+  .info-sheet{position:relative;display:flex;flex-direction:column;overflow:hidden;padding:0;border-radius:28px 28px 0 0;overscroll-behavior:contain;transition:none}
+  .info-header{position:relative;flex:none;background:#fff;padding:14px 24px 0;contain:layout paint}
+  .info-header h3{margin-top:23px;padding-right:44px}
+  .info-close-x{position:absolute;top:30px;right:14px;width:44px;height:44px;padding:0;display:grid;place-items:center;background:#fff;color:var(--ink);border:1.5px solid #000;border-radius:50%;font:inherit;font-size:28px;font-weight:500;line-height:1;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}
+  .info-close-x:active{background:var(--lime2)}
+  .info-close-x:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+  @media (min-width:700px){.info-close-x{top:34px}}
+  .info-scroll{display:block;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#fff;contain:layout paint;padding:0 24px calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   /* parallax: while the About sheet is open the page behind it moves
      slower than the sheet (the offset is set from the drag, in JS) */
   body.info-sheet-active .page:not([hidden]),body.info-sheet-active .nav-shell{transform:translateY(var(--info-parallax,0px));transition:transform .35s cubic-bezier(.32,.72,.24,1)}
   body.info-sheet-active .bottom-nav{transform:translateX(-50%) translateY(var(--info-parallax,0px));transition:transform .35s cubic-bezier(.32,.72,.24,1)}
   body.info-sheet-dragging .page:not([hidden]),body.info-sheet-dragging .nav-shell,body.info-sheet-dragging .bottom-nav{transition:none}
+  /* Instant About close: the page behind returns from its parallax
+     offset in the same frame the dialog disappears, with no .35s
+     movement left behind. Removed again after the close paints. */
+  body.info-close-instant .page:not([hidden]),body.info-close-instant .nav-shell,body.info-close-instant .bottom-nav{transition:none!important}
+  /* Muiz, 25 Dec 2026: scrolling the phone About panel felt like
+     it paused and was not smooth, text ghosted, and the 36-source
+     list was cramped with publisher names clipped at the right
+     edge. Measured on the live build at 360px: the sheet content
+     was 529px wide (EN) / 560px (ID) inside a 358px panel because
+     .src-name is white-space:nowrap in a two-column flex row, so
+     17 of 36 titles were squeezed under 150px (narrowest 56px)
+     and long publisher names ran past the panel edge; the sheet
+     also carried will-change:transform,height on the scroll
+     container itself over a full-screen backdrop-filter blur,
+     both repaint costs on every scroll frame on a phone GPU.
+     Phone only: keep the dark dim layer, drop the backdrop blur,
+     drop will-change from the scroll container, isolate vertical
+     touch scrolling, clip horizontal overflow, and stack each
+     source row with the title at full panel width and the
+     publisher name under it, wrapping instead of clipping.
+     Desktop keeps its blur, 60dvh window, and two-column rows. */
+  @media (max-width:699px){
+    #info-dialog{background:rgba(0,0,0,.6);backdrop-filter:none;-webkit-backdrop-filter:none}
+    /* Muiz's 08.55 video after the fix above: the stacked source
+       list arrived, but rows still ghosted double while scrolling.
+       Remaining repaint stack on his phone: the rounded, bordered
+       sheet was itself the scroller, and the whole feed page behind
+       the dim sat on a parallax transform layer with its ticker,
+       orbit, and pulse animations still running. Phone only: the
+       sheet becomes a plain clipping shell (rounded top corners and
+       border kept, padding moved inside), .info-scroll is the one
+       solid white scroll layer with paint containment, the page
+       behind loses its parallax transform, and every animation
+       behind the open panel is paused so nothing behind the dim
+       repaints during the panel scroll. Feed scroll position is
+       untouched, so closing About returns to the same place.
+       Desktop keeps display:contents above, so its 60dvh window,
+       blur backdrop, and two-column source rows are unchanged. */
+    .info-sheet{display:flex;flex-direction:column;overflow:hidden;padding:0;will-change:auto;touch-action:pan-y}
+    .info-scroll{padding:0 24px calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    body.info-sheet-active .page:not([hidden]),body.info-sheet-active .nav-shell{transform:none;transition:none}
+    body.info-sheet-active .bottom-nav{transform:translateX(-50%);transition:none}
+    body.info-sheet-active .ticker-track,body.info-sheet-active .orbit-rotor,body.info-sheet-active .orbit .sat,body.info-sheet-active .hero-live-dot{animation-play-state:paused!important}
+    .info-sheet .src-list a,.info-sheet .src-list .src-row{flex-direction:column;align-items:flex-start;gap:3px}
+    .info-sheet .src-list li{contain:layout paint}
+    .info-sheet .src-list a>span:first-child,.info-sheet .src-list .src-row>span:first-child{overflow-wrap:anywhere}
+    .info-sheet .src-list .src-name{white-space:normal;text-align:left;padding-top:0;overflow-wrap:anywhere}
+  }
+  /* Muiz, 25 Dec 2026: closing About felt very delayed in desktop
+     view on his phone (980px wide, touch), where the phone rules
+     above do not reach. Measured locally at 980px touch with 8x
+     CPU throttling: drag moves cost 223-434ms each and closing
+     forced 301-356ms of style/layout, because every move wrote
+     inherited CSS variables on <body> and the sheet height, the
+     whole feed sat on a parallax transform, and the backdrop
+     blurred the full desktop-size viewport. Touch devices at any
+     width therefore get the phone treatment for the backdrop and
+     the page behind: dim without blur, no parallax transform, and
+     background animations paused while About is open. A mouse
+     desktop keeps its blur and parallax exactly. The About window
+     size, content, and two-column source list are unchanged. */
+  @media (pointer:coarse){
+    #info-dialog{backdrop-filter:none;-webkit-backdrop-filter:none}
+    body.info-sheet-active .page:not([hidden]),body.info-sheet-active .nav-shell{transform:none;transition:none}
+    body.info-sheet-active .bottom-nav{transform:translateX(-50%);transition:none}
+    body.info-sheet-active .ticker-track,body.info-sheet-active .orbit-rotor,body.info-sheet-active .orbit .sat,body.info-sheet-active .hero-live-dot{animation-play-state:paused!important}
+  }
   /* the circled drag handle on the share sheet: drag up to open it
      fully, drag down to close it, like the About sheet. The bar keeps
      its exact look; an invisible larger area around it catches the
@@ -605,7 +872,7 @@
   .viewer-caption{position:relative;z-index:6;padding:46px 20px calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));color:#fff;background:linear-gradient(to top,rgba(0,0,0,.88),rgba(0,0,0,.55) 55%,transparent)}
   .viewer-caption h3{font-size:25px;line-height:1.18;letter-spacing:-.02em;margin:0 0 9px;text-shadow:0 2px 14px rgba(0,0,0,.5)}
   .viewer-caption p{font-size:15px;line-height:1.55;margin:0 0 16px;color:rgba(255,255,255,.95)}
-  .viewer-credit{font-size:12px;font-weight:700;color:rgba(255,255,255,.85);margin:0 0 8px}
+  .viewer-credit{font-size:12px;font-weight:700;color:rgba(255,255,255,.85);margin:0 0 8px;overflow-wrap:anywhere;word-break:break-word}
   .viewer-card:not(.loaded) .viewer-credit{display:none}
   .viewer-actions{display:flex;gap:9px;align-items:center}
   .viewer-actions .btn{flex:1}
@@ -670,6 +937,14 @@
     .lang{margin-left:auto;padding:2px}
     .lang button{padding:6px 10px;min-height:30px;font-size:12px}
     .hero{padding-top:118px}
+    /* About orbit on phones (Muiz video, 25 Dec 2026): the rotating
+       diagram kept shifting its labels while he scrolled, and the
+       longest labels (SCHOOLS, VILLAGES) painted wider than their
+       shapes. On phone widths the diagram now stands still at its
+       designed positions and the labels fit inside their shapes;
+       desktop keeps the slow rotation. */
+    .orbit-rotor,.orbit .sat{animation:none}
+    .orbit .sat{width:20.5%;font-size:10.5px;padding:4px;letter-spacing:.01em}
     .poidh-link{top:calc(76px + env(safe-area-inset-top,0px));left:18px;height:34px;font-size:min(32px,7.5vw);white-space:nowrap}
     .collection-page{padding-top:104px}
     .hero-grid,.sec-head,.cta{grid-template-columns:1fr}
@@ -689,6 +964,7 @@
     .actions button{padding:8px 6px;font-size:13px;gap:5px}
     .actions button svg{width:21px;height:21px}
     .counts{grid-template-columns:repeat(2,1fr)}
+    .counts div:last-child{grid-column:1/-1}
     .foot-big{font-size:11vw}
   }
   @media (max-width:380px){
@@ -696,9 +972,34 @@
     .brand{font-size:15px}
     .caption h3{font-size:24px}
   }
+  /* About section, desktop only (Muiz, 25 Dec 2026): this part had
+     to be zoomed out to be taken in — "bagian itu harus
+     diperkecil supaya muat tanpa saya zoom out". At his desktop
+     width (about 980px) the orbit and the principles stacked in
+     one column: a 520px orbit over three full-width principles,
+     the whole section 1600px tall, while the principle text
+     itself only filled the left half of its 924px row. The
+     section now stays two columns on every desktop width, inside
+     the same Hero span the cards follow (edges 28-952 at 980,
+     41-1325 at 1366), with a smaller orbit and tighter principle
+     rows, so it fits at normal 100% zoom without shrinking the
+     page or the feed cards. Phone widths keep the previous
+     stacked layout exactly. */
+  @media (min-width:821px){
+    #about{padding-top:72px}
+    #about .sec-head{margin-bottom:30px}
+    #about h2.sec{font-size:clamp(36px,3.6vw,52px)}
+    .orbit-grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:40px}
+    .orbit{max-width:420px;margin:0}
+    .orbit .core{font-size:clamp(15px,1.6vw,19px)}
+    .orbit .sat{font-size:11px;padding:6px}
+    .principle{grid-template-columns:56px minmax(0,1fr);gap:16px;padding:18px 0}
+    .principle h3{font-size:20px}
+    .principle p{font-size:15.5px;max-width:56ch}
+  }
   @media (prefers-reduced-motion:reduce){
     html{scroll-behavior:auto}
-    .ticker-track,.orbit-rotor,.orbit .sat,.hero-live-dot{animation:none}
+    .ticker-track,.orbit-rotor,.orbit .sat{animation:none}
     .btn .btn-spinner{animation-duration:1.8s}
     h1 .rot span,.btn,.toast,.faq-a,.faq-card,.faq-q .plus{transition:none}
     .nav,.brand,.brand .sun,.nav-links,.nav-links button,.lang,.lang button,.nav .btn{transition:none}
@@ -708,13 +1009,12 @@
     .world-countries,.post.country-in{animation:none}
     .burst.go{animation:none;opacity:0}
     .post{position:relative;top:auto!important;transform:none!important}
-    .post-dim{opacity:0!important}
     .create-sheet{transition:none}
     #create-dialog::backdrop{transition:none}
     body.create-sheet-active .page:not([hidden]),body.create-sheet-active .nav-shell{transform:none}
     body.create-sheet-active .bottom-nav{transform:translateX(-50%)}
     .info-sheet{transition:none}
-    #info-dialog::backdrop{transition:none}
+    #info-dialog{transition:none}
     body.info-sheet-active .page:not([hidden]),body.info-sheet-active .nav-shell{transform:none;transition:none}
     body.info-sheet-active .bottom-nav{transform:translateX(-50%);transition:none}
     .share-sheet,.share-sheet-content{transition:none}
@@ -735,4 +1035,26 @@
   .bottom-nav{bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) * 0.5)}
   @media (max-width:820px){.nav-shell{top:calc(10px + env(safe-area-inset-top,0px))}}
   .comment-delete{border:0;background:transparent;color:#b91c1c;font-weight:800;font-size:12.5px;cursor:pointer;padding:2px 0;min-height:24px}
+
+  /* Muiz, 25 Dec 2026 videos: the whole home page ghosted and was
+     not smooth while scrolling — FAQ rows, the black band, and the
+     green closing card doubled and smeared, and the floating header
+     shifted over the content. Touch at any width (including desktop
+     view on his phone): the header island states keep their exact
+     shapes but change instantly instead of animating width, height,
+     padding, and font-size for .62s in the middle of a scroll; the
+     header and bottom navigation stay solid with no backdrop blur;
+     page sections carry layout+paint containment so repainting one
+     section never repaints its neighbours; the ticker pauses
+     off-screen like the orbit. The card stack geometry, colours,
+     order, and type are untouched, and a mouse desktop keeps its
+     island animation exactly. */
+  .ticker.motion-paused .ticker-track{animation-play-state:paused}
+  @media (pointer:coarse){
+    .nav,.nav-shell.island-hidden .nav,.brand,.brand .sun,.nav-links,.nav-links button,.lang,.lang button,.nav .btn{transition:none}
+    .nav,.bottom-nav{backdrop-filter:none;-webkit-backdrop-filter:none}
+    .ticker,.blackband,.cta,.faq-item,.principle{contain:layout paint}
+  }
   :root{--text:#000;--surface:#fff;--border:rgba(0,0,0,.14);--accent:#c4f041;--on-accent:#000;--radius:14px}
+
+  .hero-live-dot.motion-paused{animation-play-state:paused}

@@ -129,6 +129,14 @@ try {
       "--test-scheduled",
       "--show-interactive-dev-session=false",
       "--var", "CHECKER_ALLOW_PRIVATE_SOURCE_HOSTS:true",
+      // The production legacy-list end time in wrangler.jsonc is in
+      // the past, so a fresh database correctly seeds nothing. This
+      // local test proves the seed-then-expire mechanism itself, so
+      // it pins its own future end time instead of resurrecting the
+      // production lists or depending on the calendar date.
+      "--var", "SEED_LEGACY_REELS:true",
+      "--var",
+      `LEGACY_REELS_EXPIRES_AT:${new Date(Date.now() + 86_400_000).toISOString()}`,
     ],
     { cwd: root, stdio: ["ignore", "pipe", "pipe"] },
   );
@@ -432,7 +440,11 @@ try {
     countryId: "Indonesia",
     region: "id",
     sourceUrl: `${sourceBase}/good-news`,
-    photo: { dataBase64: Buffer.from(jpegHex, "hex").toString("base64"), mimeType: "image/jpeg" },
+    photoMatch: {
+      sessionId: "00000000-0000-4000-8000-000000000000",
+      candidateIndex: 0,
+      score: 0.999,
+    },
   });
   assert(
     createAttempt.status === 400 &&

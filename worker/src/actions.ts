@@ -16,7 +16,22 @@ import {
   string as zString,
   type ZodType,
 } from "zod";
-import { checkerBot, type AiRunner } from "./checker";
+import {
+  checkerBot,
+  isSuspiciousSourceUrl,
+  readSourcePage,
+  validStoryCategory,
+  type AiRunner,
+  type StoryCategory,
+} from "./checker";
+import {
+  extractSourceImages,
+  PHOTO_MATCH_THRESHOLD,
+  PHOTO_NOT_FROM_SOURCE_MESSAGE,
+  PHOTO_SOURCE_NO_IMAGES_MESSAGE,
+  PHOTO_SOURCE_UNREADABLE_MESSAGE,
+  type SourceImageCandidate,
+} from "./photo-source";
 import type { Config } from "./env";
 import type { Db } from "./db";
 
@@ -95,7 +110,7 @@ function validSourceUrl(raw: string): string {
   const value = raw.trim();
   if (!value) {
     throw new Error(
-      "Bot pemeriksa menolak postingan ini karena tautan sumbernya kosong. Bot hanya membaca tautan sumbernya, jadi isi tautan sumber kabar baik lalu coba lagi.",
+      "Bot pemeriksa menolak postingan ini karena tautan sumbernya kosong. Isi tautan sumber berita baik lalu coba lagi.",
     );
   }
   let url: URL;
@@ -122,12 +137,29 @@ interface PostRow {
   region: string;
   source_url: string | null;
   photo_id: string | null;
+  photo_credit: string | null;
+  bot_category: string | null;
   author_name: string | null;
   author_key: string;
   created_at: number;
+  // Automatic-discovery columns (migration 0004). Old visitor rows
+  // read origin_kind='visitor' and null bilingual fields.
+  origin_kind: string | null;
+  title_en: string | null;
+  title_id: string | null;
+  body_en: string | null;
+  body_id: string | null;
+  place_en: string | null;
+  place_id: string | null;
+  publisher: string | null;
+  story_date: number | null;
 }
 
-interface ReelRow extends Omit<PostRow, "source_url" | "photo_id"> {
+interface ReelRow extends Omit<
+  PostRow,
+  | "source_url" | "photo_id" | "origin_kind" | "title_en" | "title_id"
+  | "body_en" | "body_id" | "place_en" | "place_id" | "publisher" | "story_date"
+> {
   source_url: string;
   photo_id: string;
   expires_at: number;
@@ -250,42 +282,16 @@ async function requireLiveLegacyReelItem(
 // keeps every photo row safely below the D1 limit.
 export const MAX_PHOTO_BYTES = 1_500_000;
 
-function decodeBase64(dataBase64: string): Uint8Array {
-  const binary = atob(dataBase64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-async function storeRequiredPhoto(
-  db: Db,
-  photo: { dataBase64: string; mimeType: string },
-): Promise<string> {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(photo.mimeType)) {
-    throw new Error("Foto harus berupa gambar JPG, PNG, atau WebP.");
-  }
-  let bytes: Uint8Array;
-  try {
-    bytes = decodeBase64(photo.dataBase64);
-  } catch {
-    throw new Error("Foto harus berupa gambar JPG, PNG, atau WebP.");
-  }
-  if (bytes.length === 0) throw new Error("Foto harus berupa gambar JPG, PNG, atau WebP.");
-  if (bytes.length > MAX_PHOTO_BYTES) throw new Error("Foto terlalu besar.");
-  const photoId = crypto.randomUUID();
-  await db.run(
-    "INSERT INTO photos (id, mime_type, bytes, created_at) VALUES (?, ?, ?, ?)",
-    [photoId, photo.mimeType, bytes, Date.now()],
-  );
-  return photoId;
-}
-
-const createContentSchema = zObject({
+// Muiz, 25 Dec 2026: a permanent feed visitor may write a long full
+// story (20,000-character technical safety cap; the card shows the
+// first 30 words and Read story shows all of it). The 24-hour visitor
+// story keeps its existing 320-character cap. Over-limit bodies are
+// rejected with a clear message, never silently cut before storage.
+function createContentSchema(bodyLimit: number, bodyTooLongMessage: string) {
+  return zObject({
   token: tokenField,
   title: zString().trim().min(1).max(110),
-  body: zString().trim().min(1).max(320),
+  body: zString().trim().min(1).max(bodyLimit, bodyTooLongMessage),
   place: zString().trim().min(1).max(60),
   countryCode: zString().regex(/^[A-Z]{2}$/),
   countryKey: zString().trim().min(1).max(60),
@@ -293,17 +299,34 @@ const createContentSchema = zObject({
   countryId: zString().trim().min(1).max(80),
   region: zEnum(["id", "sea", "world"]),
   sourceUrl: zString().trim().max(500).default(""),
-  photo: zObject({
-    dataBase64: zString().min(1).max(2_100_000),
-    mimeType: zString().max(40),
-  }),
-});
+  // Muiz, 25 Dec 2026: the attached photo itself is fingerprinted in
+  // the browser against the article images of the source page; what
+  // the server stores is the matched source image it fetches itself,
+  // with the bot-written credit. No visitor photo bytes are stored.
+  photoMatch: zObject({
+    sessionId: zString().min(1).max(80),
+    candidateIndex: zNumber().int().min(0).max(50),
+    score: zNumber().min(0).max(1),
+  }).optional(),
+  });
+}
+const createPostSchema = createContentSchema(
+  20_000,
+  "Isi cerita terlalu panjang — batasnya 20.000 aksara. Pendekkan lalu coba lagi; tidak ada tulisan yang dipotong atau tersimpan.",
+);
+const createReelSchema = createContentSchema(
+  320,
+  "Cerita 24 jam terlalu panjang — batasnya 320 aksara. Pendekkan lalu coba lagi; tidak ada tulisan yang dipotong atau tersimpan.",
+);
 
 function parseArgs<T>(schema: ZodType<T>, raw: unknown): T {
   const result = schema.safeParse(raw);
   if (!result.success) {
     const issue = result.error.issues[0];
     const field = issue?.path.join(".") || "isian";
+    if (field === "body" && issue?.code === "too_big") {
+      throw new Error(issue.message);
+    }
     throw new Error(`Isian ${field} tidak benar. Periksa kembali lalu coba lagi.`);
   }
   return result.data;
@@ -337,14 +360,302 @@ function feedPostView(row: PostRow, who: Identity) {
     region: regionOf(row.region),
     sourceUrl: row.source_url,
     photoUrl: row.photo_id ? `/photos/${row.photo_id}` : null,
+    photoCredit: row.photo_credit ?? null,
+    // Bot-decided card category from the source page; null on old
+    // rows keeps the "From you / Dari kamu" label. Re-validated on
+    // the way out so only the six valid values can ever display.
+    category: validStoryCategory(row.bot_category),
     authorName: row.author_name,
     authorKind: authorKind(row.author_key, row.author_name),
-    canDelete: row.author_key === who.key,
+    // Automatically discovered posts are never deletable by a visitor;
+    // removal is owner-only through the database on Muiz's order.
+    canDelete: row.origin_kind !== "auto" && row.author_key === who.key,
     createdAt: new Date(row.created_at).toISOString(),
+    originKind: row.origin_kind === "auto" ? "auto" : "visitor",
+    titleEn: row.title_en,
+    titleId: row.title_id,
+    bodyEn: row.body_en,
+    bodyId: row.body_id,
+    placeEn: row.place_en,
+    placeId: row.place_id,
+    publisher: row.publisher,
+    storyDate: row.story_date ? new Date(row.story_date).toISOString() : null,
   };
 }
 
+// --- Photo-source bot -------------------------------------------------
+// The browser fingerprints the attached photo against the article
+// images of the entered source page (served through the proxy path
+// below so canvas reading is same-origin). The server never stores
+// visitor photo bytes: on acceptance it fetches the matched source
+// image itself and stores that, with the bot-written credit. A faked
+// fingerprint can therefore never put a photo from elsewhere on a
+// card under a false source credit.
+
+const PHOTO_MATCH_SESSION_MS = 15 * 60 * 1000;
+// Candidate proxy cap: enough for fingerprinting, bounded so the
+// proxy cannot become a general image relay.
+const MAX_CANDIDATE_PROXY_BYTES = 2_500_000;
+
+interface PhotoMatchSession {
+  sourceUrl: string;
+  finalUrl: string;
+  candidates: SourceImageCandidate[];
+}
+
+function detectImageMime(bytes: Uint8Array): string | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+  ) {
+    return "image/png";
+  }
+  if (
+    bytes.length >= 12 &&
+    String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
+    String.fromCharCode(...bytes.slice(8, 12)) === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  if (
+    bytes.length >= 12 &&
+    String.fromCharCode(...bytes.slice(4, 8)) === "ftyp" &&
+    ["avif", "avis"].includes(String.fromCharCode(...bytes.slice(8, 12)))
+  ) {
+    return "image/avif";
+  }
+  return null;
+}
+
+/**
+ * Fetches one source image with the same suspicious-address rules as
+ * the checker bot on every redirect hop, a hard byte cap, and magic
+ * byte verification. Returns null when the image cannot be used.
+ */
+async function fetchSourceImage(
+  config: Config,
+  imageUrl: string,
+  referer: string,
+  maxBytes: number,
+): Promise<{ bytes: Uint8Array; mimeType: string } | null> {
+  const allowPrivate = config.checkerAllowPrivateSourceHosts;
+  let current: URL;
+  try {
+    current = new URL(imageUrl);
+  } catch {
+    return null;
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12_000);
+  try {
+    for (let redirect = 0; redirect <= 5; redirect += 1) {
+      if (isSuspiciousSourceUrl(current, allowPrivate)) return null;
+      let response: Response;
+      try {
+        response = await fetch(current, {
+          redirect: "manual",
+          signal: controller.signal,
+          headers: {
+            accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8",
+            referer,
+            "user-agent":
+              "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36",
+          },
+        });
+      } catch {
+        return null;
+      }
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        const location = response.headers.get("location");
+        if (!location || redirect === 5) return null;
+        current = new URL(location, current);
+        continue;
+      }
+      if (!response.ok) return null;
+      const declared = Number(response.headers.get("content-length") ?? 0);
+      if (declared > maxBytes) return null;
+      const reader = response.body?.getReader();
+      if (!reader) return null;
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => undefined);
+          return null;
+        }
+        chunks.push(value);
+      }
+      const bytes = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      const mimeType = detectImageMime(bytes);
+      if (!mimeType) return null;
+      return { bytes, mimeType };
+    }
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function loadPhotoMatchSession(
+  db: Db,
+  sessionId: string,
+): Promise<PhotoMatchSession | null> {
+  const [row] = await db.query<{
+    source_url: string;
+    candidates_json: string;
+    expires_at: number;
+  }>(
+    "SELECT source_url, candidates_json, expires_at FROM photo_match_sessions WHERE id = ?",
+    [sessionId],
+  );
+  if (!row || row.expires_at <= Date.now()) return null;
+  try {
+    const parsed = JSON.parse(row.candidates_json) as PhotoMatchSession;
+    if (!parsed || !Array.isArray(parsed.candidates)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/** Serves one candidate variant for browser fingerprinting. */
+export async function candidateImage(
+  db: Db,
+  config: Config,
+  sessionId: string,
+  candidateIndex: number,
+  variantIndex: number,
+): Promise<{ bytes: Uint8Array; mimeType: string } | null> {
+  const session = await loadPhotoMatchSession(db, sessionId);
+  const variant =
+    session?.candidates[candidateIndex]?.variants[variantIndex];
+  if (!session || !variant) return null;
+  return fetchSourceImage(
+    config,
+    variant.url,
+    session.finalUrl,
+    MAX_CANDIDATE_PROXY_BYTES,
+  );
+}
+
+/**
+ * Verifies the claimed match against the server-made session, then
+ * fetches and stores the matched source image itself (largest
+ * variant that fits the D1-safe cap) with the bot-written credit.
+ * Throws the visible rejection message when anything does not hold;
+ * nothing is stored then.
+ */
+async function storeMatchedSourcePhoto(
+  ctx: ActionContext,
+  sourceUrl: string,
+  photoMatch:
+    | { sessionId: string; candidateIndex: number; score: number }
+    | undefined,
+): Promise<{ photoId: string; credit: string; photoHash: string }> {
+  if (!photoMatch || photoMatch.score < PHOTO_MATCH_THRESHOLD) {
+    throw new Error(PHOTO_NOT_FROM_SOURCE_MESSAGE);
+  }
+  const session = await loadPhotoMatchSession(ctx.db, photoMatch.sessionId);
+  if (!session) throw new Error(PHOTO_SOURCE_UNREADABLE_MESSAGE);
+  if (session.sourceUrl !== sourceUrl && session.finalUrl !== sourceUrl) {
+    throw new Error(PHOTO_NOT_FROM_SOURCE_MESSAGE);
+  }
+  const candidate = session.candidates[photoMatch.candidateIndex];
+  if (!candidate) throw new Error(PHOTO_NOT_FROM_SOURCE_MESSAGE);
+  // Largest variant first; a smaller variant of the same source
+  // image is used only when the largest cannot fit the D1 row cap.
+  const variants = [...candidate.variants].sort(
+    (a, b) => (b.width || 0) - (a.width || 0),
+  );
+  for (const variant of variants) {
+    const image = await fetchSourceImage(
+      ctx.config,
+      variant.url,
+      session.finalUrl,
+      MAX_PHOTO_BYTES,
+    );
+    if (!image) continue;
+    const photoId = crypto.randomUUID();
+    await ctx.db.run(
+      "INSERT INTO photos (id, mime_type, bytes, created_at) VALUES (?, ?, ?, ?)",
+      [photoId, image.mimeType, image.bytes, Date.now()],
+    );
+    const digest = await crypto.subtle.digest("SHA-256", image.bytes as BufferSource);
+    const photoHash = [...new Uint8Array(digest)]
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
+    return { photoId, credit: candidate.credit, photoHash };
+  }
+  throw new Error(PHOTO_SOURCE_UNREADABLE_MESSAGE);
+}
+
 export const actions = {
+  // Step one of the photo-source bot: read the entered source page,
+  // collect its article images, and open a short-lived session the
+  // browser fingerprints the attached photo against. No good-news
+  // verdict here; that still happens at creation, before anything is
+  // stored. A page with no readable article image is rejected with
+  // the rule repeated, exactly as at creation.
+  async photoCandidates(ctx: ActionContext, raw: unknown) {
+    const args = parseArgs(
+      zObject({ token: tokenField, sourceUrl: zString().trim().max(500) }),
+      raw,
+    );
+    await identity(ctx.config, args.token);
+    const sourceUrl = validSourceUrl(args.sourceUrl);
+    const allowPrivate = ctx.config.checkerAllowPrivateSourceHosts;
+    if (isSuspiciousSourceUrl(new URL(sourceUrl), allowPrivate)) {
+      throw new Error(
+        "Bot pemeriksa menolak postingan ini karena tautannya mencurigakan. Periksa tautan sumbernya lalu coba lagi.",
+      );
+    }
+    const page = await readSourcePage(sourceUrl, allowPrivate);
+    const candidates = extractSourceImages(page.html, page.finalUrl, page.title);
+    if (candidates.length === 0) {
+      throw new Error(PHOTO_SOURCE_NO_IMAGES_MESSAGE);
+    }
+    const now = Date.now();
+    await ctx.db.run(
+      "DELETE FROM photo_match_sessions WHERE expires_at <= ?",
+      [now],
+    );
+    const sessionId = crypto.randomUUID();
+    const session: PhotoMatchSession = {
+      sourceUrl,
+      finalUrl: page.finalUrl,
+      candidates,
+    };
+    await ctx.db.run(
+      `INSERT INTO photo_match_sessions
+         (id, source_url, candidates_json, created_at, expires_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      [sessionId, sourceUrl, JSON.stringify(session), now, now + PHOTO_MATCH_SESSION_MS],
+    );
+    return {
+      sessionId,
+      candidates: candidates.map((candidate, index) => ({
+        index,
+        credit: candidate.credit,
+        variantPaths: candidate.variants.map(
+          (_variant, variantIndex) =>
+            `/source-candidate/${sessionId}/${index}/${variantIndex}`,
+        ),
+      })),
+    };
+  },
+
   async listFeed(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(zObject({ token: tokenField }), raw);
     const who = await identity(ctx.config, args.token);
@@ -370,11 +681,23 @@ export const actions = {
       country_id: string;
       region: string;
       source_url: string | null;
+      bot_category: string | null;
       author_name: string | null;
       created_at: number;
+      origin_kind: string | null;
+      title_en: string | null;
+      title_id: string | null;
+      body_en: string | null;
+      body_id: string | null;
+      place_en: string | null;
+      place_id: string | null;
+      publisher: string | null;
+      story_date: number | null;
     }>(
       `SELECT id, title, body, place, country_code, country_key,
-              country_en, country_id, region, source_url, author_name, created_at
+              country_en, country_id, region, source_url, bot_category,
+              author_name, created_at, origin_kind, title_en, title_id,
+              body_en, body_id, place_en, place_id, publisher, story_date
          FROM posts ORDER BY created_at DESC, id DESC`,
     );
     const likeRows = await ctx.db.query<{ story_key: string; liker_key: string }>(
@@ -402,8 +725,18 @@ export const actions = {
         countryId: row.country_id,
         region: regionOf(row.region),
         sourceUrl: row.source_url,
+        category: validStoryCategory(row.bot_category),
         authorName: row.author_name,
         createdAt: new Date(row.created_at).toISOString(),
+        originKind: row.origin_kind === "auto" ? "auto" : "visitor",
+        titleEn: row.title_en,
+        titleId: row.title_id,
+        bodyEn: row.body_en,
+        bodyId: row.body_id,
+        placeEn: row.place_en,
+        placeId: row.place_id,
+        publisher: row.publisher,
+        storyDate: row.story_date ? new Date(row.story_date).toISOString() : null,
       })),
       likeCounts,
       myLikes,
@@ -446,22 +779,25 @@ export const actions = {
   // The bottom plus button creates a permanent home-feed post. Stored
   // only in posts: a feed card, never a reel, no 24-hour expiry.
   async createPost(ctx: ActionContext, raw: unknown) {
-    const args = parseArgs(createContentSchema, raw);
+    const args = parseArgs(createPostSchema, raw);
     const who = await identity(ctx.config, args.token);
     const sourceUrl = validSourceUrl(args.sourceUrl);
-    await checkerBot(ctx.ai, ctx.config, sourceUrl);
+    const checked = await checkerBot(ctx.ai, ctx.config, sourceUrl);
     await requireCreateBudget(ctx.db, "posts", who.key);
-    const photoId = await storeRequiredPhoto(ctx.db, args.photo);
+    const matched = await storeMatchedSourcePhoto(ctx, sourceUrl, args.photoMatch);
+    const photoId = matched.photoId;
     try {
       const [inserted] = await ctx.db.query<{ id: number }>(
         `INSERT INTO posts (title, body, place, country_code, country_key,
            country_en, country_id, region, source_url, photo_id,
-           author_name, author_key, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+           photo_credit, bot_category, author_name, author_key, created_at,
+           origin_kind, photo_hash)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'visitor', ?) RETURNING id`,
         [
           args.title, args.body, args.place, args.countryCode, args.countryKey,
           args.countryEn, args.countryId, args.region, sourceUrl, photoId,
-          who.name, who.key, Date.now(),
+          matched.credit, checked.storyCategory, who.name, who.key, Date.now(),
+          matched.photoHash,
         ],
       );
       if (!inserted) throw new Error("Postingan gagal disimpan.");
@@ -629,6 +965,8 @@ export const actions = {
         region: regionOf(row.region),
         sourceUrl: row.source_url,
         photoUrl: `/photos/${row.photo_id}`,
+        photoCredit: row.photo_credit ?? null,
+        category: validStoryCategory(row.bot_category),
         authorName: row.author_name,
         authorKind: authorKind(row.author_key, row.author_name),
         canDelete: row.author_key === who.key,
@@ -684,25 +1022,26 @@ export const actions = {
   // only in its country of origin's reel list, deleted after exactly
   // 24 hours, never a home-feed card.
   async createReel(ctx: ActionContext, raw: unknown) {
-    const args = parseArgs(createContentSchema, raw);
+    const args = parseArgs(createReelSchema, raw);
     const who = await identity(ctx.config, args.token);
     await cleanupExpiredReels(ctx.db);
     const sourceUrl = validSourceUrl(args.sourceUrl);
-    await checkerBot(ctx.ai, ctx.config, sourceUrl);
+    const checked = await checkerBot(ctx.ai, ctx.config, sourceUrl);
     await requireCreateBudget(ctx.db, "reels", who.key);
-    const photoId = await storeRequiredPhoto(ctx.db, args.photo);
+    const matched = await storeMatchedSourcePhoto(ctx, sourceUrl, args.photoMatch);
+    const photoId = matched.photoId;
     const createdAt = Date.now();
     const expiresAt = createdAt + REEL_LIFETIME_MS;
     try {
       const [inserted] = await ctx.db.query<{ id: number }>(
         `INSERT INTO reels (title, body, place, country_code, country_key,
            country_en, country_id, region, source_url, photo_id,
-           author_name, author_key, created_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+           photo_credit, bot_category, author_name, author_key, created_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
         [
           args.title, args.body, args.place, args.countryCode, args.countryKey,
           args.countryEn, args.countryId, args.region, sourceUrl, photoId,
-          who.name, who.key, createdAt, expiresAt,
+          matched.credit, checked.storyCategory, who.name, who.key, createdAt, expiresAt,
         ],
       );
       if (!inserted) throw new Error("Cerita gagal disimpan.");

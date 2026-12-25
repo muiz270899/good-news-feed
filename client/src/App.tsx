@@ -16,13 +16,17 @@ import {
   type CSSProperties,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
+import { matchAttachedPhoto, PHOTO_MATCH_THRESHOLD } from "./photo-match";
 import { CURATED, CURATED_CONTEXT } from "./stories";
 import { shareDestinations, storyShareUrl } from "./share-links";
+import { visitorHashtags, visitorHashtagSearchText } from "./hashtags";
+import { truncateCardSummary } from "./card-summary";
 
 type Lang = "en" | "id";
 type Page = "home" | "liked" | "saved";
@@ -43,6 +47,9 @@ interface Story {
   cat: string;
   color: string;
   sortMs: number;
+  newsSortMs: number;
+  postedMs: number;
+  postedDateKey: string | null;
   dateEn: string;
   dateId: string;
   placeEn: string;
@@ -71,6 +78,10 @@ interface Story {
   authorName: string | null;
   authorKind: "owner" | "named" | "visitor" | "source";
   canDelete: boolean;
+  /** "auto" posts were inserted by the discovery bot and carry the
+   * "Automatically discovered / Ditemukan otomatis" label. */
+  originKind: "curated" | "visitor" | "auto";
+  publisher: string | null;
 }
 
 const PALETTE = ["#c4f041", "#bce6fa", "#aac2aa", "#fa8e66", "#f3bd77", "#9ec3d5", "#e0f661"];
@@ -85,7 +96,7 @@ const PHOTO_CREDIT: Record<number, string> = {
   27: "Vincent Horison, Soit, Yanthi (Tzu Chi Medan)",
   28: "Sasaka Indonesia (photographer not named on source page)",
   29: "Department of National Parks, Wildlife and Plant Conservation, Thailand",
-  30: "Ufficio Stampa CSS Torino, via TorinoOggi",
+  30: "Città della Salute e della Scienza di Torino (photographer not named on source page)",
   31: "RwandaLink (photographer not named on source page)",
   32: "Ministry of Local Government and Community Development, Jamaica",
   33: "Nature and Culture International (photographer not named on source page)",
@@ -93,13 +104,13 @@ const PHOTO_CREDIT: Record<number, string> = {
   35: "Marc Sanchez / SWNS, via Good News Network",
   36: "Samuel Moore, via Gavi / VaccinesWork",
 };
-// Muiz's simple date filter (24 Dec 2026) replaces the stacked Hero
-// calendar: Today, 7 days, 30 days, and Pick a date. Ranges are
-// whole Asia/Jakarta calendar dates. Today is the current Jakarta
-// date, 7 days is today plus the six previous dates, and 30 days is
-// today plus the twenty-nine previous dates. Curated stories use
-// their source date; permanent visitor posts use their submission
-// time converted to Asia/Jakarta. Reels never enter this filter.
+// Muiz's final posted-date rule (25 Dec 2026): Today, 7 days,
+// 30 days, and Pick a date follow the Asia/Jakarta date a post was
+// first created in this feed, for curated, visitor, and automatic
+// posts alike. The news date on each card stays the original source
+// date and is shown separately as News/Berita, beside Posted/
+// Diposting. Ranges are whole Asia/Jakarta calendar dates. Reels
+// never enter this permanent-feed filter.
 type DateFilter =
   | { kind: "today" }
   | { kind: "7" }
@@ -152,6 +163,49 @@ function formatDateKey(dateKey: string, lang: Lang): string {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+function formatPostedDateKey(dateKey: string, lang: Lang): string {
+  const [year = 1970, month = 1, day = 1] = dateKey.split("-").map(Number);
+  return new Intl.DateTimeFormat(lang === "id" ? "id-ID" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+// Muiz's curated Posted-date spread (25 Dec 2026), aligned with
+// the poidh bounty created on 22 Dec 2026 in Asia/Jakarta: twelve
+// curated cards posted 24 Dec, twelve posted 23 Dec, and twelve
+// posted 22 Dec. The ID lists keep the exact card order shown
+// before this spread, newest group first; the minute offsets are
+// only a stable internal sort key inside each displayed date. The
+// news date on every card stays the original source date.
+const CURATED_POSTED_GROUPS: { day: number; ids: number[] }[] = [
+  { day: 24, ids: [30, 31, 32, 34, 33, 29, 27, 35, 28, 36, 24, 26] },
+  { day: 23, ids: [23, 25, 1, 19, 4, 14, 15, 2, 6, 20, 10, 21] },
+  { day: 22, ids: [13, 11, 8, 5, 9, 3, 7, 22, 17, 16, 12, 18] },
+];
+
+function curatedPostedMoment(id: number): { dateKey: string; ms: number } {
+  for (const group of CURATED_POSTED_GROUPS) {
+    const index = group.ids.indexOf(id);
+    if (index >= 0) {
+      return {
+        dateKey: `2026-12-${group.day}`,
+        ms: Date.UTC(2026, 11, group.day, 16, 50 - index),
+      };
+    }
+  }
+  return { dateKey: "2026-12-22", ms: Date.UTC(2026, 11, 22, 16, 0) };
+}
+
+function compareFeedStories(
+  a: { sortMs: number; newsSortMs: number; idNum: number },
+  b: { sortMs: number; newsSortMs: number; idNum: number },
+): number {
+  return b.sortMs - a.sortMs || b.newsSortMs - a.newsSortMs || a.idNum - b.idNum;
 }
 
 const CAT_MOTIF: Record<string, string> = {
@@ -267,6 +321,36 @@ function ShareIcon({ name }: { name: string }) {
   );
 }
 
+// Live count words for the closing card and the region sentences:
+// Muiz, 25 Dec 2026, the green closing card still said thirty-six
+// while the feed held 37. These follow the live total (curated +
+// automatically discovered + visitor home-feed posts; 24-hour
+// visitor stories never count), so a bot or visitor post changes
+// the sentence on the open page without a reload.
+const ONES_EN = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS_EN = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+function numberWordEn(n: number): string {
+  if (!Number.isInteger(n) || n < 0 || n > 999) return String(n);
+  if (n < 20) return ONES_EN[n]!;
+  if (n < 100) return TENS_EN[Math.floor(n / 10)] + (n % 10 ? `-${ONES_EN[n % 10]}` : "");
+  return `${ONES_EN[Math.floor(n / 100)]} hundred${n % 100 ? ` ${numberWordEn(n % 100)}` : ""}`;
+}
+const ONES_ID = ["nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
+function numberWordId(n: number): string {
+  if (!Number.isInteger(n) || n < 0 || n > 999) return String(n);
+  if (n < 12) return ONES_ID[n]!;
+  if (n < 20) return `${ONES_ID[n - 10]} belas`;
+  if (n < 100) return `${ONES_ID[Math.floor(n / 10)]} puluh${n % 10 ? ` ${ONES_ID[n % 10]}` : ""}`;
+  const hundreds = Math.floor(n / 100);
+  return `${hundreds === 1 ? "seratus" : `${ONES_ID[hundreds]} ratus`}${n % 100 ? ` ${numberWordId(n % 100)}` : ""}`;
+}
+const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+function ctaText(lang: Lang, total: number): string {
+  return lang === "id"
+    ? `${capFirst(numberWordId(total))} alasan terperiksa untuk merasa lebih baik tentang dunia, masing-masing satu ketukan dari sumber bernama. Bagikan umpan ini kepada seseorang yang terus doomscrolling.`
+    : `${capFirst(numberWordEn(total))} checked reasons to feel better about the world, each one tap from its named source. Share the feed with someone who keeps doomscrolling.`;
+}
+
 // Page copy: the old version's EN body text and ID_TEXT, verbatim.
 const PAGE = {
   en: {
@@ -286,8 +370,8 @@ const PAGE = {
     sats: ["Wildlife", "Health", "Schools", "Oceans", "Forests", "Villages", "Science", "Kids"],
     pr1h: "Real stories, named sources",
     pr1p: "Every post links to a named publisher — a UN agency, a zoo, a university, a city government. Where an outlet carried another organisation's report, that origin is named on the card too. If you cannot check it, it does not ship.",
-    pr2h: "Indonesia first, world included",
-    pr2p: "Thirteen of the thirty-six stories are Indonesian: orangutans returning to Kalimantan's forest, students winning robotics medals, 2,018 schools earning environmental awards, four fishermen brought home safe off Pulau Panjang, free cataract operations in Medan, and a new bridge for a remote West Sumatra village.",
+    pr2h: "Good things happen everywhere",
+    pr2p: "Good things are also happening around us. There are forests being cared for again, children achieving great things, fishers returning home safely, free treatment, and bridges connecting villages. From Southeast Asia to other countries, good things keep happening.",
     pr3h: "Open to everyone",
     pr3p: "No sign-up, no paywall, no algorithm deciding what you feel. Use the bottom plus button for a permanent home-feed post, or Create story for a separate 24-hour visitor story. Press All for every story, Indonesia for Indonesian stories, or All countries to choose a country. The simple date buttons are Today, 7 days, 30 days, and Pick a date; country, date, and search can narrow the feed together before you read the original in one tap.",
     bbHand: "the usual feed", bbH2: "Too many things pulling you away from what actually matters.",
@@ -298,12 +382,11 @@ const PAGE = {
     faq: [
       ["Do I need an account to read?", "No. The feed is public and free for everyone. No sign-up, no paywall, no tracking — open the page and read. The bottom plus button creates a permanent home-feed post; Create story creates a separate visitor story that every visitor can see for 24 hours before it is deleted. Feed and visitor-story likes and comments are kept separate."],
       ["Are these stories real?", "Yes. Every post is a real reported event linked to a named publisher — a UN agency, a zoo, a university, a government. Tap “Read at the source” on any post and check it yourself."],
-      ["Why so much Indonesia?", "Because good news is local first. Thirteen of the thirty-six stories are Indonesian, seven more are Southeast Asian (Bhutan counted in WHO's Southeast Asia region), and sixteen come from the wider world."],
-      ["How do All, Indonesia, All countries, and the date buttons work?", "All shows every story and Indonesia shows Indonesian stories. All countries opens the list of countries that have stories, each with its count, so you can choose one country. Today means the current Asia/Jakarta date, 7 days means today and the six previous dates, 30 days means today and the twenty-nine previous dates, and Pick a date means one chosen date. Curated stories use their source date and permanent visitor posts use their submission date in Asia/Jakarta. Country, date, and search can narrow the feed together. All clears the country and date choices while keeping the active search; tapping the active date button again, or its marker cross, clears only the date."],
+      ["Where do these stories come from?", "From places across Southeast Asia and other countries where the good news happened."],
+      ["How do All, Indonesia, All countries, and the date buttons work?", "All shows every story and Indonesia shows Indonesian stories. All countries opens the list of countries that have stories, each with its count, so you can choose one country. Today means the current Asia/Jakarta date, 7 days means today and the six previous dates, 30 days means today and the twenty-nine previous dates, and Pick a date means one chosen date. The date buttons follow the date each post was first created in this feed in Asia/Jakarta, including curated, visitor, and automatically discovered posts; the News date on a card is the original source date and the Posted date beside it is the feed date. Country, date, and search can narrow the feed together. All clears the country and date choices while keeping the active search; tapping the active date button again, or its marker cross, clears only the date."],
       ["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"],
     ] as [string, string][],
     ctaHand: "one last thing", ctaH2: "End today on a good note.",
-    ctaP: "Thirty-six checked reasons to feel better about the world, each one tap from its named source. Share the feed with someone who keeps doomscrolling.",
     ctaBtn: "Read the feed",
     footBig: "made with hope, in the world.",
     footNote1Pre: "Built for ",
@@ -327,8 +410,8 @@ const PAGE = {
     sats: ["Satwa", "Sehat", "Sekolah", "Laut", "Hutan", "Desa", "Sains", "Anak"],
     pr1h: "Cerita nyata, sumber bernama",
     pr1p: "Setiap kiriman tertaut ke penerbit bernama — lembaga PBB, kebun binatang, universitas, pemerintah kota. Jika sebuah media memuat laporan organisasi lain, asal laporan itu juga disebut pada kartu. Jika tidak bisa diperiksa, tidak diterbitkan.",
-    pr2h: "Indonesia dulu, dunia ikut",
-    pr2p: "Tiga belas dari tiga puluh enam cerita berasal dari Indonesia: orangutan kembali ke hutan Kalimantan, siswa memenangkan medali robotik, 2.018 sekolah meraih penghargaan lingkungan, empat nelayan dibawa pulang selamat dari Pulau Panjang, operasi katarak gratis di Medan, dan jembatan baru untuk nagari terpencil di Sumatera Barat.",
+    pr2h: "Hal baik terjadi di mana-mana",
+    pr2p: "Hal baik juga ada di sekitar kita. Ada hutan yang kembali dijaga, anak-anak yang berprestasi, nelayan yang pulang dengan selamat, pengobatan gratis, dan jembatan yang menghubungkan desa. Dari Asia Tenggara sampai negara lain, hal baik terus terjadi.",
     pr3h: "Terbuka untuk semua orang",
     pr3p: "Tanpa pendaftaran, tanpa dinding bayar, tanpa algoritma yang menentukan perasaan kamu. Gunakan tombol tambah bawah untuk postingan umpan beranda permanen, atau tombol Buat cerita untuk cerita pengunjung 24 jam yang terpisah. Tekan Semua untuk semua cerita, Indonesia untuk cerita Indonesia, atau Semua negara untuk memilih negara. Tombol tanggal sederhananya adalah Hari ini, 7 hari, 30 hari, dan Pilih tanggal; negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama sebelum kamu membaca sumber aslinya dalam satu ketukan.",
     bbHand: "umpan yang biasa", bbH2: "Terlalu banyak hal menarikmu menjauh dari yang benar-benar penting.",
@@ -339,12 +422,11 @@ const PAGE = {
     faq: [
       ["Apakah saya perlu akun untuk membaca?", "Tidak. Umpannya publik dan gratis untuk siapa pun. Tidak ada pendaftaran, tidak ada dinding bayar, dan tidak ada pelacakan — buka halamannya dan baca. Tombol tambah bawah membuat postingan umpan beranda permanen; tombol Buat cerita membuat cerita pengunjung terpisah yang terlihat semua pengunjung selama 24 jam sebelum terhapus. Suka dan komentar umpan serta cerita pengunjung disimpan terpisah."],
       ["Apakah cerita ini nyata?", "Ya. Setiap kiriman adalah peristiwa nyata yang dilaporkan dan tertaut ke penerbit bernama — lembaga PBB, kebun binatang, universitas, pemerintah. Ketuk “Baca di sumbernya” pada kiriman mana pun dan periksa sendiri."],
-      ["Mengapa banyak Indonesia?", "Karena kabar baik itu lokal dulu. Tiga belas dari tiga puluh enam cerita berasal dari Indonesia, tujuh lagi Asia Tenggara (Bhutan dihitung dalam kawasan Asia Tenggara WHO), dan enam belas dari dunia yang lebih luas."],
-      ["Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?", "Semua menampilkan semua cerita dan Indonesia menampilkan cerita Indonesia. Semua negara membuka daftar negara yang mempunyai cerita, masing-masing beserta jumlahnya, supaya kamu dapat memilih satu negara. Hari ini berarti tanggal berjalan menurut Asia/Jakarta, 7 hari berarti hari berjalan dan enam tanggal sebelumnya, 30 hari berarti hari berjalan dan dua puluh sembilan tanggal sebelumnya, dan Pilih tanggal berarti satu tanggal pilihan. Cerita pilihan memakai tanggal sumbernya dan postingan permanen pengunjung memakai tanggal pengirimannya menurut Asia/Jakarta. Negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama. Semua menghapus pilihan negara dan tanggal sambil mempertahankan pencarian yang sedang aktif; mengetuk tombol tanggal aktif lagi, atau tanda silang penandanya, hanya menghapus tanggal."],
+      ["Dari mana saja cerita ini berasal?", "Dari tempat-tempat di Asia Tenggara dan negara lain tempat kabar baik itu terjadi."],
+      ["Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?", "Semua menampilkan semua cerita dan Indonesia menampilkan cerita Indonesia. Semua negara membuka daftar negara yang mempunyai cerita, masing-masing beserta jumlahnya, supaya kamu dapat memilih satu negara. Hari ini berarti tanggal berjalan menurut Asia/Jakarta, 7 hari berarti hari berjalan dan enam tanggal sebelumnya, 30 hari berarti hari berjalan dan dua puluh sembilan tanggal sebelumnya, dan Pilih tanggal berarti satu tanggal pilihan. Tombol tanggal mengikuti tanggal postingan pertama dibuat di umpan ini menurut Asia/Jakarta, termasuk cerita terkurasi, postingan pengunjung, dan postingan yang ditemukan otomatis; tanggal Berita pada kartu adalah tanggal sumber aslinya dan tanggal Diposting di sampingnya adalah tanggal masuk umpan. Negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama. Semua menghapus pilihan negara dan tanggal sambil mempertahankan pencarian yang sedang aktif; mengetuk tombol tanggal aktif lagi, atau tanda silang penandanya, hanya menghapus tanggal."],
       ["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"],
     ] as [string, string][],
     ctaHand: "satu hal terakhir", ctaH2: "Akhiri hari ini dengan catatan baik.",
-    ctaP: "Tiga puluh enam alasan terperiksa untuk merasa lebih baik tentang dunia, masing-masing satu ketukan dari sumber bernama. Bagikan umpan ini kepada seseorang yang terus doomscrolling.",
     ctaBtn: "Baca umpannya",
     footBig: "dibuat dengan harapan, di dunia.",
     footNote1Pre: "Dibuat untuk ",
@@ -381,7 +463,7 @@ const STR = {
     savedPageHand: "kept for later", savedPageTitle: "Saved feed", savedPageText: "Every story you saved, gathered in one place. Tap the save icon again on a story to take it off this page.",
     backHome: "Back to home", pageCount: (n: number) => (n === 1 ? "1 story" : `${n} stories`),
     likedEndTitle: "That's everything you liked.", savedEndTitle: "That's everything you saved.", pageEndText: "Head back to the main feed for more good things.",
-    endHand: "that's the feed", endTitle: (n: number) => `${n} good things, for now.`, endText: "Every story above is real and linked to its named source. Come back tomorrow for more of the good stuff.", endInvite: "Got good news from your place? Create your own post and share it with every visitor.", endCreate: "Create a post", again: "Back to top",
+    endHand: "that's the feed", endTitle: (n: number) => `${n} good things, for now — updated automatically.`, endText: "Every story above is real and linked to its named source. Come back tomorrow for more of the good stuff.", endInvite: "Got good news from your place? Create your own post and share it with every visitor.", endCreate: "Create a post", again: "Back to top",
     copied: "Story link copied", copiedBtn: "Copied", copyFailed: "Could not copy the link",
     likedToast: "Liked", unlikedToast: "Removed from liked", savedToast: "Saved", unsavedToast: "Removed from saved",
     dlgSource: "Open the source", dlgCopy: "Copy link", dlgClose: "Close", shareTitle: "Share this story",
@@ -395,20 +477,29 @@ const STR = {
     createTitleLabel: "Headline", createTitlePh: "Something good happened…",
     createPlaceLabel: "Place", createPlacePh: "City, country", createPlaceListLabel: "Choose a country",
     createPlaceNone: "No country matches that name", createPlaceNeed: "Choose its country from the list",
-    createBodyLabel: "What happened?", createBodyPh: "Tell it in a sentence or two…",
+    createBodyLabel: "What happened?", createBodyPhFeed: "Tell the full story…", createBodyPhReel: "Tell it in a sentence or two…",
+    createBodyHintFeed: "Write the full story, up to 20,000 characters. The card shows the first 30 words and Read story shows all of it. You can write hashtags inside your story, for example #river #cleanup; up to four appear as tags on the card.",
+    createBodyHintReel: "A 24-hour visitor story can be up to 320 characters. You can write hashtags inside your story, for example #river #cleanup; up to four appear as tags.",
     createPhotoLabel: "Photo", createPhotoBtn: "Choose a photo", createPhotoChange: "Change photo", createPhotoRemove: "Remove photo",
     createTitleRequired: "Headline is required — please fill it in.",
     createPlaceRequired: "Place is required — please fill it in.",
     createBodyRequired: "This field is required — tell what happened.",
+    createBodyTooLongFeed: "Your story is too long — the limit is 20,000 characters. Shorten it and try again; nothing was cut or saved.",
+    createBodyTooLongReel: "Your 24-hour story is too long — the limit is 320 characters. Shorten it and try again; nothing was cut or saved.",
     createPhotoRequired: "Photo is required — please choose a photo.",
     createSourceRequired: "Source link is required — please fill it in.",
-    createPhotoHintFeed: "From your phone or computer, shown on your permanent feed post for every visitor.",
-    createPhotoHintReel: "From your phone or computer, shown on your story for every visitor.",
+    createPhotoHintFeed: "Shown on your permanent feed post for every visitor, with the photo credit written automatically by the bot.",
+    createPhotoHintReel: "Shown on your story for every visitor, with the photo credit written automatically by the bot.",
+    photoRuleShort: "The image must be taken directly from this source link.",
+    photoRuleFull: "The image must be taken directly from the good-news source link you entered. Do not attach an image from anywhere else. The bot will open your source link, match your image against the images on the source page, and write the photo credit automatically. An image that does not match the source page will be rejected.",
+    photoRuleInfoLabel: "Photo rule: read the full explanation",
+    photoRuleClose: "Close the photo rule explanation",
+    photoMatchFailed: "The bot rejected this upload because the image you attached does not match any image on its source link. The image must be taken directly from the good-news source link you entered; do not attach an image from anywhere else. Take one of the images on that source page, then try again.",
     createPhotoBad: "That file is not a photo",
-    createSourceLabel: "Source link", createSourcePh: "https://… the checker bot reads only this link",
-    createSourceBad: "⚠ Add a source link with a correct address — for example https://example.com. The checker bot only reads this link.",
+    createSourceLabel: "Source link", createSourcePh: "Paste the good-news source link",
+    createSourceBad: "⚠ Add a source link with a correct address — for example https://example.com. Paste the good-news source link there.",
     yourPhoto: "Your photo",
-    createSending: "Checking the source link…",
+    createSending: "Checking the source link and matching the photo…",
     deletePost: "Delete my post", deletedToast: "Post deleted",
     deleteTitle: (title: string) => `Delete “${title}”?`,
     deleteText: "This post, its photo, likes, and comments will be deleted for every visitor. This cannot be undone.",
@@ -417,7 +508,7 @@ const STR = {
     createHandle: "Drag up to open the form fully, drag down to close it",
     reelsTitle: "24-hour visitor stories", reelsSub: "Only stories created here · separate from the home feed · visible to every visitor for 24 hours",
     createFeedTitle: "Create a home-feed post",
-    createFeedText: "This post belongs to the permanent home feed. After the checker bot reads only the required source link and it passes, the post appears as a card in the home feed, joins its country of origin in the feed counts, and can be searched, liked, commented on, shared, and saved. It does not enter the visitor-story circles, has no countdown, and is not deleted after 24 hours. Only its creator can delete it.",
+    createFeedText: "This post belongs to the permanent home feed. Every post is public and can be seen by everyone around the world without signing in. After the checker bot reads the required source link, matches your photo against the images on that source page, and writes the photo credit automatically, the post appears as a card in the home feed, joins its country of origin in the feed counts, and can be searched, liked, commented on, shared, and saved. It does not enter the visitor-story circles, has no countdown, and is not deleted after 24 hours. Only its creator can delete it.",
     createFeedSend: "Post to home feed", createFeedToast: "Feed post published — it is now in the home feed",
     createFeedFailedTitle: "This feed post was not published",
     createReel: "Create story",
@@ -426,7 +517,7 @@ const STR = {
     reelRemaining: (hours: number, minutes: number) =>
       hours > 0 ? `${hours}h ${minutes}m left` : minutes > 0 ? `${minutes}m left` : "Less than a minute left",
     createReelTitle: "Create a visitor story",
-    createReelText: "This story is separate from the feed and does not become a feed card. Every visitor can see it without an account for exactly 24 hours; after 24 hours it is deleted automatically and completely, together with its photo, likes, and comments. It joins that country of origin's visitor-story list, and the country circle shows only while a live visitor story remains for that country. Choose its country of origin from the same country list used by the feed, country circles, and All countries list. The checker bot reads only the required source link.",
+    createReelText: "This story is separate from the feed and does not become a feed card. Every visitor story is public and can be seen by everyone around the world without signing in, and will be deleted automatically after exactly 24 hours. Every visitor can see it without an account for exactly 24 hours; after 24 hours it is deleted automatically and completely, together with its photo, likes, and comments. It joins that country of origin's visitor-story list, and the country circle shows only while a live visitor story remains for that country. Choose its country of origin from the same country list used by the feed, country circles, and All countries list. The checker bot reads the required source link, matches your photo against the images on that source page, and writes the photo credit automatically.",
     createReelSend: "Post my story", createReelToast: "Story posted — every visitor can see it for 24 hours",
     createReelFailedTitle: "This story was not published",
     deleteReel: "Delete my story", deletedReelToast: "Story deleted",
@@ -436,20 +527,32 @@ const STR = {
     reelPhoto: "Visitor story photo", yourReelPhoto: "Your story photo",
     prevReel: "Previous story", nextReel: "Next story",
     justNow: "Just now",
-    infoHandle: "Drag up to open About fully, drag down to close it",
+    infoCloseLabel: "Close About panel",
     shareHandle: "Drag up to open the share panel fully, drag down to close it",
     infoTitle: "Only the good stuff",
-    infoText: (total: number, visitor: number) =>
-      `A social feed with one rule: only good news. The permanent home feed holds ${total} ${total === 1 ? "story" : "stories"}, including ${visitor} visitor ${visitor === 1 ? "post" : "posts"}. The plus button in the bottom navigation creates a permanent home-feed post. Create story in the 24-hour visitor stories panel creates a separate visitor story that everyone can see for 24 hours before it is deleted.`,
+    autoLabel: "Automatically discovered", newsLabel: "News", postedLabel: "Posted",
+    infoText: (total: number, visitor: number, auto: number) =>
+      `A social feed with one rule: only good news. This permanent home feed contains ${total} ${total === 1 ? "story" : "stories"} (and will grow automatically), including ${visitor} visitor ${visitor === 1 ? "post" : "posts"} so far (live count) and ${auto} automatically discovered ${auto === 1 ? "post" : "posts"}. The visitor-post count changes as soon as a visitor post is accepted. The plus button in the bottom navigation creates a permanent home-feed post. Create story in the 24-hour visitor stories panel creates a separate visitor story that everyone can see for 24 hours before it is deleted.`,
     infoRuleGood: "Only good news.",
-    infoRuleGoodText: "Every story in the permanent home feed is a real good thing happening in the world, checked against a named source you can open from its card. A visitor feed post is labelled “From you”, appears in the home feed and its country-of-origin feed count, and stays saved. It never enters the visitor-story circles and has no 24-hour countdown.",
+    infoRuleGoodText: "Every story in the permanent home feed is a real good thing happening in the world, checked against a named source you can open from its card. A visitor feed post carries the category the bot decides from its source page and the region of its country of origin, appears in the home feed and its country-of-origin feed count, and stays saved. It never enters the visitor-story circles and has no 24-hour countdown.",
     infoRuleCountry: "Feed posts and visitor stories join their country separately.",
     infoRuleCountryText: "Choose the country where it happened. A home-feed post joins that country in the permanent feed and its feed counts, but not its visitor-story circle. A visitor story joins that country of origin's visitor-story list for 24 hours, but does not become a feed card or enter feed counts. Their likes and comments are also separate.",
     infoRuleReview: "A checker bot reviews feed posts and visitor stories.",
-    infoRuleReviewText: "Before a visitor feed post or visitor story appears, the checker bot reads only its source link. It opens that page and checks that the page itself is good news; the headline and story text are not examined. A missing, suspicious, unreadable, or not-good-news source is rejected. Content whose source link passes appears right away in the place it was created for, with no manual approval queue.",
+    infoRuleReviewText: "Before a visitor feed post or visitor story appears, the checker bot reads its source link. It opens that page and checks that the page itself is good news. The attached photo must be taken directly from that source page: the bot matches it against the article images on the page, rejects a photo from anywhere else, and writes the photo credit automatically from the source page. The bot also decides the card category from that source page, and the region label follows the country of origin automatically. A missing, suspicious, unreadable, or not-good-news source is rejected. Content that passes appears right away in the place it was created for, with no manual approval queue.",
+    infoRuleDiscovery: "A bot discovers fresh good news by itself.",
+    infoRuleDiscoveryText: "Throughout the day, one post at a time with a gap between posts, the discovery bot reads trusted sources, checks the original source link, photo, date, place, and country, and inserts at most ten unique permanent posts a day labelled \u201cAutomatically discovered\u201d. The same happening from another publisher, a similar title, the same photo, or the same source link is rejected as a duplicate, and a doubtful candidate is rejected rather than inserted to reach the number. The date buttons follow the date a post was first created in this feed in Western Indonesian Time, while the News date on its card remains the original source date.",
     infoRuleReels: "Visitor stories live for 24 hours.",
     infoRuleReelsText: "Visitor stories are created only with Create story in the 24-hour visitor stories panel. They are separate from feed posts and never become feed cards or enter feed counts. Every visitor can see and open a live visitor story without an account, with its source, likes, comments, and sharing; only its creator can delete it early. Exactly 24 hours after creation, the story is deleted automatically and completely from the server, together with its photo, likes, and comments. Each visitor story joins its country of origin's visitor-story list, and a country circle shows only while a live visitor story remains for that country. The pre-existing Indonesia and Bhutan visitor-story lists run on their 24-hour countdown, then disappear unless a new live visitor story remains for that country; permanent feed posts are not shown in those lists and stay saved in the home feed. Country-of-origin names match the feed, country circles, and All countries list.",
-    countLabels: ["Stories", "Countries", "Visitor posts", "Curated"],
+    countLabels: ["Stories", "Countries", "Visitor posts", "Automatically discovered", "Curated"],
+    countLive: "LIVE",
+    countNotes: [
+      "All cards in the feed",
+      "Where the stories come from",
+      "Made by visitors; source checked by this website bot. Live count: changes when a post is accepted.",
+      "Made by this website bot from an original article on a source website",
+      "Made by the makers of this website from original articles on source websites",
+    ],
+    infoOriginText: "The original article is on a source website such as Mongabay, UNICEF, or ANTARA; it was not made by Good News Feed. What the makers of this website made is the story card in the feed, with a credited photo, news date, posted date, and a link to that original article.",
     sourcesLabel: (n: number) => `The ${n} sources in this feed`, infoClose: "Back to the feed",
     rot: ["good", "hopeful", "kind", "bright"],
     loadError: "The shared feed could not be loaded.", retry: "Try again",
@@ -481,7 +584,7 @@ const STR = {
     savedPageHand: "disimpan untuk nanti", savedPageTitle: "Umpan yang tersimpan", savedPageText: "Semua cerita yang kamu simpan, berkumpul di satu halaman. Ketuk ikon simpan lagi pada sebuah cerita untuk mengeluarkannya dari halaman ini.",
     backHome: "Kembali ke beranda", pageCount: (n: number) => `${n} cerita`,
     likedEndTitle: "Itu semua yang kamu sukai.", savedEndTitle: "Itu semua yang kamu simpan.", pageEndText: "Kembali ke umpan utama untuk kabar baik berikutnya.",
-    endHand: "itulah umpannya", endTitle: (n: number) => `${n} hal baik, sejauh ini.`, endText: "Setiap cerita di atas nyata dan terhubung ke sumbernya yang bernama. Kembali besok untuk kabar baik berikutnya.", endInvite: "Punya kabar baik dari tempatmu? Buat postinganmu sendiri dan bagikan kepada semua pengunjung.", endCreate: "Buat postingan", again: "Kembali ke atas",
+    endHand: "itulah umpannya", endTitle: (n: number) => `${n} hal baik, sejauh ini — diperbarui secara otomatis.`, endText: "Setiap cerita di atas nyata dan terhubung ke sumbernya yang bernama. Kembali besok untuk kabar baik berikutnya.", endInvite: "Punya kabar baik dari tempatmu? Buat postinganmu sendiri dan bagikan kepada semua pengunjung.", endCreate: "Buat postingan", again: "Kembali ke atas",
     copied: "Tautan cerita disalin", copiedBtn: "Tersalin", copyFailed: "Tautan gagal disalin",
     likedToast: "Disukai", unlikedToast: "Dihapus dari disukai", savedToast: "Tersimpan", unsavedToast: "Dihapus dari tersimpan",
     dlgSource: "Buka sumbernya", dlgCopy: "Salin tautan", dlgClose: "Tutup", shareTitle: "Bagikan cerita ini",
@@ -495,20 +598,29 @@ const STR = {
     createTitleLabel: "Judul", createTitlePh: "Ada hal baik yang terjadi…",
     createPlaceLabel: "Tempat", createPlacePh: "Kota, negara", createPlaceListLabel: "Pilih negara",
     createPlaceNone: "Tidak ada negara yang cocok dengan nama itu", createPlaceNeed: "Pilih negaranya dari daftar",
-    createBodyLabel: "Apa yang terjadi?", createBodyPh: "Ceritakan dalam satu atau dua kalimat…",
+    createBodyLabel: "Apa yang terjadi?", createBodyPhFeed: "Ceritakan kisah lengkapnya…", createBodyPhReel: "Ceritakan dalam satu atau dua kalimat…",
+    createBodyHintFeed: "Tulis cerita lengkapnya, paling banyak 20.000 aksara. Kartu menampilkan 30 kata pertama dan Baca cerita menampilkan seluruhnya. Kamu dapat menulis hashtag di dalam isi cerita, contohnya #sungai #gotongroyong; paling banyak empat tampil sebagai keping pada kartu.",
+    createBodyHintReel: "Cerita pengunjung 24 jam paling banyak 320 aksara. Kamu dapat menulis hashtag di dalam isi cerita, contohnya #sungai #gotongroyong; paling banyak empat tampil sebagai keping.",
     createPhotoLabel: "Foto", createPhotoBtn: "Pilih foto", createPhotoChange: "Ganti foto", createPhotoRemove: "Hapus foto",
     createTitleRequired: "Judul wajib diisi.",
     createPlaceRequired: "Tempat wajib diisi.",
     createBodyRequired: "Kolom ini wajib diisi — ceritakan apa yang terjadi.",
+    createBodyTooLongFeed: "Isi cerita terlalu panjang — batasnya 20.000 aksara. Pendekkan lalu coba lagi; tidak ada tulisan yang dipotong atau tersimpan.",
+    createBodyTooLongReel: "Cerita 24 jam terlalu panjang — batasnya 320 aksara. Pendekkan lalu coba lagi; tidak ada tulisan yang dipotong atau tersimpan.",
     createPhotoRequired: "Foto wajib diisi — pilih foto.",
     createSourceRequired: "Tautan sumber wajib diisi.",
-    createPhotoHintFeed: "Dari telepon atau komputer kamu, tampil pada postingan umpan permanen kamu untuk semua pengunjung.",
-    createPhotoHintReel: "Dari telepon atau komputer kamu, tampil pada cerita kamu untuk semua pengunjung.",
+    createPhotoHintFeed: "Tampil pada postingan umpan permanen kamu untuk semua pengunjung, dengan sumber foto ditulis otomatis oleh bot.",
+    createPhotoHintReel: "Tampil pada cerita kamu untuk semua pengunjung, dengan sumber foto ditulis otomatis oleh bot.",
+    photoRuleShort: "Gambar wajib diambil langsung dari tautan sumber ini.",
+    photoRuleFull: "Gambar wajib diambil langsung dari tautan sumber berita baik yang kamu masukkan. Jangan menempel gambar dari tempat lain. Bot akan membuka tautan sumbermu, mencocokkan gambar yang kamu tempel dengan gambar pada halaman sumber, dan menulis sumber fotonya secara otomatis. Gambar yang tidak cocok dengan halaman sumber akan ditolak.",
+    photoRuleInfoLabel: "Aturan foto: baca penjelasan lengkapnya",
+    photoRuleClose: "Tutup penjelasan aturan foto",
+    photoMatchFailed: "Bot menolak unggahan ini karena gambar yang kamu tempel tidak cocok dengan gambar mana pun pada tautan sumbernya. Gambar wajib diambil langsung dari tautan sumber berita baik yang kamu masukkan; jangan menempel gambar dari tempat lain. Ambil salah satu gambar pada halaman sumber itu, lalu coba lagi.",
     createPhotoBad: "Berkas itu bukan foto",
-    createSourceLabel: "Tautan sumber", createSourcePh: "https://… bot pemeriksa hanya membaca tautan ini",
-    createSourceBad: "⚠ Isi tautan sumber dengan alamat yang benar, contoh https://contoh.com. Bot pemeriksa hanya membaca tautan ini.",
+    createSourceLabel: "Tautan sumber", createSourcePh: "Tempel tautan sumber berita baik",
+    createSourceBad: "⚠ Isi tautan sumber dengan alamat yang benar, contoh https://contoh.com. Tempel tautan sumber berita baik di kolom itu.",
     yourPhoto: "Foto kamu",
-    createSending: "Memeriksa tautan sumber…",
+    createSending: "Memeriksa tautan sumber dan mencocokkan foto…",
     deletePost: "Hapus unggahanku", deletedToast: "Unggahan dihapus",
     deleteTitle: (title: string) => `Hapus “${title}”?`,
     deleteText: "Postingan ini beserta foto, suka, dan komentarnya akan dihapus untuk semua pengunjung. Tindakan ini tidak dapat dibatalkan.",
@@ -517,7 +629,7 @@ const STR = {
     createHandle: "Seret ke atas untuk membuka formulir sepenuhnya, seret ke bawah untuk menutupnya",
     reelsTitle: "Cerita pengunjung 24 jam", reelsSub: "Hanya cerita yang dibuat di sini · terpisah dari umpan beranda · terlihat semua pengunjung selama 24 jam",
     createFeedTitle: "Buat postingan umpan beranda",
-    createFeedText: "Postingan ini milik umpan beranda permanen. Sesudah bot pemeriksa hanya membaca tautan sumber yang wajib diisi dan tautan itu lolos, postingan langsung tampil sebagai kartu di umpan beranda, masuk hitungan umpan negara asalnya, dan dapat dicari, disukai, dikomentari, dibagikan, serta disimpan. Postingan ini tidak masuk lingkaran cerita pengunjung, tidak mempunyai hitung mundur, dan tidak terhapus sesudah 24 jam. Hanya pembuatnya yang dapat menghapusnya.",
+    createFeedText: "Postingan ini milik umpan beranda permanen. Setiap postingan bersifat publik dan dapat dilihat semua orang di seluruh dunia tanpa masuk akun. Sesudah bot pemeriksa membaca tautan sumber yang wajib diisi, mencocokkan foto kamu dengan gambar pada halaman sumber itu, dan menulis sumber fotonya secara otomatis, postingan langsung tampil sebagai kartu di umpan beranda, masuk hitungan umpan negara asalnya, dan dapat dicari, disukai, dikomentari, dibagikan, serta disimpan. Postingan ini tidak masuk lingkaran cerita pengunjung, tidak mempunyai hitung mundur, dan tidak terhapus sesudah 24 jam. Hanya pembuatnya yang dapat menghapusnya.",
     createFeedSend: "Unggah ke umpan beranda", createFeedToast: "Postingan umpan terunggah — sekarang tampil di umpan beranda",
     createFeedFailedTitle: "Postingan umpan ini gagal diterbitkan",
     createReel: "Buat cerita",
@@ -526,7 +638,7 @@ const STR = {
     reelRemaining: (hours: number, minutes: number) =>
       hours > 0 ? `${hours} jam ${minutes} menit lagi` : minutes > 0 ? `${minutes} menit lagi` : "Kurang dari satu menit lagi",
     createReelTitle: "Buat cerita pengunjung",
-    createReelText: "Cerita ini terpisah dari umpan dan tidak menjadi kartu umpan. Semua pengunjung dapat melihatnya tanpa akun selama tepat 24 jam; sesudah 24 jam cerita ini terhapus otomatis dan seluruhnya, beserta foto, suka, dan komentarnya. Cerita ini masuk ke daftar cerita pengunjung negara asalnya, dan lingkaran negara hanya tampil selama masih ada cerita pengunjung yang hidup untuk negara tersebut. Pilih negara asalnya dari daftar negara yang sama dengan umpan, lingkaran negara, dan daftar Semua negara. Bot pemeriksa hanya membaca tautan sumber yang wajib diisi.",
+    createReelText: "Cerita ini terpisah dari umpan dan tidak menjadi kartu umpan. Setiap cerita pengunjung bersifat publik dan dapat dilihat semua orang di seluruh dunia tanpa masuk akun, dan akan dihapus otomatis setelah tepat 24 jam. Semua pengunjung dapat melihatnya tanpa akun selama tepat 24 jam; sesudah 24 jam cerita ini terhapus otomatis dan seluruhnya, beserta foto, suka, dan komentarnya. Cerita ini masuk ke daftar cerita pengunjung negara asalnya, dan lingkaran negara hanya tampil selama masih ada cerita pengunjung yang hidup untuk negara tersebut. Pilih negara asalnya dari daftar negara yang sama dengan umpan, lingkaran negara, dan daftar Semua negara. Bot pemeriksa membaca tautan sumber yang wajib diisi, mencocokkan foto kamu dengan gambar pada halaman sumber itu, dan menulis sumber fotonya secara otomatis.",
     createReelSend: "Unggah cerita saya", createReelToast: "Cerita terunggah — semua pengunjung dapat melihatnya selama 24 jam",
     createReelFailedTitle: "Cerita ini gagal diterbitkan",
     deleteReel: "Hapus cerita saya", deletedReelToast: "Cerita dihapus",
@@ -536,20 +648,32 @@ const STR = {
     reelPhoto: "Foto cerita pengunjung", yourReelPhoto: "Foto cerita kamu",
     prevReel: "Cerita sebelumnya", nextReel: "Cerita berikutnya",
     justNow: "Baru saja",
-    infoHandle: "Seret ke atas untuk membuka Tentang sepenuhnya, seret ke bawah untuk menutupnya",
+    infoCloseLabel: "Tutup panel Tentang",
     shareHandle: "Seret ke atas untuk membuka panel bagikan sepenuhnya, seret ke bawah untuk menutupnya",
     infoTitle: "Hanya kabar baik",
-    infoText: (total: number, visitor: number) =>
-      `Umpan sosial dengan satu aturan: hanya kabar baik. Umpan beranda permanen ini berisi ${total} cerita, termasuk ${visitor} postingan pengunjung. Tombol tambah pada navigasi bawah membuat postingan umpan beranda permanen. Tombol Buat cerita pada panel Cerita pengunjung 24 jam membuat cerita pengunjung terpisah yang terlihat semua orang selama 24 jam sebelum terhapus.`,
+    autoLabel: "Ditemukan otomatis", newsLabel: "Berita", postedLabel: "Diposting",
+    infoText: (total: number, visitor: number, auto: number) =>
+      `Umpan sosial dengan satu aturan: hanya kabar baik. Umpan beranda permanen ini berisi ${total} cerita (akan bertambah secara otomatis), termasuk ${visitor} postingan pengunjung saat ini (angka aktif) dan ${auto} postingan ditemukan otomatis. Angka postingan pengunjung langsung berubah bila postingan pengunjung diterima. Tombol tambah pada navigasi bawah membuat postingan umpan beranda permanen. Tombol Buat cerita pada panel Cerita pengunjung 24 jam membuat cerita pengunjung terpisah yang terlihat semua orang selama 24 jam sebelum terhapus.`,
     infoRuleGood: "Hanya kabar baik.",
-    infoRuleGoodText: "Setiap cerita pada umpan beranda permanen adalah hal baik nyata yang terjadi di dunia, diperiksa terhadap sumbernya yang bernama dan dapat dibuka dari kartunya. Postingan umpan pengunjung berlabel “Dari kamu”, tampil di umpan beranda dan hitungan umpan negara asalnya, serta tetap tersimpan. Postingan itu tidak pernah masuk lingkaran cerita pengunjung dan tidak mempunyai hitung mundur 24 jam.",
+    infoRuleGoodText: "Setiap cerita pada umpan beranda permanen adalah hal baik nyata yang terjadi di dunia, diperiksa terhadap sumbernya yang bernama dan dapat dibuka dari kartunya. Postingan umpan pengunjung berlabel kategori yang ditentukan bot dari halaman sumbernya dan wilayah negara asalnya, tampil di umpan beranda dan hitungan umpan negara asalnya, serta tetap tersimpan. Postingan itu tidak pernah masuk lingkaran cerita pengunjung dan tidak mempunyai hitung mundur 24 jam.",
     infoRuleCountry: "Postingan umpan dan cerita pengunjung masuk negaranya secara terpisah.",
     infoRuleCountryText: "Pilih negara tempat kejadiannya. Postingan umpan beranda masuk negara itu pada umpan permanen dan hitungan umpannya, tetapi tidak masuk lingkaran cerita pengunjung negara tersebut. Cerita pengunjung masuk daftar cerita pengunjung negara asalnya selama 24 jam, tetapi tidak menjadi kartu umpan dan tidak masuk hitungan umpan. Suka dan komentar keduanya juga terpisah.",
     infoRuleReview: "Bot pemeriksa memeriksa postingan umpan dan cerita pengunjung.",
-    infoRuleReviewText: "Sebelum postingan umpan atau cerita pengunjung tampil, bot pemeriksa hanya membaca tautan sumbernya. Bot membuka halaman itu dan memeriksa halaman tersebut benar kabar baik; judul dan isi cerita tidak diperiksa. Sumber yang kosong, mencurigakan, tidak dapat dibaca, atau bukan kabar baik akan ditolak. Isi yang tautan sumbernya lolos langsung tampil di tempat isi itu dibuat, tanpa antrean persetujuan manual.",
+    infoRuleReviewText: "Sebelum postingan umpan atau cerita pengunjung tampil, bot pemeriksa membaca tautan sumbernya. Bot membuka halaman itu dan memeriksa halaman tersebut benar kabar baik. Foto yang ditempel wajib diambil langsung dari halaman sumber itu: bot mencocokkannya dengan gambar isi berita pada halaman tersebut, menolak foto dari tempat lain, dan menulis sumber fotonya secara otomatis dari halaman sumber. Bot juga menentukan kategori kartu dari halaman sumber itu, dan label wilayahnya mengikuti negara asal secara otomatis. Sumber yang kosong, mencurigakan, tidak dapat dibaca, atau bukan kabar baik akan ditolak. Isi yang lolos langsung tampil di tempat isi itu dibuat, tanpa antrean persetujuan manual.",
+    infoRuleDiscovery: "Bot menemukan kabar baik segar sendiri.",
+    infoRuleDiscoveryText: "Sepanjang hari, satu postingan pada satu waktu dengan jeda antarpostingan, bot penemuan membaca sumber tepercaya, memeriksa tautan sumber asli, foto, tanggal, tempat, dan negara, lalu memasukkan paling banyak sepuluh postingan permanen unik sehari berlabel \u201cDitemukan otomatis\u201d. Peristiwa yang sama dari penerbit lain, judul yang mirip, foto yang sama, atau tautan sumber yang sama ditolak sebagai postingan ganda, dan calon yang ragu ditolak, bukan dimasukkan demi mengejar angka. Tombol tanggal mengikuti tanggal postingan pertama dibuat di umpan ini menurut waktu Indonesia Barat, sedangkan tanggal Berita pada kartunya tetap tanggal sumber aslinya.",
     infoRuleReels: "Cerita pengunjung hidup selama 24 jam.",
     infoRuleReelsText: "Cerita pengunjung hanya dibuat dengan tombol Buat cerita pada panel Cerita pengunjung 24 jam. Cerita pengunjung terpisah dari postingan umpan dan tidak pernah menjadi kartu umpan atau masuk hitungan umpan. Semua pengunjung dapat melihat dan membuka cerita pengunjung yang masih hidup tanpa akun, beserta sumber, suka, komentar, dan bagikannya; hanya pembuatnya yang dapat menghapusnya lebih awal. Tepat 24 jam sesudah dibuat, cerita itu terhapus otomatis dan seluruhnya dari server, beserta foto, suka, dan komentarnya. Setiap cerita pengunjung masuk ke daftar cerita pengunjung negara asalnya, dan lingkaran negara hanya tampil selama masih ada cerita pengunjung yang hidup untuk negara tersebut. Daftar cerita pengunjung Indonesia dan Bhutan yang sudah ada berjalan dengan hitung mundur 24 jam, lalu hilang bila tidak ada cerita pengunjung baru yang masih hidup untuk negara tersebut; postingan umpan permanen tidak ditampilkan pada daftar itu dan tetap tersimpan di umpan beranda. Nama negara asal selaras dengan umpan, lingkaran negara, dan daftar Semua negara.",
-    countLabels: ["Cerita", "Negara", "Postingan pengunjung", "Terkurasi"],
+    countLabels: ["Cerita", "Negara", "Postingan pengunjung", "Ditemukan otomatis", "Terkurasi"],
+    countLive: "LIVE",
+    countNotes: [
+      "Jumlah semua kartu di umpan",
+      "Negara asal cerita",
+      "Dibuat pengunjung; sumber diperiksa bot website ini. Angka aktif: berubah saat postingan diterima.",
+      "Dibuat bot website ini dari berita asli di situs sumber",
+      "Dibuat oleh pembuat website ini dari berita asli di situs sumber",
+    ],
+    infoOriginText: "Berita asli ada di situs sumber seperti Mongabay, UNICEF, atau ANTARA, bukan dibuat Good News Feed. Yang dibuat pembuat website ini adalah kartu cerita di umpan, lengkap dengan foto berkredit, tanggal berita, tanggal diposting, dan tautan menuju berita asli itu.",
     sourcesLabel: (n: number) => `${n} sumber dalam umpan ini`, infoClose: "Kembali ke umpan",
     rot: ["baik", "hangat", "cerah", "indah"],
     loadError: "Umpan bersama tidak dapat dimuat.", retry: "Coba lagi",
@@ -747,8 +871,7 @@ function resolveCreateCountry(
   return best && !ambiguous ? canonicalCountry(best) : null;
 }
 
-/* A source link is required, because the checker bot reads only that link;
-   a missing or wrong address blocks posting. */
+/* A source link is required; a missing or wrong address blocks posting. */
 function parseCreateSource(raw: string): string | null {
   if (!raw) return "";
   if (/\s/.test(raw)) return null;
@@ -775,6 +898,36 @@ function reducedMotion(): boolean {
   return Boolean(
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
+}
+
+// Where "back home" address rewrites land. The old
+// ?eksperimen=tanpa-memudar marker is simply ignored now that
+// no-dim is the permanent behaviour for every visitor (Muiz,
+// 25 Dec 2026), so that link opens the same feed.
+const HOME_PATH = "/";
+
+// Foto-cepat experiment (Muiz, 25 Dec 2026: "Buat eksperimen dulu").
+// Only a link carrying ?eksperimen=foto-cepat gets the fast-photo
+// behaviour: WebP quality-75 curated photos at exactly the same pixel
+// dimensions, a tiny blurred placeholder instead of the geometric
+// mosaic, earlier photo loading, and gentler visitor-photo
+// compression. Without the marker every visitor keeps the current
+// photos, lazy loading, and mosaic exactly as before. The marker is
+// read once here and never written into canonical, share, sitemap, or
+// metadata addresses.
+const FOTO_CEPAT =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("eksperimen") ===
+    "foto-cepat";
+
+function experimentPhotoUrl(story: Story): string {
+  return story.kind === "curated"
+    ? `/assets/exp/story-${story.idNum}.webp`
+    : (story.photoUrl ?? "");
+}
+
+function experimentBlurUrl(story: Story): string {
+  return `/assets/exp/story-${story.idNum}-blur.webp`;
 }
 
 // The ownership proof for a guest's posts: a random token kept only in
@@ -821,14 +974,27 @@ async function resizePhoto(
   // lower quality) until the JPEG is about 1.4 MB or less, so the
   // stored row always stays safely below that limit. Ordinary photos
   // pass on the first step, exactly as before.
-  const maxBase64Length = 1_866_666; // ~1.4 MB of JPEG bytes
-  const steps: { maxSide: number; quality: number }[] = [
-    { maxSide: 1280, quality: 0.82 },
-    { maxSide: 1280, quality: 0.7 },
-    { maxSide: 1024, quality: 0.62 },
-    { maxSide: 800, quality: 0.55 },
-    { maxSide: 640, quality: 0.48 },
-  ];
+  // Main site: about 1.4 MB ceiling as before. Foto-cepat experiment:
+  // aim under 350 KB, but never below quality 75 and never below a
+  // 1024-pixel longest side for an originally large photo, so a
+  // detailed photo may stay 400-500 KB rather than turn blurry. The
+  // server still rejects anything over 1,500,000 bytes.
+  const maxBase64Length = FOTO_CEPAT ? 466_666 : 1_866_666;
+  const steps: { maxSide: number; quality: number }[] = FOTO_CEPAT
+    ? [
+        { maxSide: 1280, quality: 0.82 },
+        { maxSide: 1280, quality: 0.78 },
+        { maxSide: 1280, quality: 0.75 },
+        { maxSide: 1152, quality: 0.75 },
+        { maxSide: 1024, quality: 0.75 },
+      ]
+    : [
+        { maxSide: 1280, quality: 0.82 },
+        { maxSide: 1280, quality: 0.7 },
+        { maxSide: 1024, quality: 0.62 },
+        { maxSide: 800, quality: 0.55 },
+        { maxSide: 640, quality: 0.48 },
+      ];
   let dataUrl = "";
   for (const step of steps) {
     const scale = Math.min(1, step.maxSide / Math.max(bitmap.width, bitmap.height));
@@ -852,6 +1018,7 @@ function curatedStory(s: (typeof CURATED)[number]): Story {
   const y = Math.floor(s.d / 10000);
   const m = Math.floor(s.d / 100) % 100;
   const d = s.d % 100;
+  const posted = curatedPostedMoment(s.id);
   return {
     key: `curated:${s.id}`,
     kind: "curated",
@@ -860,7 +1027,10 @@ function curatedStory(s: (typeof CURATED)[number]): Story {
     region: s.region,
     cat: s.cat,
     color: s.color,
-    sortMs: Date.UTC(y, m - 1, d),
+    sortMs: posted.ms,
+    newsSortMs: Date.UTC(y, m - 1, d),
+    postedMs: posted.ms,
+    postedDateKey: posted.dateKey,
     dateEn: s.dateEn,
     dateId: s.dateId,
     placeEn: s.placeEn,
@@ -886,11 +1056,38 @@ function curatedStory(s: (typeof CURATED)[number]): Story {
     authorName: null,
     authorKind: "source",
     canDelete: false,
+    originKind: "curated",
+    publisher: s.src,
   };
 }
 
+const BOT_CATEGORIES = [
+  "wildlife",
+  "environment",
+  "community",
+  "health",
+  "innovation",
+  "rescue",
+] as const;
+
+// Muiz, 25 Dec 2026: the first card label is the category the bot
+// decided from the source page; old posts without one keep
+// "From you / Dari kamu". The region label stays automatic from
+// the country of origin and is never typed by the visitor.
+function botCategory(value: string | null | undefined): string {
+  return value && (BOT_CATEGORIES as readonly string[]).includes(value)
+    ? value
+    : "yours";
+}
+
 function visitorStory(p: VisitorPost): Story {
+  const isAuto = p.originKind === "auto";
   const created = new Date(p.createdAt);
+  // The News date is the source story date when the server proved
+  // one (automatic posts). Visitor posts have no stored source date,
+  // so their card shows place and Posted date without inventing a
+  // News date. Date filters always read the Posted moment below.
+  const storyMoment = p.storyDate ? new Date(p.storyDate) : null;
   const fmt = (locale: string) => {
     try {
       return new Intl.DateTimeFormat(locale, {
@@ -898,7 +1095,7 @@ function visitorStory(p: VisitorPost): Story {
         month: "short",
         year: "numeric",
         timeZone: "Asia/Jakarta",
-      }).format(created);
+      }).format(storyMoment ?? created);
     } catch {
       return "";
     }
@@ -909,24 +1106,27 @@ function visitorStory(p: VisitorPost): Story {
     idNum: p.id,
     postId: p.id,
     region: p.region,
-    cat: "yours",
-    color: "#e0f661",
+    cat: botCategory(p.category),
+    color: isAuto ? "#bce6fa" : "#e0f661",
     sortMs: created.getTime(),
-    dateEn: fmt("en-GB"),
-    dateId: fmt("id-ID"),
-    placeEn: p.place,
-    placeId: p.place,
-    titleEn: p.title,
-    titleId: p.title,
-    summaryEn: p.body,
-    summaryId: p.body,
+    newsSortMs: storyMoment?.getTime() ?? created.getTime(),
+    postedMs: created.getTime(),
+    postedDateKey: jakartaDateKey(created),
+    dateEn: storyMoment ? fmt("en-GB") : "",
+    dateId: storyMoment ? fmt("id-ID") : "",
+    placeEn: p.placeEn ?? p.place,
+    placeId: p.placeId ?? p.place,
+    titleEn: p.titleEn ?? p.title,
+    titleId: p.titleId ?? p.title,
+    summaryEn: p.bodyEn ?? p.body,
+    summaryId: p.bodyId ?? p.body,
     contextEn: [],
     contextId: [],
-    sourceName: p.authorName ?? "",
+    sourceName: isAuto ? p.publisher ?? p.authorName ?? "" : p.authorName ?? "",
     sourceUrl: p.sourceUrl,
     sharePath: `/story/post-${p.id}`,
     photoUrl: p.photoUrl,
-    photoCredit: "",
+    photoCredit: p.photoCredit ?? "",
     posterBig: "",
     posterSubEn: "",
     posterSubId: "",
@@ -937,9 +1137,10 @@ function visitorStory(p: VisitorPost): Story {
     authorName: p.authorName,
     authorKind: p.authorKind,
     canDelete: p.canDelete,
+    originKind: isAuto ? "auto" : "visitor",
+    publisher: p.publisher,
   };
 }
-
 function isKind(s: Story): boolean {
   return s.cat === "community" || s.cat === "health";
 }
@@ -1215,6 +1416,8 @@ function SheetDialog({
   onClose,
   onCancel,
   label,
+  closeOnRelease,
+  nonModal,
   children,
 }: {
   id?: string;
@@ -1222,17 +1425,143 @@ function SheetDialog({
   onClose: () => void;
   onCancel?: () => void;
   label: string;
+  // Muiz, 25 Dec 2026: closing About felt very delayed on his phone.
+  // A backdrop tap that only acts on the click event waits for the
+  // browser to deliver that click after release (measured locally
+  // 20-216ms late under 8x CPU throttling, and a tap whose finger
+  // rolls a little becomes a scroll, pointercancel fires, and no
+  // click ever arrives). With closeOnRelease the backdrop acts on
+  // pointer release with the same 44px drift tolerance as the
+  // bottom navigation, and the trailing click is suppressed. The
+  // release must belong to a press that started on the backdrop
+  // itself, so the trailing events of the tap that opened the
+  // dialog can never close it.
+  closeOnRelease?: boolean;
+  // Muiz, 25 Dec 2026, same report: even with instant close code,
+  // the About panel's movement lagged badly in desktop view on his
+  // phone. Measured locally at 980px touch with 8x CPU throttling,
+  // closing ANY native modal dialog forced about 205ms of style
+  // and layout because the whole 3,396-node page flips between
+  // inert and live; with the page hidden the same close cost 0ms.
+  // About therefore renders as a plain fixed overlay instead of a
+  // modal dialog: same dim backdrop, same sheet, Escape and Tab
+  // handling below, but opening and closing only restyle the
+  // overlay subtree. Other sheets keep the native dialog.
+  nonModal?: boolean;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useRef<HTMLDialogElement & HTMLDivElement>(null);
+  const openedAtRef = useRef(0);
+  const backdropPressRef = useRef<{ x: number; y: number; t: number } | null>(
+    null,
+  );
+  const backdropHandledAtRef = useRef(0);
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   // Layout effect: the dialog opens before paint, so the sheet never
   // flashes at its previous scroll position on reopen.
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
+    if (open) openedAtRef.current = performance.now();
+    if (nonModal) return;
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
-  }, [open ]);
+  }, [open, nonModal]);
+  // Non-modal overlay: Escape closes, Tab stays inside, and the
+  // wheel over the backdrop does not scroll the page behind.
+  useEffect(() => {
+    if (!nonModal || !open) return;
+    const overlay = ref.current;
+    overlay?.focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        (onCancelRef.current ?? onCloseRef.current)();
+        return;
+      }
+      if (event.key !== "Tab" || !overlay) return;
+      const focusable = overlay.querySelectorAll<HTMLElement>(
+        'a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusable.length) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    const onWheel = (event: WheelEvent) => {
+      if (event.target === overlay) event.preventDefault();
+    };
+    document.addEventListener("keydown", onKey, true);
+    overlay?.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      overlay?.removeEventListener("wheel", onWheel);
+    };
+  }, [nonModal, open]);
+  const backdropHandlers = {
+    onPointerDown: (event: ReactPointerEvent<HTMLElement>) => {
+      if (!closeOnRelease) return;
+      backdropPressRef.current =
+        event.target === ref.current
+          ? { x: event.clientX, y: event.clientY, t: performance.now() }
+          : null;
+    },
+    onPointerUp: (event: ReactPointerEvent<HTMLElement>) => {
+      if (!closeOnRelease) return;
+      const start = backdropPressRef.current;
+      backdropPressRef.current = null;
+      if (!start || event.target !== ref.current) return;
+      backdropHandledAtRef.current = performance.now();
+      if (performance.now() - start.t > 700) return;
+      if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 44)
+        return;
+      onClose();
+    },
+    onPointerCancel: () => {
+      backdropPressRef.current = null;
+    },
+    onClick: (event: ReactMouseEvent<HTMLElement>) => {
+      // The release above already acted; its trailing click must
+      // not act a second time.
+      if (performance.now() - backdropHandledAtRef.current < 400) return;
+      // Ghost-click guard: bottom-nav buttons act on pointer
+      // release, so the trailing click of the very tap that opened
+      // this dialog hit-tests against the still-rising sheet and
+      // can land on the backdrop, closing the dialog in the same
+      // tap (measured locally: exact tap on the plus button opened
+      // and instantly closed Create). A backdrop click within
+      // 450ms of opening is that trailing click, not a deliberate
+      // close; the next backdrop tap closes normally.
+      if (performance.now() - openedAtRef.current < 450) return;
+      if (event.target === ref.current) onClose();
+    },
+  };
+  if (nonModal) {
+    return (
+      <div
+        id={id}
+        ref={ref}
+        className={open ? "sheet-overlay open" : "sheet-overlay"}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        aria-hidden={!open}
+        tabIndex={-1}
+        {...backdropHandlers}
+      >
+        {children}
+      </div>
+    );
+  }
   return (
     <dialog
       id={id}
@@ -1244,9 +1573,7 @@ function SheetDialog({
         event.preventDefault();
         onCancel();
       }}
-      onClick={(event) => {
-        if (event.target === ref.current) onClose();
-      }}
+      {...backdropHandlers}
     >
       {children}
     </dialog>
@@ -1256,8 +1583,8 @@ function SheetDialog({
 // The server explains a rejected post in Indonesian; in English mode the
 // known reasons are shown in English instead. Unknown reasons pass through.
 const CREATE_ERROR_EN: Record<string, string> = {
-  "Bot pemeriksa menolak postingan ini karena tautan sumbernya kosong. Bot hanya membaca tautan sumbernya, jadi isi tautan sumber kabar baik lalu coba lagi.":
-    "The checker bot rejected this post because its source link is empty. The bot only reads the source link, so add a good-news source link and try again.",
+  "Bot pemeriksa menolak postingan ini karena tautan sumbernya kosong. Isi tautan sumber berita baik lalu coba lagi.":
+    "The checker bot rejected this post because its source link is empty. Add a good-news source link and try again.",
   "Alamat tautan sumber salah. Perbaiki alamatnya lalu coba lagi.":
     "The source link address is wrong. Fix the address and try again.",
   "Bot pemeriksa menolak postingan ini karena tautannya mencurigakan. Periksa tautan sumbernya lalu coba lagi.":
@@ -1272,11 +1599,21 @@ const CREATE_ERROR_EN: Record<string, string> = {
     "Too many posts within one hour. Try again later.",
   "Foto harus berupa gambar JPG, PNG, atau WebP.": "The photo must be a JPG, PNG, or WebP image.",
   "Foto terlalu besar.": "The photo is too large.",
+  "Isi cerita terlalu panjang — batasnya 20.000 aksara. Pendekkan lalu coba lagi; tidak ada tulisan yang dipotong atau tersimpan.":
+    "Your story is too long — the limit is 20,000 characters. Shorten it and try again; nothing was cut or saved.",
+  "Cerita 24 jam terlalu panjang — batasnya 320 aksara. Pendekkan lalu coba lagi; tidak ada tulisan yang dipotong atau tersimpan.":
+    "Your 24-hour story is too long — the limit is 320 characters. Shorten it and try again; nothing was cut or saved.",
   "Akses ini hanya untuk melihat, tidak dapat menulis.": "This access is view-only and cannot post.",
   "Bot pemeriksa belum dapat dipakai di server ini, jadi postingan tidak diterbitkan. Pemilik umpan harus memeriksa pengaturan bot pemeriksa di server terlebih dahulu.":
     "The checker bot cannot be used on this server yet, so the post was not published. The feed owner must check the checker bot settings on the server first.",
   "Bot pemeriksa tidak dapat menilai tautan sumber saat ini, jadi postingan tidak diterbitkan. Coba lagi nanti.":
     "The checker bot cannot judge the source link right now, so the post was not published. Try again later.",
+  "Bot menolak unggahan ini karena gambar yang kamu tempel tidak cocok dengan gambar mana pun pada tautan sumbernya. Gambar wajib diambil langsung dari tautan sumber berita baik yang kamu masukkan; jangan menempel gambar dari tempat lain. Ambil salah satu gambar pada halaman sumber itu, lalu coba lagi.":
+    "The bot rejected this upload because the image you attached does not match any image on its source link. The image must be taken directly from the good-news source link you entered; do not attach an image from anywhere else. Take one of the images on that source page, then try again.",
+  "Bot menolak unggahan ini karena halaman tautan sumbernya tidak mempunyai gambar isi berita yang dapat dibaca bot. Gambar wajib diambil langsung dari tautan sumber berita baik yang kamu masukkan, jadi gunakan tautan sumber yang gambar beritanya tampil pada halamannya, lalu coba lagi.":
+    "The bot rejected this upload because the source-link page has no article image the bot can read. The image must be taken directly from the good-news source link you entered, so use a source link whose news image appears on its page, then try again.",
+  "Bot menolak unggahan ini karena gambar pada tautan sumbernya tidak dapat diperiksa saat ini. Gambar wajib diambil langsung dari tautan sumber berita baik yang kamu masukkan. Periksa tautannya, gunakan halaman sumber yang dapat dibuka, lalu coba lagi.":
+    "The bot rejected this upload because the images on its source link cannot be checked right now. The image must be taken directly from the good-news source link you entered. Check the link, use a source page that opens, then try again.",
 };
 
 function createErrorReason(message: string, lang: Lang): string {
@@ -1347,6 +1684,26 @@ export function App() {
   // True while the open story address was pushed by opening a card, so
   // closing can step back in history instead of stacking a home entry.
   const detailPushedRef = useRef(false);
+  // Read story drag handle: transform only, never body variables or
+  // sheet height, so the sheet follows the finger 1:1 (Muiz,
+  // 25 Dec 2026: scrolling Read story ghosted and was not smooth).
+  const detailSheetRef = useRef<HTMLDivElement>(null);
+  const detailDragRef = useRef<{
+    startY: number;
+    dy: number;
+    lastY: number;
+    lastT: number;
+    velocity: number;
+  } | null>(null);
+  const [detailDragging, setDetailDragging] = useState(false);
+  // While Read story is open the page behind pauses its animations
+  // (ticker, orbit, LIVE dot, cards) so nothing behind the dim
+  // steals frames from the story scroll.
+  useEffect(() => {
+    if (!detail) return;
+    document.body.classList.add("detail-open");
+    return () => document.body.classList.remove("detail-open");
+  }, [detail]);
   const [shareStoryState, setShareStoryState] = useState<Story | null>(null);
   const [shareNote, setShareNote] = useState("");
   const [shareCopied, setShareCopied] = useState(false);
@@ -1403,35 +1760,39 @@ export function App() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createKind, setCreateKind] = useState<"feed" | "reel">("feed");
   const [infoOpen, setInfoOpen] = useState(false);
-  // The About sheet's drag handle: drag up to open it fully, drag down
-  // to close it, with the page behind it moving slower (parallax).
-  const [infoExpanded, setInfoExpanded] = useState(false);
-  const [infoDragging, setInfoDragging] = useState(false);
+  // Muiz, 25 Dec 2026: the About panel has no grey drag handle any
+  // more. One clear x button at the top right closes it instantly;
+  // backdrop tap and Escape keep the same instant close.
   const infoSheetRef = useRef<HTMLDivElement>(null);
-  const infoDragRef = useRef<{
-    startY: number;
-    dy: number;
-    expanded: boolean;
-    normalHeight: number;
-    fullHeight: number;
-    lastY: number;
-    lastT: number;
-    velocity: number;
-  } | null>(null);
-  const infoTargetExpandedRef = useRef(false);
+  const infoScrollRef = useRef<HTMLDivElement>(null);
   const infoClosingRef = useRef(false);
-  const infoSettleTimer = useRef<number | undefined>(undefined);
   const infoCloseCleanupRef = useRef<(() => void) | null>(null);
+  // Muiz, 25 Dec 2026: closing About felt very delayed, including in
+  // desktop view on his phone (980px wide, touch). Measured locally
+  // at 980px with 8x CPU throttling: every drag move wrote CSS
+  // variables on <body> plus the sheet height, forcing a style
+  // recalculation of the whole 3,396-node document (223-434ms per
+  // move), and closing forced 301-356ms of style/layout, on top of
+  // a full-screen backdrop blur repaint. Touch devices therefore
+  // get no parallax, no body variables, and no backdrop blur at any
+  // width (theme.css mirrors this under pointer:coarse); a mouse
+  // desktop keeps the previous parallax and blur exactly.
+  function coarsePointer() {
+    return window.matchMedia("(pointer: coarse)").matches;
+  }
   // While the About sheet is open, the background sits slightly shifted
   // and follows the sheet at a fraction of its movement (parallax); the
   // offset itself is updated from the drag, in the handlers below.
   useLayoutEffect(() => {
     if (!infoOpen) return;
     if (infoSheetRef.current) infoSheetRef.current.scrollTop = 0;
+    if (infoScrollRef.current) infoScrollRef.current.scrollTop = 0;
     document.body.classList.add("info-sheet-active");
-    document.body.style.setProperty("--info-parallax", "-12px");
-    document.body.style.setProperty("--info-dim", "0.55");
-    document.body.style.setProperty("--info-blur", "3px");
+    if (!coarsePointer()) {
+      document.body.style.setProperty("--info-parallax", "-12px");
+      document.body.style.setProperty("--info-dim", "0.55");
+      document.body.style.setProperty("--info-blur", "3px");
+    }
     return () => {
       document.body.classList.remove("info-sheet-active", "info-sheet-dragging");
       document.body.style.removeProperty("--info-parallax");
@@ -1439,12 +1800,6 @@ export function App() {
       document.body.style.removeProperty("--info-blur");
     };
   }, [infoOpen]);
-  useEffect(
-    () => () => {
-      window.clearTimeout(infoSettleTimer.current);
-    },
-    [],
-  );
   // Visitor reels: the open reel is tracked by id and always read from
   // the shared server list, so every visitor sees the same live reels
   // and an expired or deleted reel closes instead of lingering.
@@ -1489,6 +1844,10 @@ export function App() {
   const [burstKey, setBurstKey] = useState<string | null>(null);
   const [loadedPhotos, setLoadedPhotos] = useState<Set<string>>(new Set());
   const [failedPhotos, setFailedPhotos] = useState<Set<string>>(new Set());
+  // Foto-cepat experiment only: cards whose sharp photo may start
+  // loading because the card is within the measured early distance.
+  const [expNearPhotos, setExpNearPhotos] = useState<Set<string>>(new Set());
+  const expPrefetchedRef = useRef<Set<string>>(new Set());
 
   // Create-post form state.
   const [formTitle, setFormTitle] = useState("");
@@ -1508,6 +1867,8 @@ export function App() {
   // source link). Shown in red inside the form, above the post button:
   // the toast sits behind the modal sheet, so it cannot carry this.
   const [createError, setCreateError] = useState("");
+  const [photoRuleOpen, setPhotoRuleOpen] = useState(false);
+  const [photoMatching, setPhotoMatching] = useState(false);
   const createErrorRef = useRef<HTMLDivElement>(null);
 
   // Bring the red failure note fully into view inside the sheet, so the
@@ -1536,6 +1897,8 @@ export function App() {
   const savedListRef = useRef<HTMLDivElement>(null);
   const storiesRowRef = useRef<HTMLDivElement>(null);
   const orbitRef = useRef<HTMLDivElement>(null);
+  const tickerRef = useRef<HTMLDivElement>(null);
+  const heroDotRef = useRef<HTMLElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const placeInputRef = useRef<HTMLInputElement>(null);
   const bodyInputRef = useRef<HTMLTextAreaElement>(null);
@@ -1543,41 +1906,47 @@ export function App() {
   const photoPickRef = useRef<HTMLLabelElement>(null);
   const sourceInputRef = useRef<HTMLInputElement>(null);
   const createSheetRef = useRef<HTMLFormElement>(null);
+  const createScrollRef = useRef<HTMLDivElement>(null);
   const createClosingRef = useRef(false);
   const createSettleTimer = useRef<number | undefined>(undefined);
   const createCloseCleanupRef = useRef<(() => void) | null>(null);
   const createCloseDoneRef = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
-    if (createOpen && createSheetRef.current) {
-      createSheetRef.current.scrollTop = 0;
+    if (createOpen) {
+      if (createSheetRef.current) createSheetRef.current.scrollTop = 0;
+      if (createScrollRef.current) createScrollRef.current.scrollTop = 0;
     }
   }, [createOpen]);
 
   const feed = useQuery({
     queryKey: ["feed", token],
     queryFn: () => api.listFeed({ token }),
-    // One shared database: poll so a post another visitor creates or
-    // deletes reaches this open page without a manual reload.
-    refetchInterval: 30_000,
+    // The numbers are truly live on the open page: one shared
+    // database, checked every 20 seconds while the page is visible
+    // and again at once when the tab becomes visible or the window
+    // regains focus, so a post the discovery bot or another visitor
+    // adds raises the hero count, the About counts, and every filter
+    // count without a manual reload. Polling pauses while the tab is
+    // hidden. A failed check keeps the last correct data on screen
+    // and the next check tries again; the count never falls back to
+    // the curated-only number.
+    refetchInterval: 20_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    retry: 4,
   });
   const data = feed.data;
-  // The statistics indicator is tied to the feed query itself, not
-  // decoration: LIVE only after a successful load, and PAUSED before
-  // the first success, while a refresh attempt is failing, after the
-  // latest refresh failed, or while fetching is paused offline. The
-  // 30-second refetch above returns it to LIVE on the next success.
-  const statisticsLive =
-    feed.dataUpdatedAt > 0 &&
-    feed.failureCount === 0 &&
-    feed.errorUpdatedAt <= feed.dataUpdatedAt &&
-    feed.fetchStatus !== "paused";
   // Live visitor reels are shared with every visitor, account or not.
   // The periodic refetch also lets the server delete a reel the moment
   // its 24 hours are over, even while this page stays open.
   const reelsQuery = useQuery({
     queryKey: ["reels", token],
     queryFn: () => api.listReels({ token }),
-    refetchInterval: 30_000,
+    refetchInterval: 20_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
   const reelData = reelsQuery.data;
   const liveReels = useMemo(
@@ -1622,9 +1991,7 @@ export function App() {
     for (const post of [...(data?.posts ?? []), ...extraPosts]) {
       byKey.set(`post:${post.id}`, visitorStory(post));
     }
-    return [...byKey.values()].sort(
-      (a, b) => b.sortMs - a.sortMs || a.idNum - b.idNum,
-    );
+    return [...byKey.values()].sort(compareFeedStories);
   }, [data, extraPosts]);
   const storyByKey = useMemo(
     () => new Map(stories.map((story) => [story.key, story])),
@@ -1641,6 +2008,7 @@ export function App() {
     kind: "curated" | "post";
     idNum: number;
     sortMs: number;
+    newsSortMs: number;
     dateKey: string;
     countryKey: string;
     countryEn: string;
@@ -1657,7 +2025,8 @@ export function App() {
       kind: story.kind,
       idNum: story.idNum,
       sortMs: story.sortMs,
-      dateKey: new Date(story.sortMs).toISOString().slice(0, 10),
+      newsSortMs: story.newsSortMs,
+      dateKey: story.postedDateKey ?? "",
       countryKey: story.countryKey,
       countryEn: story.countryEn,
       countryId: story.countryId,
@@ -1665,6 +2034,7 @@ export function App() {
       sourceUrl: story.sourceUrl,
       titleEn: story.titleEn,
       titleId: story.titleId,
+      originKind: "curated" as const,
       searchText: [
         story.titleEn, story.titleId, story.summaryEn, story.summaryId,
         story.placeEn, story.placeId, story.sourceName, story.cat,
@@ -1675,33 +2045,76 @@ export function App() {
         .join(" ")
         .toLowerCase(),
     }));
-    const visitorEntries = (data?.calendarPosts ?? []).map((post) => ({
-      key: `post:${post.id}`,
-      kind: "post" as const,
-      idNum: post.id,
-      sortMs: new Date(post.createdAt).getTime(),
-      dateKey: jakartaDateKey(new Date(post.createdAt)),
-      countryKey: post.countryKey,
-      countryEn: post.countryEn,
-      countryId: post.countryId,
-      sourceName: post.authorName ?? "",
-      sourceUrl: post.sourceUrl,
-      titleEn: post.title,
-      titleId: post.title,
-      searchText: [
-        post.title, post.body, post.place, post.sourceUrl ?? "",
-        STR.en.cats.yours, STR.id.cats.yours,
-        post.countryEn, post.countryId, post.countryCode,
-      ]
-        .join(" ")
-        .toLowerCase(),
-    }));
-    return [...visitorEntries, ...curatedEntries].sort(
-      (a, b) => b.sortMs - a.sortMs || a.idNum - b.idNum,
-    );
+    const visitorEntries = (data?.calendarPosts ?? []).map((post) => {
+      const isAuto = post.originKind === "auto";
+      const postedMoment = new Date(post.createdAt);
+      const newsMoment = post.storyDate ? new Date(post.storyDate) : postedMoment;
+      return {
+        key: `post:${post.id}`,
+        kind: "post" as const,
+        idNum: post.id,
+        sortMs: postedMoment.getTime(),
+        newsSortMs: newsMoment.getTime(),
+        dateKey: jakartaDateKey(postedMoment),
+        countryKey: post.countryKey,
+        countryEn: post.countryEn,
+        countryId: post.countryId,
+        sourceName: isAuto ? post.publisher ?? post.authorName ?? "" : post.authorName ?? "",
+        sourceUrl: post.sourceUrl,
+        titleEn: post.titleEn ?? post.title,
+        titleId: post.titleId ?? post.title,
+        originKind: isAuto ? "auto" as const : "visitor" as const,
+        searchText: [
+          post.titleEn ?? post.title, post.titleId ?? "",
+          post.bodyEn ?? post.body, post.bodyId ?? "",
+          post.placeEn ?? post.place, post.placeId ?? "",
+          post.sourceUrl ?? "", post.publisher ?? "",
+          isAuto ? "automatically discovered ditemukan otomatis" : visitorHashtagSearchText(post.body),
+          post.category ? `${STR.en.cats[post.category] ?? ""} ${STR.id.cats[post.category] ?? ""}` : `${STR.en.cats.yours} ${STR.id.cats.yours}`,
+          post.countryEn, post.countryId, post.countryCode,
+        ]
+          .join(" ")
+          .toLowerCase(),
+      };
+    });
+    return [...visitorEntries, ...curatedEntries].sort(compareFeedStories);
   }, [data]);
   const totalStories = feedEntries.length;
-  const visitorPostCount = data?.calendarPosts.length ?? 0;
+  // Correct first paint: the Worker counts every permanent post in
+  // the shared database (automatically discovered and visitor posts
+  // alike) and writes curated + posts into the page head, so the
+  // hero never opens on the curated-only 36 while the first feed
+  // check is still travelling or has failed once. Once feed data is
+  // here the live index above is the count, and it keeps rising on
+  // the open page through the 20-second checks.
+  const serverFeedTotal = useMemo(() => {
+    const raw = document
+      .querySelector('meta[name="gnf-feed-total"]')
+      ?.getAttribute("content");
+    const parsed = raw ? Number(raw) : NaN;
+    return Number.isInteger(parsed) && parsed >= CURATED.length
+      ? parsed
+      : null;
+  }, []);
+  const heroTotalStories = data ? totalStories : serverFeedTotal;
+  // A brief green glow when the live hero number changes on the open
+  // page, then back to normal. The number itself never blinks; only
+  // the dot beside LIVE pulses continuously.
+  const [heroCountChanged, setHeroCountChanged] = useState(false);
+  const heroTotalRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (heroTotalStories === null) return;
+    const previous = heroTotalRef.current;
+    heroTotalRef.current = heroTotalStories;
+    if (previous === null || previous === heroTotalStories) return;
+    setHeroCountChanged(true);
+    const timer = window.setTimeout(() => setHeroCountChanged(false), 1400);
+    return () => window.clearTimeout(timer);
+  }, [heroTotalStories]);
+  const visitorPostCount =
+    data?.calendarPosts.filter((post) => post.originKind !== "auto").length ?? 0;
+  const autoPostCount =
+    data?.calendarPosts.filter((post) => post.originKind === "auto").length ?? 0;
 
   // Unique story addresses: opening a permanent feed story puts its
   // /story/... address in the bar, a direct visit to that address
@@ -1720,7 +2133,7 @@ export function App() {
     setDetail(null);
     if (window.location.pathname.startsWith("/story/")) {
       if (wasPushed) window.history.back();
-      else window.history.replaceState(null, "", "/");
+      else window.history.replaceState(null, "", HOME_PATH);
     }
   }
   useEffect(() => {
@@ -1743,7 +2156,7 @@ export function App() {
           // story left on screen.
           detailPushedRef.current = false;
           setDetail(null);
-          window.history.replaceState(null, "", "/");
+          window.history.replaceState(null, "", HOME_PATH);
         }
       } else {
         detailPushedRef.current = false;
@@ -1943,6 +2356,95 @@ export function App() {
   );
   const missingVisibleCount = visibleEntries.length - visible.length;
 
+  // Foto-cepat experiment only. The first three visible cards load
+  // eagerly in renderPost; the next six are prefetched one by one
+  // while the browser is idle (a single photo over about 600 KB is
+  // left to the early-distance observer below so one huge photo does
+  // not burden the first opening), and every later card starts its
+  // sharp photo 2400 px before it reaches the screen. Filter or
+  // order changes rerun this with the list actually shown.
+  useEffect(() => {
+    if (!FOTO_CEPAT) return;
+    let cancelled = false;
+    const queue = visible
+      .slice(3, 9)
+      .map((story) => experimentPhotoUrl(story))
+      // Story 31's experiment photo is about 949 KB even after
+      // compression at unchanged dimensions; it loads through the
+      // early-distance observer instead of the idle queue.
+      .filter(
+        (url) =>
+          url &&
+          !url.endsWith("/exp/story-31.webp") &&
+          !expPrefetchedRef.current.has(url),
+      );
+    const prefetch = async () => {
+      for (const url of queue) {
+        if (cancelled) return;
+        expPrefetchedRef.current.add(url);
+        await new Promise<void>((resolve) => {
+          const img = new Image();
+          img.fetchPriority = "low";
+          const done = () => resolve();
+          img.onload = done;
+          img.onerror = done;
+          window.setTimeout(done, 20000);
+          img.src = url;
+        });
+      }
+    };
+    let idleId = 0;
+    let timerId = 0;
+    if ("requestIdleCallback" in window) {
+      idleId = window.requestIdleCallback(() => void prefetch(), {
+        timeout: 2500,
+      });
+    } else {
+      timerId = globalThis.setTimeout(() => void prefetch(), 1200);
+    }
+    const observer =
+      "IntersectionObserver" in window
+        ? new IntersectionObserver(
+            (entries) => {
+              const keys = entries
+                .filter((entry) => entry.isIntersecting)
+                .map((entry) =>
+                  (entry.target as HTMLElement).dataset.expKey ?? "",
+                )
+                .filter(Boolean);
+              if (!keys.length) return;
+              setExpNearPhotos((previous) => {
+                const next = new Set(previous);
+                let changed = false;
+                for (const key of keys) {
+                  if (!next.has(key)) {
+                    next.add(key);
+                    changed = true;
+                  }
+                }
+                return changed ? next : previous;
+              });
+            },
+            { rootMargin: "2400px 0px 2400px 0px" },
+          )
+        : null;
+    if (observer) {
+      document
+        .querySelectorAll<HTMLElement>("[data-exp-key]")
+        .forEach((node) => observer.observe(node));
+    } else {
+      setExpNearPhotos(new Set(visible.map((story) => story.key)));
+    }
+    return () => {
+      cancelled = true;
+      if (idleId && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timerId) window.clearTimeout(timerId);
+      observer?.disconnect();
+    };
+  }, [visible]);
+
   const likedStories = useMemo(
     () =>
       feedEntries
@@ -2054,17 +2556,22 @@ export function App() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  // Orbit: pause off-screen, one turn then still.
+  // Orbit and ticker: pause off-screen, so no animation behind or
+  // far from the current scroll position steals frames (Muiz,
+  // 25 Dec 2026: the whole home page ghosted and was not smooth).
   useEffect(() => {
-    const orbit = orbitRef.current;
-    if (!orbit || !("IntersectionObserver" in window)) return;
+    if (!("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver(
       (entries) => {
-        orbit.classList.toggle("motion-paused", !entries[0]?.isIntersecting);
+        for (const entry of entries) {
+          entry.target.classList.toggle("motion-paused", !entry.isIntersecting);
+        }
       },
       { threshold: 0.05 },
     );
-    io.observe(orbit);
+    if (orbitRef.current) io.observe(orbitRef.current);
+    if (tickerRef.current) io.observe(tickerRef.current);
+    if (heroDotRef.current) io.observe(heroDotRef.current);
     return () => io.disconnect();
   }, [page]);
 
@@ -2098,7 +2605,7 @@ export function App() {
       if (detail?.key === key) setDetail(null);
       if (window.location.pathname === `/story/post-${id}`) {
         detailPushedRef.current = false;
-        window.history.replaceState(null, "", "/");
+        window.history.replaceState(null, "", HOME_PATH);
       }
       if (commentStory?.key === key) setCommentStory(null);
       if (shareStoryState?.key === key) setShareStoryState(null);
@@ -2337,6 +2844,7 @@ export function App() {
 
   function authorLabel(story: Story): string {
     if (story.kind === "curated") return story.sourceName;
+    if (story.originKind === "auto") return story.publisher ?? story.sourceName;
     if (isMine(story)) return t.you;
     if (story.authorName) return story.authorName;
     if (story.authorKind === "owner") return hostName ?? t.owner;
@@ -2359,6 +2867,9 @@ export function App() {
       .filter(Boolean);
   }
   function storyPlace(story: Story): string {
+    if (story.originKind === "auto") {
+      return lang === "id" ? story.placeId : story.placeEn;
+    }
     return story.kind === "post"
       ? story.placeEn
       : lang === "id"
@@ -2366,11 +2877,18 @@ export function App() {
         : story.placeEn;
   }
   function storyDate(story: Story): string {
-    const value = lang === "id" ? story.dateId : story.dateEn;
-    return value || t.justNow;
+    return lang === "id" ? story.dateId : story.dateEn;
   }
+  function postedDate(story: Story): string {
+    return story.postedDateKey
+      ? formatPostedDateKey(story.postedDateKey, lang)
+      : "";
+  }
+  // Second card label is the region, automatic from the country of
+  // origin for curated and visitor cards alike (Muiz, 25 Dec 2026:
+  // bot decides the category, region follows the country). The
+  // country itself stays on the place line of the card.
   function countryLabel(story: Story): string {
-    if (story.kind === "post") return lang === "id" ? story.countryId : story.countryEn;
     return t.regions[story.region] ?? story.region;
   }
   function posterFor(story: Story): { big: string; sub: string } {
@@ -2381,9 +2899,13 @@ export function App() {
           ? lang === "id"
             ? "kabar baik dari kamu"
             : "good news from you"
-          : lang === "id"
-            ? "kabar baik dari pengunjung"
-            : "good news from a visitor",
+          : story.originKind === "auto"
+            ? lang === "id"
+              ? "kabar baik ditemukan otomatis"
+              : "good news, automatically discovered"
+            : lang === "id"
+              ? "kabar baik dari pengunjung"
+              : "good news from a visitor",
       };
     }
     return {
@@ -2481,9 +3003,12 @@ export function App() {
       idNum: reel.id,
       postId: null,
       region: reel.region,
-      cat: "yours",
+      cat: botCategory(reel.category),
       color: "#e0f661",
       sortMs: new Date(reel.createdAt).getTime(),
+      newsSortMs: new Date(reel.createdAt).getTime(),
+      postedMs: new Date(reel.createdAt).getTime(),
+      postedDateKey: jakartaDateKey(new Date(reel.createdAt)),
       dateEn: "",
       dateId: "",
       placeEn: reel.place,
@@ -2498,7 +3023,7 @@ export function App() {
       sourceUrl: reel.sourceUrl,
       sharePath: null,
       photoUrl: reel.photoUrl,
-      photoCredit: "",
+      photoCredit: reel.photoCredit ?? "",
       posterBig: "",
       posterSubEn: "",
       posterSubId: "",
@@ -2509,6 +3034,8 @@ export function App() {
       authorName: reel.authorName,
       authorKind: reel.authorKind,
       canDelete: false,
+      originKind: "visitor",
+      publisher: null,
     };
   }
 
@@ -2570,6 +3097,109 @@ export function App() {
     setCountryOpen(false);
     setPage("home");
     if (scroll) window.setTimeout(scrollToFeed, 40);
+  }
+
+  // Bottom navigation first-tap responsiveness (Muiz, 25 Dec 2026:
+  // the buttons felt unresponsive on the first tap and seemed to need
+  // two taps). Exact-centre taps already worked; what the browser
+  // silently cancels is a thumb tap that rolls a little before release
+  // (measured locally: a 16-28px roll turned the tap into a small page
+  // scroll and no click ever fired), and the buttons gave no press
+  // feedback at all, so a cancelled or slow tap looked dead. The nav
+  // buttons therefore act on pointer release with a small movement
+  // tolerance, the click that follows a handled release is suppressed
+  // so one touch never acts twice, and CSS gives instant :active
+  // feedback with touch-action:none so the browser cannot steal the
+  // gesture for scrolling. Keyboard activation still arrives as a
+  // plain click and works unchanged. A press held longer than 700ms
+  // or slid more than 44px is treated as a deliberate slide-off and
+  // does nothing.
+  const navPressStartRef = useRef<{
+    id: string;
+    x: number;
+    y: number;
+    t: number;
+  } | null>(null);
+  const navHandledAtRef = useRef(0);
+  function navPress(id: string, action: () => void) {
+    return {
+      onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        navPressStartRef.current = {
+          id,
+          x: event.clientX,
+          y: event.clientY,
+          t: performance.now(),
+        };
+      },
+      onPointerUp: (event: ReactPointerEvent<HTMLButtonElement>) => {
+        const start = navPressStartRef.current;
+        navPressStartRef.current = null;
+        if (!start || start.id !== id) return;
+        // The click that follows this release is always suppressed:
+        // either the release already acted, or the press was a long
+        // press / slide-off that must not act through the click.
+        navHandledAtRef.current = performance.now();
+        if (performance.now() - start.t > 700) return;
+        if (
+          Math.hypot(event.clientX - start.x, event.clientY - start.y) > 44
+        )
+          return;
+        action();
+      },
+      onPointerCancel: () => {
+        navPressStartRef.current = null;
+      },
+      onClick: () => {
+        if (performance.now() - navHandledAtRef.current < 400) return;
+        action();
+      },
+    };
+  }
+
+  // Read story grab handle: drag down past the threshold (or flick)
+  // closes instantly with no closing animation; a short drag settles
+  // back. Only the sheet transform moves during the drag.
+  function onDetailGrabPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!detailSheetRef.current) return;
+    detailDragRef.current = {
+      startY: event.clientY,
+      dy: 0,
+      lastY: event.clientY,
+      lastT: event.timeStamp,
+      velocity: 0,
+    };
+    setDetailDragging(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function onDetailGrabPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = detailDragRef.current;
+    const sheet = detailSheetRef.current;
+    if (!drag || !sheet) return;
+    const dt = Math.max(1, event.timeStamp - drag.lastT);
+    drag.velocity = (event.clientY - drag.lastY) / dt;
+    drag.lastY = event.clientY;
+    drag.lastT = event.timeStamp;
+    drag.dy = Math.max(0, event.clientY - drag.startY);
+    sheet.style.transform = `translateY(${drag.dy}px)`;
+  }
+  function onDetailGrabPointerEnd(
+    cancelled: boolean,
+    event: ReactPointerEvent<HTMLDivElement>,
+  ) {
+    const drag = detailDragRef.current;
+    detailDragRef.current = null;
+    setDetailDragging(false);
+    const sheet = detailSheetRef.current;
+    if (!drag) return;
+    const velocity = event.timeStamp - drag.lastT > 80 ? 0 : drag.velocity;
+    if (!cancelled && (drag.dy > 110 || (drag.dy > 40 && velocity > 0.6))) {
+      // Instant close: no slide-out, no fade, panel gone this frame.
+      if (sheet) sheet.style.transform = "";
+      closeDetail();
+      return;
+    }
+    if (sheet) sheet.style.transform = "";
   }
 
   function showPage(next: Page) {
@@ -2710,6 +3340,8 @@ export function App() {
     createCloseDoneRef.current = null;
     createClosingRef.current = false;
     const sheet = createSheetRef.current;
+    if (createScrollRef.current) createScrollRef.current.scrollTop = 0;
+    document.body.classList.add("create-form-open");
     if (sheet) {
       sheet.scrollTop = 0;
       sheet.classList.remove("create-sheet-dragging");
@@ -2731,36 +3363,46 @@ export function App() {
   // window scroll events never fire while the feed moves inside that
   // root. Reading the window was the root cause of the ghost cards —
   // covering progress was always computed for scroll position 0, so
-  // covered cards were never shrunk, dimmed, hidden, or made
+  // covered cards were never shrunk, hidden, or made
   // untappable. The stack therefore reads and listens to the element
   // that actually scrolls.
   // Scroll mechanism: one source of truth. layoutStack measures each
-  // card's natural position and height once and pins EVERY card at
-  // one shared sticky top, derived from the tallest card in the
-  // visible list; updateStack then derives the covered card's
-  // shrink, dim, and covered state purely from the current scroll
+  // card's natural position and height once and pins EVERY card
+  // by one shared sticky bottom (per-card top = sharedBottom -
+  // height, so every pinned bottom edge and black button stops
+  // on the same screen line; see layoutStack); updateStack then
+  // derives the covered card's
+  // shrink and covered state purely from the current scroll
   // position. This is the geometry Muiz chose again on 24 Dec 2026:
   // the effect as it was that morning at 08.00 WIB, where the old
-  // card stays pinned behind at the shared top, full width, while
+  // card stays pinned behind at the shared bottom, full width, while
   // the next card rises over it like a sheet with a long overlap —
   // summary, hashtags, and Like/Comment/Share stay visible above
-  // the covering card, and scrolling back up lowers the covering
-  // card so Read story / Read at the source show again. The covered
-  // card shrinks from its centre-top origin to scale 0.945 and dims
-  // under a 0.42 black overlay, and hides at 98.5% covered. A
+  // the covering card during that rise, and scrolling back up
+  // lowers the covering card so Read story / Read at the source
+  // show again. The covered card shrinks from its centre-top
+  // origin to scale 0.945 and, per Muiz on 25 Dec 2026, disappears
+  // completely once covered — the moment the covering card pins,
+  // its top reaches the covered card's top, or covering reaches
+  // 98.5% — and reappears in order when scrolled back, so older
+  // cards never pile up behind the active card. It does not dim: Muiz tried the
+  // no-dim experiment on 25 Dec 2026, judged it better without
+  // the gradual black overlay, and ordered it permanent for
+  // every visitor with the shrink kept, so there is no dim
+  // layer and no per-frame opacity write at all. A
   // bottom-aligned per-card pin with the covered card clipped at
   // the covering card's top edge was tried at 11.56 and Muiz
   // rejected it: it killed the long overlap. What is NOT restored
   // is the 08.00 code's defects: it toggled will-change on exactly
-  // when covering started and dimmed through a CSS variable, which
-  // repainted a frame behind the scroll on Muiz's phone and showed
-  // the covered card's text doubled and jumping; and a taller card
-  // behind a shorter one protruded below the shorter card's bottom
-  // edge, its dim painting a dark strip into the gap. Here the
-  // card's compositor layer is prepared well before covering starts
-  // (the stack-ready class, only for the two or three cards near
-  // the pin), scale and overlay opacity are compositor properties
-  // on that prepared layer, and a covered card is clipped ONLY
+  // when covering started, which repainted a frame behind the
+  // scroll on Muiz's phone and showed the covered card's text
+  // doubled and jumping; and a taller card behind a shorter one
+  // protruded below the shorter card's bottom edge, painting a
+  // dark strip into the gap. Here the card's compositor layer is
+  // prepared well before covering starts (the stack-ready class,
+  // only for the two or three cards near the pin), scale is a
+  // compositor property on that prepared layer, and a covered
+  // card is clipped ONLY
   // below its direct covering card's bottom edge — never at the
   // covering card's top edge — so the long overlap above that edge
   // behaves exactly as at 08.00 while nothing paints into the gap
@@ -2768,7 +3410,7 @@ export function App() {
   // that bottom edge, behind the covering card where it cannot be
   // seen: on Muiz's phone the compositor scrolls ahead of the main
   // thread, so a clip computed for the exact bottom edge was
-  // applied one frame late and the covered card's dimmed "Read at
+  // applied one frame late and the covered card's "Read at
   // the source" button painted as a second strip in the gap
   // (17.5px in his 24 Dec 2026 22.35 WIB screenshot, reproduced
   // locally as 17.75px of protrusion one frame behind the scroll
@@ -2783,7 +3425,6 @@ export function App() {
   // nor be tapped.
   interface StackCard {
     el: HTMLElement;
-    dim: HTMLElement | null;
     top: number;
     h: number;
     docTop: number;
@@ -2791,19 +3432,24 @@ export function App() {
     // compares against these instead of reading styles back from
     // the DOM for every card on every frame: those reads, repeated
     // for the whole list inside the scroll handler, cost main-
-    // thread time on Muiz's phone, frames were missed while the
-    // covering card kept moving on the compositor, and the dim
-    // then caught up in one larger step — the darkening looked
-    // broken/pulsing ("patah-patah", 24 Dec 2026). Cards far from
-    // the stack whose desired state already matches the cache are
-    // not touched at all.
+    // thread time on Muiz's phone and frames were missed while
+    // the covering card kept moving on the compositor. Cards far
+    // from the stack whose desired state already matches the
+    // cache are not touched at all.
     wTransform: string;
     wScale: number;
-    wDim: number;
+    wFilter: string;
     wClip: string;
     wVisibility: string;
     wPointerEvents: string;
     wReady: boolean;
+    // Latched once this card is fully covered. While latched the
+    // card stays painted behind its covering card, clipped at the
+    // covering card's pinned top edge, instead of being removed
+    // with visibility:hidden — see the white-gap note in
+    // updateStack. Cleared when the reveal on the way back up has
+    // opened the clip to this card's own top edge again.
+    coveredLatch: boolean;
   }
   const stackMeta = useRef<StackCard[]>([]);
   // Scroll position the stack state was last applied for. The
@@ -2922,6 +3568,34 @@ export function App() {
     if (!force && y === stackLastY.current) return;
     stackLastY.current = y;
     const viewH = stackLayoutH.current || window.innerHeight;
+    // Far below the feed (black band / FAQ / closing card), the
+    // whole sticky card stack is above the viewport: hiding the
+    // list container lets the compositor skip its 37 sticky
+    // layers while those sections scroll. The buffer is a full
+    // viewport, so scrolling back up repaints the stack long
+    // before any card can enter the screen; geometry, order and
+    // the cover behaviour are untouched.
+    const feedEl = feedListRef.current;
+    if (feedEl && stackEndTop.current !== null) {
+      const offscreen = y > stackEndTop.current + viewH;
+      if (offscreen !== feedEl.classList.contains("stack-offscreen")) {
+        feedEl.classList.toggle("stack-offscreen", offscreen);
+        if (offscreen) {
+          // content-visibility:auto with the measured height as
+          // intrinsic size: the browser skips rendering the whole
+          // sticky stack while it is far above the viewport (the
+          // black band / FAQ / closing-card scroll), and the page
+          // height and scroll place do not move. Measured locally
+          // at CPU 8x, idle frame gap at the FAQ fell from about
+          // 333ms to 16.7ms; visibility:hidden alone did not help.
+          feedEl.style.containIntrinsicSize = `auto ${feedEl.offsetHeight}px`;
+          feedEl.style.contentVisibility = "auto";
+        } else {
+          feedEl.style.contentVisibility = "";
+          feedEl.style.containIntrinsicSize = "";
+        }
+      }
+    }
     // First pass: covering progress for every card, purely from the
     // scroll position, with the 08.00 formula. Every card pins at
     // the same shared top (m.top is identical for the whole list);
@@ -2946,8 +3620,21 @@ export function App() {
       let p = 0;
       let nextTop = Number.POSITIVE_INFINITY;
       if (nextDocTop !== null && m.h > 0) {
-        nextTop = next ? Math.max(m.top, nextDocTop - y) : nextDocTop - y;
-        p = Math.max(0, Math.min(1, (m.top + m.h - nextTop) / m.h));
+        nextTop = next ? Math.max(next.top, nextDocTop - y) : nextDocTop - y;
+        const nextPinTop = next ? next.top : m.top;
+        const coverTravel = m.top + m.h - nextPinTop;
+        // The covering journey itself is the denominator on
+        // every viewport: progress is 0 when the covering top
+        // reaches this card's pinned bottom line and 1 when the
+        // covering card pins (or the end card's top reaches this
+        // card's top), so the shrink reaches exactly 0.945 at
+        // the moment the covered card disappears, taller or
+        // shorter than its covering card. The previous
+        // denominator (this card's own height) stopped at
+        // scale 0.955 on transitions where the covering card
+        // was shorter, measured 25 Dec 2026.
+        const denom = Math.max(1, coverTravel);
+        p = Math.max(0, Math.min(1, (m.top + m.h - nextTop) / denom));
       }
       progress.push(p);
       nextTops.push(nextTop);
@@ -2957,12 +3644,17 @@ export function App() {
       if (!m) continue;
       const p = progress[i] ?? 0;
       const covered = p >= 0.985;
-      const scale = 1 - 0.055 * p;
+      // No zoom in either direction (Muiz, 25 Dec 2026: "Hilangkan
+      // saja Muse efek zoom nya", "Zoom in zoom out"): the covered
+      // card keeps scale 1 while being covered and while being
+      // revealed again, so its content neither shrinks away nor
+      // grows back. It is only covered by the next sheet.
+      const scale = 1;
       // Anti-dark-strip clip, and nothing more: if this card is
       // taller than the card directly covering it, its bottom can
       // protrude below the covering card's bottom edge into the
-      // gap before the following card, where its dim overlay and
-      // dimmed "Read at the source" button read as a second strip
+      // gap before the following card, where its
+      // "Read at the source" button read as a second strip
       // on Muiz's phone (the gap below the blue LCA1 card, 24 Dec
       // 2026 22.35 WIB, on almost every card while scrolling
       // slowly). At rest the exact clip was already correct
@@ -2984,8 +3676,8 @@ export function App() {
       let clipBottom = 0;
       const next = meta[i + 1];
       const nextTop = nextTops[i] ?? Number.POSITIVE_INFINITY;
-      if (next && p > 0 && !covered && Number.isFinite(nextTop)) {
-        const nextScale = 1 - 0.055 * (progress[i + 1] ?? 0);
+      if (next && p > 0 && Number.isFinite(nextTop)) {
+        const nextScale = 1;
         const coverBottom = nextTop + next.h * nextScale;
         const ownTop = Math.max(m.top, m.docTop - y);
         clipBottom = Math.max(
@@ -2993,60 +3685,157 @@ export function App() {
           Math.min(m.h, m.h - (coverBottom - 72 - ownTop) / scale),
         );
       }
-      // Backstop hide, independent of clip-path painting: once the
-      // covering card's top edge is above the viewport, the only
-      // part of this card not behind the covering card is the
-      // sliver above that edge, already off-screen, so hiding the
-      // card removes nothing visible; scrolling back unhides it
-      // while that sliver is still under the header capsule. This
-      // state is reached hundreds of pixels of scroll before the
-      // gap state Muiz circled, so even a frame of lag cannot
-      // leave the strip painted. While the covering card's top
-      // edge is still on screen the card is never hidden here, so
-      // the visible long overlap is preserved exactly.
-      const hiddenBehind =
-        covered || (next !== undefined && p > 0 && nextTop <= 0);
-      // Prepare the compositor layer long before covering starts:
-      // from one and a half viewports before the card pins until
-      // half a viewport after it is covered. Toggling will-change
-      // at the moment covering began was one of the 08.00 defects;
-      // here nothing about the layer changes while the card is
-      // shrinking or dimming, and only the cards near the pin carry
-      // a layer, never all 36 at once. Covering itself starts one
-      // card-gap after the pin, so the layer is always ready first.
+      // Covered state. Muiz, 25 Dec 2026: "Kartu lama harus
+      // hilang sepenuhnya saat tertutup" — and when scrolled back
+      // it is there again, with no older layers stacked behind
+      // the active card (measured before that fix on his tall
+      // desktop viewport, about 980x1880: 26 of 36 active
+      // positions with two or more older layers, up to 14, the
+      // worst strip 223px above the active card, because the
+      // covering card pins below the viewport top and a shorter
+      // covering card never reached 98.5% progress). A card is
+      // therefore covered the moment its covering card reaches
+      // its pin (nextTop at next.top) or its top edge reaches
+      // this card's top edge, whichever comes first.
+      //
+      // How it disappears changed later the same day. Removing it
+      // with visibility:hidden at the pin made scrolling back up
+      // show a beat of empty page background — Muiz's numbered
+      // screenshots: 1 the green UNICEF Kenya card active, 2 a
+      // large empty white area above it, 3 the blue Cambodia card
+      // finally appearing above it; he confirmed it happens on
+      // every card. The covering card descends on the compositor
+      // with the finger while this card stays hidden until the
+      // main thread's next animation frame unhides and repaints
+      // it, so the space the covering card opens shows background
+      // first and the old card arrives late. Measured with the
+      // animation frame held back one lag distance: at 54px of
+      // lag on his desktop viewport 16 of 35 transitions showed
+      // white, up to 26.3px; at 300px of lag (a fast fling whose
+      // repaint lands late) 35 of 35 showed white, up to
+      // 272.3px, and on the phone 25 of 35, up to 187.4px, the
+      // blue-to-Kenya transition 150.5px.
+      //
+      // So a covered card is no longer removed. It latches
+      // covered and stays painted behind its covering card,
+      // clipped at the covering card's pinned top edge: above
+      // that edge nothing of it can show (no stacked strip, the
+      // card has still disappeared completely), and below it the
+      // opaque covering card hides it. When the covering card
+      // descends on the way back up, the band it opens above its
+      // top edge is already filled by this card's painted body in
+      // the same frame, however far the main thread lags — stage
+      // 1 goes straight to stage 3, with no white stage 2. The
+      // clip edge then travels up to this card's own top edge
+      // over the first 48px of descent (faster when the covered
+      // sliver was taller), so the card's header is fully
+      // revealed almost immediately, and the latch clears. The
+      // 98.5% state still only ends the last card under the
+      // non-sticky end card, which keeps the old visibility hide:
+      // the end card is shorter than the last card, so a painted
+      // last card would show below it.
+      const coveringPinned =
+        next !== undefined && p > 0 && nextTop <= next.top + 0.5;
+      const coveringTopReached =
+        p > 0 && Number.isFinite(nextTop) && nextTop <= m.top + 0.5;
+      const coveredNow =
+        coveringPinned ||
+        coveringTopReached ||
+        (next !== undefined && p > 0 && nextTop <= 0);
+      if (next !== undefined && coveredNow) m.coveredLatch = true;
+      if (p <= 0) m.coveredLatch = false;
+      const descent =
+        next !== undefined && Number.isFinite(nextTop)
+          ? Math.max(0, nextTop - next.top)
+          : 0;
+      const sliver =
+        next !== undefined ? Math.max(0, next.top - m.top) : 0;
+      let clipEdge = m.top;
+      if (m.coveredLatch && next !== undefined) {
+        const revealRate = Math.max(3, sliver / 48);
+        clipEdge = Math.max(m.top, next.top - revealRate * descent);
+        if (descent > 0 && clipEdge <= m.top + 0.5) {
+          m.coveredLatch = false;
+          clipEdge = m.top;
+        }
+      }
+      const ownTopNow = Math.max(m.top, m.docTop - y);
+      const clipTop = m.coveredLatch
+        ? Math.max(0, (clipEdge - ownTopNow) / scale)
+        : 0;
+      // Far past the cover point the latched card is finally
+      // removed with visibility:hidden, so only the cards near
+      // the active one stay painted and clipped, never all 36.
+      // The boundary sits a good half viewport of scroll past
+      // the cover end: scrolling back up, the card is repainted
+      // (still clipped behind its pinned covering card, so the
+      // repaint itself shows nothing) that whole distance before
+      // the covering card can start descending and reveal it.
       const pinY = m.docTop - m.top;
       const nextDocTop = next ? next.docTop : stackEndTop.current;
       const coverEndY =
         nextDocTop !== null
           ? nextDocTop - (m.top + 0.015 * m.h)
           : pinY + m.h;
-      const ready = y >= pinY - viewH * 1.5 && y <= coverEndY + viewH * 0.5;
+      const farDistance = Math.min(960, Math.max(420, viewH * 0.6));
+      const farHidden =
+        next !== undefined && y > coverEndY + farDistance;
+      const hiddenBehind =
+        next === undefined ? covered || coveredNow : farHidden;
+      // Prepare the compositor layer long before covering starts:
+      // from one and a half viewports before the card pins until
+      // it is far-hidden after covering. Toggling will-change
+      // at the moment covering began was one of the 08.00 defects;
+      // here nothing about the layer changes while the card is
+      // shrinking, and only the cards near the pin carry
+      // a layer, never all 36 at once. Covering itself starts one
+      // card-gap after the pin, so the layer is always ready first.
+      const ready = y >= pinY - viewH * 1.5 && y <= coverEndY + farDistance;
       if (m.wReady !== ready) {
         m.wReady = ready;
         m.el.classList.toggle("stack-ready", ready);
       }
-      // Scale and dim are written as continuous values with six
-      // decimals, never quantised. The dim used to be rounded to
-      // 0.005 steps (Math.round(0.42 * p * 200) / 200): only about
-      // 84 levels from clear to the 0.42 maximum, so on a slow
-      // scroll the old card held one darkness for ~11px of travel
-      // and then jumped to the next — Muiz saw the darkening (and
-      // the brightening on the way back up) as broken/pulsing on
-      // every card. At six decimals the dim moves by ~0.00046 per
-      // scroll pixel on a 915px card, in step with the scale, so
-      // both flow at the finger's rate in both directions. The
-      // maximum stays exactly 0.42 and the end scale 0.945.
+      // Scale is written as a continuous value with six
+      // decimals, never quantised, so the shrink moves in step
+      // with the finger's rate in both directions. The end scale
+      // stays exactly 0.945. There is no dim overlay and no
+      // per-frame opacity write (removed permanently at Muiz's
+      // order, 25 Dec 2026, after the no-dim experiment).
       const style = m.el.style;
-      if (ready || p > 0) {
-        if (Math.abs(scale - m.wScale) > 0.000001 || m.wTransform === "") {
-          m.wScale = scale;
-          m.wTransform = `scale(${scale.toFixed(6)})`;
-          style.transform = m.wTransform;
-        }
-      } else if (m.wTransform !== "") {
+      // No transform is ever written for the stack: scale stays 1
+      // in both scroll directions (no zoom out, no zoom in).
+      if (m.wTransform !== "") {
         m.wTransform = "";
         m.wScale = 1;
         style.transform = "";
+      }
+      // Colour-strength compensation, Muiz 25 Dec 2026: "warna
+      // kartu di belakang harus tetap sama pekatnya" — the card
+      // behind must stay as strong in colour as when active, on
+      // every card, while scrolling. Measured before this change
+      // on all 35 transitions at four viewport sizes, the covered
+      // card's background colour, opacity (1) and filter (none)
+      // never changed at all, and Muiz's own two screenshots of
+      // the orange Peru card, active and behind the blue
+      // Buddhistdoor card, carry the identical dominant pixel
+      // #fa8e67 in both: there is no residual dim layer, opacity
+      // or filter left to remove. The paler look is the smaller
+      // visible band of the shrunken card sitting against the
+      // pale covering card and the white page edges, plus motion.
+      // So the covered card's saturation rises with the same
+      // covering progress as the shrink, to saturate(1.08) at
+      // full cover, offsetting that perceived weakening; black
+      // text and white chips are unaffected by saturation. The
+      // value is written in 0.01 steps, at most nine writes per
+      // transition, and returns to no filter at all the moment
+      // the card is active again (p = 0), so the active card's
+      // colour is exactly its own colour, unchanged.
+      // Colour compensation removed together with the shrink it
+      // offset: the covered card keeps its own exact colour.
+      const filter = "";
+      if (m.wFilter !== filter) {
+        m.wFilter = filter;
+        style.filter = filter;
       }
       const visibility = hiddenBehind ? "hidden" : "";
       if (m.wVisibility !== visibility) {
@@ -3058,28 +3847,32 @@ export function App() {
         m.wPointerEvents = pointerEvents;
         style.pointerEvents = pointerEvents;
       }
-      // Clip only a real protrusion below the covering card (the
-      // 72px lag margin above its bottom edge included), rounded
-      // to 8px steps: the clip line is behind the covering card,
-      // so an 8px step is invisible, and writing clip-path only
-      // every 8px of scroll instead of every frame avoids the
-      // repaint cost that made the dim catch up in steps. A
-      // hidden card needs no clip; scrolling back recomputes it
-      // in the same frame that unhides the card.
+      // One clip-path carries both edges: the latched top clip at
+      // the covering card's pinned top edge (1px steps, it is the
+      // visible boundary against the covering card while the
+      // reveal travels) and the anti-strip bottom clip (8px
+      // steps: that line is behind the covering card, so a step
+      // is invisible, and writing it only every 8px of scroll
+      // avoids repaint cost). A far-hidden card needs no clip;
+      // scrolling back recomputes it in the same frame that
+      // repaints the card, still behind its covering card.
+      // Fractional clip edge, not whole pixels: after the shrink
+      // (which used to absorb the rounding) was removed, rounding
+      // the top clip to whole pixels either left up to 2.09px of
+      // page background at the very top edge on Muiz's tall
+      // desktop (round up) or a sub-pixel sliver of the covered
+      // card above its covering card (round down). A hundredth-
+      // pixel edge sits exactly on the covering card's top: no
+      // white line beyond the pin offset itself, no residue.
+      const clipTopPx = Math.round(clipTop * 100) / 100;
+      const clipBottomPx = Math.round(clipBottom / 8) * 8;
       const clipPath =
-        clipBottom > 0.5 && !hiddenBehind
-          ? `inset(0 0 ${Math.round(clipBottom / 8) * 8}px 0)`
+        (clipTopPx > 0 || clipBottomPx > 0) && !hiddenBehind
+          ? `inset(${clipTopPx}px 0 ${clipBottomPx}px 0)`
           : "";
       if (m.wClip !== clipPath) {
         m.wClip = clipPath;
         style.clipPath = clipPath;
-      }
-      if (m.dim) {
-        const dimOpacity = 0.42 * p;
-        if (Math.abs(dimOpacity - m.wDim) > 0.000001) {
-          m.wDim = dimOpacity;
-          m.dim.style.opacity = dimOpacity.toFixed(6);
-        }
       }
     }
   }, [scrollPosition]);
@@ -3107,9 +3900,8 @@ export function App() {
         card.style.visibility = "";
         card.style.pointerEvents = "";
         card.style.clipPath = "";
+        card.style.filter = "";
         card.classList.remove("stack-ready");
-        const dim = card.querySelector<HTMLElement>(".post-dim");
-        if (dim) dim.style.opacity = "0";
       }
       return;
     }
@@ -3152,9 +3944,8 @@ export function App() {
       card.style.visibility = "";
       card.style.pointerEvents = "";
       card.style.clipPath = "";
+        card.style.filter = "";
       card.classList.remove("stack-ready");
-      const dim = card.querySelector<HTMLElement>(".post-dim");
-      if (dim) dim.style.opacity = "0";
     }
     // Fractional used heights, not rounded offsetHeight: rounding each
     // card would accumulate into a stale position for the later cards.
@@ -3167,19 +3958,53 @@ export function App() {
     const margins = computed.map(
       (style) => parseFloat(style.marginBottom) || 0,
     );
-    // One shared sticky top for the whole visible list, exactly as
-    // at 08.00: the tallest card in the list decides how high every
-    // card pins, so even the tallest card's bottom edge stops
-    // botClear above the viewport bottom, clear of the floating
-    // bottom nav, and no card ever pins below the expanded header
-    // capsule. On a phone the shared top is usually negative: the
-    // pinned card's top sits above the viewport while its summary,
-    // hashtags, and actions stay visible behind the next card as
-    // that card rises over it — the long overlap Muiz asked to
-    // have back. A per-card bottom-aligned pin was tried at 11.56
-    // and rejected for killing that overlap.
-    const tallest = heights.reduce((max, h) => Math.max(max, h), 0);
-    const sharedTop = Math.min(topClear, layoutH - tallest - botClear);
+    // One shared sticky BOTTOM for the whole visible list. The
+    // 08.00 geometry pinned every card at one shared top derived
+    // from the tallest card, so a pinned card's bottom edge — and
+    // its black "Read at the source" button — stopped at a screen
+    // height that depended on that card's own height: measured
+    // 25 Dec 2026 at 360x800, pinned bottoms ranged from 377px to
+    // 681px down the screen (304px apart, exactly the card-height
+    // range), so the covering card's top edge met the button at a
+    // different height on every transition and Muiz called the
+    // cover inconsistent ("tidak konsisten... harusnya sejajar",
+    // on all cards, scrolling up and down). Pinning each card by
+    // its bottom instead — top = sharedBottom - height, with
+    // sharedBottom botClear above the viewport bottom, clear of
+    // the floating bottom nav — puts every pinned bottom edge and
+    // black button on the same screen line, so the cover line
+    // passes the button at the same height and after the same
+    // scroll distance on all 35 transitions, in both directions.
+    // Everything else from 08.00 is unchanged during the rise: the
+    // old card stays pinned behind at full width while the next
+    // rises over it like a sheet with the long overlap (summary,
+    // hashtags, and buttons visible above the covering card),
+    // shrinking from its centre-top origin to 0.945 with no dim
+    // overlay, clipped only 72px above the covering card's bottom
+    // edge, then disappearing completely once covered (Muiz,
+    // 25 Dec 2026) and reappearing when scrolled back. This is
+    // not the rejected 11.22/11.56 variants: no clip at the
+    // covering card's top edge and no centre transform origin,
+    // which were what killed the long overlap then.
+    // Cap the effective height behind the shared bottom at
+    // 1150px (Muiz, 25 Dec 2026). Uncapped, his tall desktop
+    // viewport (about 980x1880 in desktop mode on his phone)
+    // put the shared bottom near the bottom of that very tall
+    // screen, so every card's pin top sat 621-880px below the
+    // viewport top: the first card froze in the middle of the
+    // screen while the Hero and filter panel still moved above
+    // it — measured 0-2 physical pixels of card movement in his
+    // video while the filter panel swung 52 — instead of moving
+    // with the Hero until the stack point near the top of the
+    // screen, and older cards piled up under a third of a screen
+    // of empty space. Capping the effective height keeps ONE
+    // shared bottom for the whole list (the closing line stays
+    // aligned on every transition) while bringing the pin tops
+    // to about -109..150px on his viewport. Viewports at or
+    // below 1150px tall, including the phone he judged correct,
+    // are unchanged.
+    const sharedBottom = Math.min(layoutH, 1150) - botClear;
+    void topClear;
     // Natural document position of the feed from the offset chain.
     // Unlike a bounding rect this is not shifted by an ancestor's
     // transform (page-in or sheet parallax) or by how far the page
@@ -3192,22 +4017,23 @@ export function App() {
     }
     cards.forEach((card, i) => {
       const h = heights[i] ?? 0;
-      card.style.top = `${sharedTop}px`;
+      const pinTop = sharedBottom - h;
+      card.style.top = `${pinTop}px`;
       stackMeta.current.push({
         el: card,
-        dim: card.querySelector<HTMLElement>(".post-dim"),
-        top: sharedTop,
+        top: pinTop,
         h,
         docTop,
         // The clear loop above just reset the card to exactly
         // this state, so the write cache starts truthful.
         wTransform: "",
         wScale: 1,
-        wDim: 0,
+        wFilter: "",
         wClip: "",
         wVisibility: "",
         wPointerEvents: "",
         wReady: false,
+        coveredLatch: false,
       });
       docTop += h + (margins[i] ?? 0);
     });
@@ -3258,20 +4084,19 @@ export function App() {
   useEffect(() => {
     // The stack state is applied once per animation frame, from
     // the live scroll position, in the same rendering update that
-    // paints that position — so the covered card's scale and dim
-    // move in the same frame as the covering card, in both scroll
+    // paints that position — so the covered card's scale moves
+    // in the same frame as the covering card, in both scroll
     // directions, and a fast fling never paints a frame where a
     // covered card is still visible. It used to also run
     // synchronously inside every scroll event (and read/write the
     // whole list's styles there): on Muiz's phone that main-thread
-    // work missed frames while the covering card kept moving, and
-    // the dim caught up in one larger step, which read as the
-    // darkening/brightening pulsing in steps. Scroll events now
+    // work missed frames while the covering card kept moving.
+    // Scroll events now
     // only schedule the frame; the loop keeps running while the
     // position moves (momentum included, where scroll events can
     // be throttled) and stops a few frames after it settles, with
     // the final state exact for the resting position. No
-    // transition or damping is added: at rest the dim is still,
+    // transition or damping is added: at rest the scale is still,
     // and reversing direction reverses it in the same frame.
     let raf = 0;
     let lastY = Number.NaN;
@@ -3288,10 +4113,10 @@ export function App() {
         const max = scroller
           ? scroller.scrollHeight - scroller.clientHeight
           : document.documentElement.scrollHeight - window.innerHeight;
-        const width = `${max > 0 ? Math.min(100, (y / max) * 100) : 0}%`;
+        const width = `${max > 0 ? Math.min(1, y / max) : 0}`;
         if (width !== lastProgress) {
           lastProgress = width;
-          progressRef.current.style.width = width;
+          progressRef.current.style.transform = `scaleX(${width})`;
         }
       }
       return true;
@@ -3544,11 +4369,13 @@ export function App() {
       );
   const placeCountryMissing = !placeMissing && !createCountry;
   const bodyMissing = !formBody.trim();
+  const bodyLimit = createKind === "feed" ? 20_000 : 320;
+  const bodyTooLong = formBody.trim().length > bodyLimit;
   const photoMissing = !formPhoto;
   const sourceMissing = !formSource.trim();
   const showTitleError = createAttempted && titleMissing;
   const showPlaceError = createAttempted && (placeMissing || placeCountryMissing);
-  const showBodyError = createAttempted && bodyMissing;
+  const showBodyError = createAttempted && (bodyMissing || bodyTooLong);
   const showPhotoError = createAttempted && photoMissing;
   const showSourceError =
     (createAttempted || sourceErrorShown) && sourceInvalid;
@@ -3564,9 +4391,9 @@ export function App() {
     }
   }
 
-  function submitPost(event: FormEvent) {
+  async function submitPost(event: FormEvent) {
     event.preventDefault();
-    if (createPostMutation.isPending || createReelMutation.isPending) return;
+    if (createPostMutation.isPending || createReelMutation.isPending || photoMatching) return;
     // All fields are required: pressing post with any field empty shows
     // the red "required" note under each empty field and moves to the
     // first one, instead of posting.
@@ -3575,7 +4402,7 @@ export function App() {
       ? "title"
       : placeMissing || placeCountryMissing
         ? "place"
-        : bodyMissing
+        : bodyMissing || bodyTooLong
           ? "body"
           : photoMissing
             ? "photo"
@@ -3601,21 +4428,45 @@ export function App() {
       return;
     }
     setCreateError("");
-    const args = {
-      token,
-      title: formTitle.trim(),
-      body: formBody.trim(),
-      place: formPlace.trim(),
-      countryCode: createCountry.code,
-      countryKey: createCountry.key,
-      countryEn: createCountry.en,
-      countryId: createCountry.id,
-      region: regionForCountry(createCountry.code),
-      sourceUrl: sourceParsed,
-      photo: { dataBase64: formPhoto.dataBase64, mimeType: formPhoto.mimeType },
-    };
-    if (createKind === "feed") createPostMutation.mutate(args);
-    else createReelMutation.mutate(args);
+    // Photo-source bot (Muiz, 25 Dec 2026): the attached photo must
+    // come from the entered source page. The server collects that
+    // page's article images; this browser fingerprints the attached
+    // photo against them. No match means a visible rejection in the
+    // form and nothing is sent for storage. On a match the server
+    // stores the source image it fetches itself, with the credit it
+    // writes from the source page.
+    setPhotoMatching(true);
+    try {
+      const session = await api.photoCandidates({ token, sourceUrl: sourceParsed });
+      const match = await matchAttachedPhoto(formPhoto.preview, session.candidates);
+      if (!match || match.score < PHOTO_MATCH_THRESHOLD) {
+        setCreateError(t.photoMatchFailed);
+        return;
+      }
+      const args = {
+        token,
+        title: formTitle.trim(),
+        body: formBody.trim(),
+        place: formPlace.trim(),
+        countryCode: createCountry.code,
+        countryKey: createCountry.key,
+        countryEn: createCountry.en,
+        countryId: createCountry.id,
+        region: regionForCountry(createCountry.code),
+        sourceUrl: sourceParsed,
+        photoMatch: {
+          sessionId: session.sessionId,
+          candidateIndex: match.candidateIndex,
+          score: match.score,
+        },
+      };
+      if (createKind === "feed") createPostMutation.mutate(args);
+      else createReelMutation.mutate(args);
+    } catch (error) {
+      setCreateError(error instanceof Error ? error.message : t.loadError);
+    } finally {
+      setPhotoMatching(false);
+    }
   }
 
   // Drag the create sheet's handle down to close it, like the old form.
@@ -3641,6 +4492,7 @@ export function App() {
       sheet.style.transform = "";
     }
     setCreateOpen(false);
+    document.body.classList.remove("create-form-open");
     createClosingRef.current = false;
     const done = createCloseDoneRef.current;
     createCloseDoneRef.current = null;
@@ -3713,97 +4565,13 @@ export function App() {
     else if (createSheetRef.current) createSheetRef.current.style.transform = "";
   }
 
-  // The About sheet's circled handle. Dragging up grows the sheet to the
-  // full height of the screen; dragging down from there shrinks it back, and
-  // dragging down further slides it away and closes it. The page behind
-  // moves in the same direction at about a third of the sheet's travel,
-  // and the dim behind it lightens or deepens with the sheet — parallax.
+  // Shared viewport height for the create/share sheet drags.
   function infoViewportHeight() {
     return window.visualViewport?.height ?? window.innerHeight;
   }
-  function setInfoParallax(offset: number) {
-    const parallax = Math.max(-36, Math.min(48, -12 + offset * 0.35));
-    const dim = Math.max(0.12, Math.min(0.7, 0.55 - offset * 0.0012));
-    document.body.style.setProperty("--info-parallax", `${parallax}px`);
-    document.body.style.setProperty("--info-dim", `${dim}`);
-    document.body.style.setProperty(
-      "--info-blur",
-      `${Math.max(0, Math.min(3, (dim / 0.55) * 3))}px`,
-    );
-  }
-  // Places the sheet for a drag of dy px from the given resting state.
-  // The sheet's bottom edge stays anchored to the bottom of the
-  // screen: dragging up grows its height until it fills the screen,
-  // dragging down from full shrinks it back, and dragging down
-  // further slides the whole sheet down under the finger.
-  function applyInfoDrag(
-    dy: number,
-    expanded: boolean,
-    normalHeight: number,
-    fullHeight: number,
-  ) {
-    const sheet = infoSheetRef.current;
-    if (!sheet) return;
-    const grow = fullHeight - normalHeight;
-    let height = expanded ? fullHeight : normalHeight;
-    let translate = 0;
-    let offset = expanded ? -grow : 0;
-    if (!expanded) {
-      if (dy < 0) {
-        const g = Math.min(-dy, grow);
-        const extra = Math.max(0, -dy - grow);
-        height = normalHeight + g;
-        translate = Math.max(-extra * 0.25, -12);
-        offset = -g + translate;
-      } else {
-        translate = dy;
-        offset = dy;
-      }
-    } else if (dy > 0) {
-      const s = Math.min(dy, grow);
-      height = fullHeight - s;
-      translate = Math.max(0, dy - grow);
-      offset = -grow + dy;
-    } else {
-      translate = Math.max(dy * 0.25, -12);
-      offset = -grow + translate;
-    }
-    // The upward rubber-band past full height stretches the sheet by
-    // the same amount it lifts it, so its bottom edge never leaves
-    // the bottom of the screen and nothing peeks out below it.
-    if (translate < 0) height -= translate;
-    sheet.style.height = `${height}px`;
-    sheet.style.maxHeight = `${Math.max(fullHeight, height)}px`;
-    sheet.style.transform = `translateY(${translate}px)`;
-    setInfoParallax(offset);
-  }
-  // Animates the sheet to its resting state (normal or fully open), then
-  // hands its size back to the stylesheet.
-  function settleInfo(expanded: boolean, normalHeight: number, fullHeight: number) {
-    const sheet = infoSheetRef.current;
-    if (!sheet) return;
-    infoTargetExpandedRef.current = expanded;
-    window.clearTimeout(infoSettleTimer.current);
-    requestAnimationFrame(() => {
-      applyInfoDrag(
-        expanded ? -(fullHeight - normalHeight) : 0,
-        false,
-        normalHeight,
-        fullHeight,
-      );
-      setInfoExpanded(expanded);
-      infoSettleTimer.current = window.setTimeout(() => {
-        sheet.style.height = "";
-        sheet.style.maxHeight = "";
-        sheet.style.transform = "";
-      }, 430);
-    });
-  }
   function finishInfoClose() {
-    window.clearTimeout(infoSettleTimer.current);
     infoCloseCleanupRef.current?.();
     infoCloseCleanupRef.current = null;
-    infoTargetExpandedRef.current = false;
     const sheet = infoSheetRef.current;
     if (sheet) {
       // Hide first and close the native dialog before clearing the
@@ -3812,71 +4580,59 @@ export function App() {
       // Muiz's video); with the dialog closed it cannot be seen.
       sheet.style.transition = "none";
       sheet.style.visibility = "hidden";
-      const dialog = sheet.closest("dialog");
-      // Keep the closing flag set while dialog.close() fires its close
-      // event, so that event cannot restart the closing animation.
-      if (dialog?.open) dialog.close();
+      // About is a plain overlay now, not a modal dialog (closing
+      // a modal dialog restyled the whole inert page, measured
+      // about 205ms at 980px touch with 8x CPU throttling).
+      // Removing the open class hides panel and backdrop in this
+      // same task, before React re-renders the closed state.
+      sheet.closest("#info-dialog")?.classList.remove("open");
       sheet.style.height = "";
       sheet.style.maxHeight = "";
       sheet.style.transform = "";
     }
-    setInfoExpanded(false);
-    setInfoDragging(false);
     setInfoOpen(false);
     infoClosingRef.current = false;
     if (sheet) {
       requestAnimationFrame(() => {
-        if (!sheet.closest("dialog")?.open) {
-          sheet.style.transition = "";
-          sheet.style.visibility = "";
-        }
+        requestAnimationFrame(() => {
+          document.body.classList.remove("info-close-instant");
+          if (!sheet.closest("#info-dialog")?.classList.contains("open")) {
+            sheet.style.transition = "";
+            sheet.style.visibility = "";
+          }
+        });
       });
     }
   }
-  function animateInfoClose() {
+  function closeInfoInstant() {
     if (!infoOpen || infoClosingRef.current) return;
-    infoClosingRef.current = true;
     const sheet = infoSheetRef.current;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!sheet || reduced) {
-      finishInfoClose();
-      return;
-    }
-    setInfoDragging(false);
+    const overlay = sheet?.closest("#info-dialog");
+    // Every real close path (button, backdrop, Escape, drag
+    // release, handle key) starts while the overlay is open; a
+    // trailing event after the close must not run this again.
+    if (overlay && !overlay.classList.contains("open")) return;
+    infoClosingRef.current = true;
     document.body.classList.remove("info-sheet-dragging");
-    window.clearTimeout(infoSettleTimer.current);
-    infoCloseCleanupRef.current?.();
-    const onTransitionEnd = (event: TransitionEvent) => {
-      if (event.target === sheet && event.propertyName === "transform") {
-        finishInfoClose();
-      }
-    };
-    sheet.addEventListener("transitionend", onTransitionEnd);
-    infoCloseCleanupRef.current = () =>
-      sheet.removeEventListener("transitionend", onTransitionEnd);
-    requestAnimationFrame(() => {
-      if (!infoClosingRef.current) return;
-      sheet.style.transform = `translateY(${infoViewportHeight()}px)`;
-      document.body.style.setProperty("--info-parallax", "0px");
-      document.body.style.setProperty("--info-dim", "0");
-      document.body.style.setProperty("--info-blur", "0px");
-      // Safety net only, started with the transition itself: the
-      // 0.38s slide and the 0.35s backdrop/page return have fully
-      // finished before this can fire.
-      infoSettleTimer.current = window.setTimeout(finishInfoClose, 430);
-    });
+    // Muiz, 25 Dec 2026: no closing animation at all. The About card
+    // and its blurred backdrop disappear in this same task, and the
+    // page behind returns from its parallax offset without its .35s
+    // transition, so nothing keeps moving or stays blurred after
+    // the close command. Opening About is unchanged. Touch has no
+    // parallax offset to return from, so it also skips this class
+    // toggle and its whole-document style recalculation.
+    if (!coarsePointer()) document.body.classList.add("info-close-instant");
+    finishInfoClose();
   }
   function openInfo() {
-    window.clearTimeout(infoSettleTimer.current);
+    document.body.classList.remove("info-close-instant");
     infoCloseCleanupRef.current?.();
     infoCloseCleanupRef.current = null;
     infoClosingRef.current = false;
-    infoTargetExpandedRef.current = false;
-    setInfoExpanded(false);
-    setInfoDragging(false);
     const sheet = infoSheetRef.current;
     if (sheet) {
       sheet.scrollTop = 0;
+      if (infoScrollRef.current) infoScrollRef.current.scrollTop = 0;
       sheet.style.height = "";
       sheet.style.maxHeight = "";
       sheet.style.transform = "";
@@ -3885,88 +4641,6 @@ export function App() {
     }
     setInfoOpen(true);
   }
-  function onInfoGrabPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    const sheet = infoSheetRef.current;
-    if (!sheet || infoClosingRef.current) return;
-    window.clearTimeout(infoSettleTimer.current);
-    const fullHeight = infoViewportHeight();
-    const expanded = infoTargetExpandedRef.current;
-    const normalHeight = expanded
-      ? Math.min(sheet.scrollHeight, fullHeight * 0.88)
-      : sheet.getBoundingClientRect().height;
-    infoDragRef.current = {
-      startY: event.clientY,
-      dy: 0,
-      expanded,
-      normalHeight,
-      fullHeight,
-      lastY: event.clientY,
-      lastT: event.timeStamp,
-      velocity: 0,
-    };
-    setInfoDragging(true);
-    document.body.classList.add("info-sheet-dragging");
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-  function onInfoGrabPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
-    const drag = infoDragRef.current;
-    if (!drag) return;
-    const dt = Math.max(1, event.timeStamp - drag.lastT);
-    drag.velocity = (event.clientY - drag.lastY) / dt;
-    drag.lastY = event.clientY;
-    drag.lastT = event.timeStamp;
-    drag.dy = event.clientY - drag.startY;
-    applyInfoDrag(drag.dy, drag.expanded, drag.normalHeight, drag.fullHeight);
-  }
-  function onInfoGrabPointerEnd(
-    cancelled: boolean,
-    event: ReactPointerEvent<HTMLDivElement>,
-  ) {
-    const drag = infoDragRef.current;
-    infoDragRef.current = null;
-    setInfoDragging(false);
-    document.body.classList.remove("info-sheet-dragging");
-    if (!drag) return;
-    const { dy, expanded, normalHeight, fullHeight } = drag;
-    // A finger that paused before lifting is not a flick.
-    const velocity = event.timeStamp - drag.lastT > 80 ? 0 : drag.velocity;
-    const grow = fullHeight - normalHeight;
-    if (cancelled) {
-      settleInfo(expanded, normalHeight, fullHeight);
-    } else if (!expanded) {
-      if (dy > 110 || (dy > 40 && velocity > 0.6)) animateInfoClose();
-      else if (dy < -70 || (dy < -30 && velocity < -0.5)) {
-        settleInfo(true, normalHeight, fullHeight);
-      } else settleInfo(false, normalHeight, fullHeight);
-    } else if (dy > grow + 110 || (dy > grow + 40 && velocity > 0.6)) {
-      animateInfoClose();
-    } else if (dy > 70 || (dy > 30 && velocity > 0.5)) {
-      settleInfo(false, normalHeight, fullHeight);
-    } else {
-      settleInfo(true, normalHeight, fullHeight);
-    }
-  }
-  function onInfoGrabKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    const sheet = infoSheetRef.current;
-    if (!sheet) return;
-    const fullHeight = infoViewportHeight();
-    const expanded = infoTargetExpandedRef.current;
-    const normalHeight = expanded
-      ? Math.min(sheet.scrollHeight, fullHeight * 0.88)
-      : sheet.getBoundingClientRect().height;
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      if (!expanded) settleInfo(true, normalHeight, fullHeight);
-    } else if (event.key === "ArrowDown") {
-      event.preventDefault();
-      if (expanded) settleInfo(false, normalHeight, fullHeight);
-      else animateInfoClose();
-    } else if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      settleInfo(!expanded, normalHeight, fullHeight);
-    }
-  }
-
   // The share sheet's circled handle, with the same behaviour as the
   // About sheet's: dragging up grows the sheet to the full height of
   // the screen, dragging down from there shrinks it back, and dragging
@@ -4302,6 +4976,24 @@ export function App() {
     const poster = posterFor(story);
     const photoFailed = failedPhotos.has(story.key);
     const loaded = loadedPhotos.has(story.key) && !photoFailed;
+    // Visitor posts show only the hashtags the visitor wrote in the
+    // story body, as chips, with those hashtags taken out of the
+    // card summary so they are not shown twice. Curated stories keep
+    // their existing category, kindness, region, and #goodnews tags
+    // until Muiz decides on hand-written tags for the 36 stories.
+    const ownTags =
+      story.kind === "post" && story.originKind !== "auto"
+        ? visitorHashtags(storySummary(story))
+        : null;
+    // Muiz, 25 Dec 2026: the card front shows at most 30 words for
+    // visitor and curated stories alike. Visitor chip hashtags are
+    // already out of ownTags.cleaned, so they do not count; a fifth
+    // hashtag left as an ordinary word counts like any other word.
+    // Read story keeps the full stored text, and no writing bot is
+    // involved in either place.
+    const cardSummary = truncateCardSummary(
+      ownTags ? ownTags.cleaned : storySummary(story),
+    );
     return (
       <article
         className={countryAnim && listName === "home" ? "post country-in" : "post"}
@@ -4318,24 +5010,47 @@ export function App() {
           } as CSSProperties
         }
       >
-        <div className="post-head">
+        <div
+          className={
+            story.originKind === "auto" ? "post-head auto-head" : "post-head"
+          }
+        >
           <span className="avatar" aria-hidden="true">
             {author.charAt(0)}
           </span>
           <div className="who">
             <div className="name-row">
               <span className="name">{author}</span>
-              <span className="cat-label">{t.cats[story.cat] ?? story.cat}</span>
+              {story.originKind !== "auto" && (
+                <span className="cat-label">{t.cats[story.cat] ?? story.cat}</span>
+              )}
             </div>
+            {story.originKind === "auto" && (
+              <>
+                <div className="auto-label-row">
+                  <span className="cat-label">{t.cats[story.cat] ?? story.cat}</span>
+                  <span className="count-pill">{label}</span>
+                </div>
+                <span className="cat-label auto-label">{t.autoLabel}</span>
+              </>
+            )}
             <div className="meta">
-              {storyDate(story)} · {storyPlace(story)}
+              {storyDate(story)
+                ? `${t.newsLabel} ${storyDate(story)} · ${storyPlace(story)}`
+                : storyPlace(story)}
             </div>
+            {postedDate(story) && (
+              <div className="meta posted-meta">
+                {t.postedLabel} {postedDate(story)}
+              </div>
+            )}
           </div>
-          {story.kind === "post" && (
+          {story.kind === "post" && story.originKind !== "auto" && (
             <span className="count-pill">{label}</span>
           )}
         </div>
         <div
+          data-exp-key={FOTO_CEPAT ? story.key : undefined}
           className={loaded ? "photo loaded" : photoFailed ? "photo failed" : "photo"}
           onDoubleClick={() => {
             setBurstKey(story.key);
@@ -4343,16 +5058,51 @@ export function App() {
             if (!liked && canWrite) likeMutation.mutate(story.key);
           }}
         >
-          <PhotoArt story={story} big={poster.big} sub={poster.sub} />
-          {story.photoUrl && !photoFailed && (
+          {FOTO_CEPAT && story.kind === "curated" && !photoFailed ? (
+            // Experiment placeholder: a tiny blurred copy of the same
+            // photo (about 100 bytes) instead of the geometric mosaic.
+            // The big poster number disappears with the mosaic here so
+            // it never collides with the photo; the main site keeps
+            // both. If the sharp photo fails, PhotoArt returns below.
+            <img
+              className="photo-blur"
+              src={experimentBlurUrl(story)}
+              alt=""
+              aria-hidden="true"
+              loading={position < 9 ? "eager" : "lazy"}
+              decoding="async"
+            />
+          ) : (
+            <PhotoArt story={story} big={poster.big} sub={poster.sub} />
+          )}
+          {story.photoUrl &&
+            !photoFailed &&
+            (!FOTO_CEPAT ||
+              listName !== "home" ||
+              position < 3 ||
+              expNearPhotos.has(story.key)) && (
             <>
               <img
-                className="photo-img"
-                src={story.photoUrl}
+                className={
+                  FOTO_CEPAT ? "photo-img exp-fade" : "photo-img"
+                }
+                src={
+                  FOTO_CEPAT ? experimentPhotoUrl(story) : story.photoUrl
+                }
                 alt={storyTitle(story)}
-                loading={position < 2 ? "eager" : "lazy"}
+                loading={
+                  FOTO_CEPAT || position < 2 ? "eager" : "lazy"
+                }
                 referrerPolicy="no-referrer"
-                fetchPriority={listName === "home" && position === 0 ? "high" : "auto"}
+                fetchPriority={
+                  FOTO_CEPAT
+                    ? listName === "home" && position < 3
+                      ? "high"
+                      : "low"
+                    : listName === "home" && position === 0
+                      ? "high"
+                      : "auto"
+                }
                 decoding="async"
                 ref={(node) => {
                   if (!node || loaded || photoFailed || !node.complete) return;
@@ -4396,7 +5146,7 @@ export function App() {
           </div>
           {story.photoUrl && !photoFailed && (
             <p className="photo-credit img-only">
-              {story.kind === "post"
+              {story.kind === "post" && !story.photoCredit
                 ? isMine(story)
                   ? t.yourPhoto
                   : t.visitorPhoto
@@ -4413,17 +5163,29 @@ export function App() {
               {storyTitle(story)}
             </button>
           </h3>
-          <p className="summary">{storySummary(story)}</p>
-          <div className="tags">
-            <span className="tag">
-              #{(t.cats[story.cat] ?? story.cat).toLowerCase().replace(/\s+/g, "")}
-            </span>
-            {isKind(story) && (
-              <span className="tag">#{lang === "id" ? "kebaikan" : "kindness"}</span>
-            )}
-            <span className="tag">#{label.toLowerCase().replace(/[^a-z0-9]+/g, "")}</span>
-            <span className="tag">#goodnews</span>
-          </div>
+          {cardSummary && <p className="summary">{cardSummary}</p>}
+          {ownTags ? (
+            ownTags.tags.length > 0 && (
+              <div className="tags">
+                {ownTags.tags.map((tag) => (
+                  <span className="tag" key={tag.toLowerCase()}>
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )
+          ) : (
+            <div className="tags">
+              <span className="tag">
+                #{(t.cats[story.cat] ?? story.cat).toLowerCase().replace(/\s+/g, "")}
+              </span>
+              {isKind(story) && (
+                <span className="tag">#{lang === "id" ? "kebaikan" : "kindness"}</span>
+              )}
+              <span className="tag">#{label.toLowerCase().replace(/[^a-z0-9]+/g, "")}</span>
+              <span className="tag">#goodnews</span>
+            </div>
+          )}
         </div>
         <div className="actions">
           <button
@@ -4513,7 +5275,6 @@ export function App() {
             </a>
           )}
         </div>
-        <span className="post-dim" aria-hidden="true" />
       </article>
     );
   }
@@ -4643,7 +5404,12 @@ export function App() {
   const indonesiaCount = feedEntries.filter(
     (entry) => entry.countryKey === "indonesia",
   ).length;
-  const createPending = createPostMutation.isPending || createReelMutation.isPending;
+  // Live region counts for the closing card and region sentences:
+  // the same feed index the hero and About count, so the words can
+  // never lag behind the number (thirty-six while the feed held 37).
+  const liveTotalStories = heroTotalStories ?? totalStories;
+  const createPending =
+    createPostMutation.isPending || createReelMutation.isPending || photoMatching;
 
   function feedAnchor(event: React.MouseEvent) {
     if (page === "home") return;
@@ -4765,31 +5531,23 @@ export function App() {
                       role="group"
                       aria-live="polite"
                       aria-label={
-                        statisticsLive
-                          ? lang === "id"
-                            ? "Statistik aktif"
-                            : "Live statistics"
-                          : lang === "id"
-                            ? "Statistik jeda"
-                            : "Statistics paused"
+                        lang === "id" ? "Statistik live" : "Live statistics"
                       }
                     >
-                      <b
-                        className={`hero-live${statisticsLive ? "" : " is-paused"}`}
-                      >
+                      <b className="hero-live">
                         <span>{pageText.hm2}</span>
-                        <span>
-                          {statisticsLive
-                            ? "LIVE"
-                            : lang === "id"
-                              ? "JEDA"
-                              : "PAUSED"}
-                        </span>
-                        <i className="hero-live-dot" aria-hidden="true" />
+                        <span className="hero-live-word">LIVE</span>
+                        <i className="hero-live-dot" ref={heroDotRef} aria-hidden="true" />
                       </b>
                     </div>
                     <div>
-                      <b>{totalStories}</b>
+                      <b
+                        className={
+                          heroCountChanged ? "hero-count-changed" : undefined
+                        }
+                      >
+                        {heroTotalStories ?? "…"}
+                      </b>
                       <span>{pageText.hm1}</span>
                     </div>
                     <div>
@@ -4825,7 +5583,7 @@ export function App() {
                 </div>
               </div>
             </div>
-            <div className="ticker" aria-hidden="true">
+            <div className="ticker" ref={tickerRef} aria-hidden="true">
               <div className="ticker-track">
                 {[...TICKER_COUNTRIES, ...TICKER_COUNTRIES].map((country, i) => (
                   <span key={`${country[0]}-${i}`}>
@@ -5014,7 +5772,7 @@ export function App() {
                           onClick={() => chooseDateFilter("today")}
                         >
                           {t.todayLabel}
-                          <span className="n">· {dateCounts.today}</span>
+                          <span className="n"> {dateCounts.today}</span>
                         </button>
                         <button
                           type="button"
@@ -5023,7 +5781,7 @@ export function App() {
                           onClick={() => chooseDateFilter("7")}
                         >
                           {t.days7Label}
-                          <span className="n">· {dateCounts.days7}</span>
+                          <span className="n"> {dateCounts.days7}</span>
                         </button>
                         <button
                           type="button"
@@ -5032,7 +5790,7 @@ export function App() {
                           onClick={() => chooseDateFilter("30")}
                         >
                           {t.days30Label}
-                          <span className="n">· {dateCounts.days30}</span>
+                          <span className="n"> {dateCounts.days30}</span>
                         </button>
                       </div>
                       <div className="feed-filter-row feed-filter-row-wide">
@@ -5286,7 +6044,7 @@ export function App() {
                     <h2>{pageText.ctaH2}</h2>
                   </div>
                   <div>
-                    <p>{pageText.ctaP}</p>
+                    <p>{ctaText(lang, liveTotalStories)}</p>
                     <a className="btn dark" href="#feed">
                       <span>{pageText.ctaBtn}</span>
                       <span aria-hidden="true">↑</span>
@@ -5327,7 +6085,7 @@ export function App() {
           type="button"
           className={page === "home" ? "on" : ""}
           aria-current={page === "home" ? "page" : undefined}
-          onClick={goHome}
+          {...navPress("home", goHome)}
         >
           <Icon name="home" />
           {t.home}
@@ -5336,7 +6094,7 @@ export function App() {
           type="button"
           className={page === "liked" ? "on" : ""}
           aria-current={page === "liked" ? "page" : undefined}
-          onClick={() => showPage("liked")}
+          {...navPress("liked", () => showPage("liked"))}
         >
           <span className="badge">
             <Icon name="heart" />
@@ -5347,7 +6105,7 @@ export function App() {
           type="button"
           className="plus"
           aria-label={t.add}
-          onClick={() => openCreate("feed")}
+          {...navPress("create", () => openCreate("feed"))}
         >
           <Icon name="plus" />
         </button>
@@ -5355,30 +6113,45 @@ export function App() {
           type="button"
           className={page === "saved" ? "on" : ""}
           aria-current={page === "saved" ? "page" : undefined}
-          onClick={() => showPage("saved")}
+          {...navPress("saved", () => showPage("saved"))}
         >
           <span className="badge">
             <Icon name="bookmark" />
           </span>
           {t.savedTab}
         </button>
-        <button type="button" onClick={openInfo}>
+        <button type="button" {...navPress("info", openInfo)}>
           <Icon name="info" />
           {t.info}
         </button>
       </nav>
 
       <SheetDialog
+        id="detail-dialog"
         open={detail !== null}
         onClose={closeDetail}
+        onCancel={closeDetail}
         label={detail ? storyTitle(detail) : t.read}
+        closeOnRelease
+        nonModal
       >
         {detail && (
-          <div className="sheet detail-sheet">
-            <div className="grab" aria-hidden="true" />
+          <div
+            className={`sheet detail-sheet${detailDragging ? " detail-dragging" : ""}`}
+            ref={detailSheetRef}
+          >
+            <div
+              className="grab detail-grab"
+              aria-hidden="true"
+              onPointerDown={onDetailGrabPointerDown}
+              onPointerMove={onDetailGrabPointerMove}
+              onPointerUp={(event) => onDetailGrabPointerEnd(false, event)}
+              onPointerCancel={(event) => onDetailGrabPointerEnd(true, event)}
+            />
             <div className="detail-scroll" tabIndex={0}>
               <span className="pchip">
                 {t.cats[detail.cat] ?? detail.cat} · {countryLabel(detail)}
+                {detail.originKind === "auto" ? ` · ${t.autoLabel}` : ""}
               </span>
               <h3>{storyTitle(detail)}</h3>
               <div className="detail-body">
@@ -5390,7 +6163,13 @@ export function App() {
                 ))}
               </div>
               <p className="meta">
-                {storyPlace(detail)} · {storyDate(detail)} · {authorLabel(detail)}
+                {storyDate(detail)
+                  ? `${t.newsLabel} ${storyDate(detail)} · ${storyPlace(detail)}`
+                  : storyPlace(detail)}
+                {postedDate(detail)
+                  ? ` · ${t.postedLabel} ${postedDate(detail)}`
+                  : ""}
+                {` · ${authorLabel(detail)}`}
               </p>
             </div>
             <div className="sheet-actions detail-actions">
@@ -5421,7 +6200,11 @@ export function App() {
               >
                 {t.dlgCopy}
               </button>
-              <button type="button" className="btn ghost" onClick={closeDetail}>
+              <button
+                type="button"
+                className="btn ghost"
+                {...navPress("detail-close", closeDetail)}
+              >
                 {t.dlgClose}
               </button>
             </div>
@@ -5747,6 +6530,7 @@ export function App() {
         label={createKind === "feed" ? t.createFeedTitle : t.createReelTitle}
       >
         <form className="sheet create-sheet" ref={createSheetRef} onSubmit={submitPost} noValidate>
+          <div className="create-scroll" ref={createScrollRef}>
           <div
             className="grab create-grab"
             role="button"
@@ -5760,7 +6544,7 @@ export function App() {
           />
           <h3>{createKind === "feed" ? t.createFeedTitle : t.createReelTitle}</h3>
           <p>{createKind === "feed" ? t.createFeedText : t.createReelText}</p>
-          {/* createPost and createReel share identical field limits. */}
+          {/* Permanent feed body: 20,000 characters. 24-hour story body: 320. */}
           <div className="field">
             <label htmlFor="create-input-title">{t.createTitleLabel}</label>
             <input
@@ -5780,7 +6564,7 @@ export function App() {
               </p>
             )}
           </div>
-          <div className="field">
+          <div className="field create-field-place">
             <label htmlFor="create-input-place">{t.createPlaceLabel}</label>
             <div className="place-wrap">
               <input
@@ -5867,26 +6651,45 @@ export function App() {
           <div className="field">
             <label htmlFor="create-input-body">{t.createBodyLabel}</label>
             <textarea
-              maxLength={320} required
+              required
               id="create-input-body"
               ref={bodyInputRef}
-              placeholder={t.createBodyPh}
+              placeholder={createKind === "feed" ? t.createBodyPhFeed : t.createBodyPhReel}
               aria-invalid={showBodyError ? true : undefined}
               aria-describedby={showBodyError ? "create-body-error" : undefined}
               value={formBody}
               onChange={(event) => setFormBody(event.target.value)}
             />
+            <p className="field-hint">{createKind === "feed" ? t.createBodyHintFeed : t.createBodyHintReel}</p>
             {showBodyError && (
               <p className="field-error" id="create-body-error" role="alert">
-                {t.createBodyRequired}
+                {bodyTooLong
+                  ? createKind === "feed"
+                    ? t.createBodyTooLongFeed
+                    : t.createBodyTooLongReel
+                  : t.createBodyRequired}
               </p>
             )}
           </div>
           <div className="field">
             <label htmlFor="create-input-photo">{t.createPhotoLabel}</label>
+            <div style={{ position: "relative" }}>
             <label
               className={showPhotoError ? "photo-pick is-invalid" : "photo-pick"}
               ref={photoPickRef}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 6,
+                // Symmetric side padding (Muiz, 25 Dec 2026: the photo
+                // box text looked untidy). The old 56px right padding
+                // pushed the centred text left of the box centre; equal
+                // padding keeps icon, title, and rule truly centred
+                // while still clearing the smaller exclamation button.
+                padding: "16px 44px",
+                textAlign: "center",
+              }}
             >
               <input
                 id="create-input-photo"
@@ -5898,21 +6701,134 @@ export function App() {
                 aria-describedby={showPhotoError ? "create-photo-error" : undefined}
                 onChange={(event) => void onPhotoPicked(event)}
               />
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+              <span
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  lineHeight: 1.25,
+                }}
               >
-                <rect x="3" y="5" width="18" height="15" rx="3" />
-                <circle cx="8.5" cy="10" r="1.6" />
-                <path d="m5 19 5-5 3.5 3.5L17 14l2 2.5" />
-              </svg>
-              <span>{formPhoto ? t.createPhotoChange : t.createPhotoBtn}</span>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="3" y="5" width="18" height="15" rx="3" />
+                  <circle cx="8.5" cy="10" r="1.6" />
+                  <path d="m5 19 5-5 3.5 3.5L17 14l2 2.5" />
+                </svg>
+                <span>{formPhoto ? t.createPhotoChange : t.createPhotoBtn}</span>
+              </span>
+              <span
+                style={{
+                  display: "block",
+                  maxWidth: 330,
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  lineHeight: 1.45,
+                  color: "var(--muted)",
+                  textWrap: "balance",
+                }}
+              >
+                {t.photoRuleShort}
+              </span>
             </label>
+            <button
+              type="button"
+              aria-label={t.photoRuleInfoLabel}
+              aria-expanded={photoRuleOpen}
+              onClick={() => setPhotoRuleOpen((open) => !open)}
+              style={{
+                // 44px touch target, 30px visible circle (Muiz,
+                // 25 Dec 2026: the exclamation circle was too big).
+                // The button itself is transparent; the small white
+                // circle inside is what the eye sees, tucked into the
+                // corner with balanced edge distance.
+                position: "absolute",
+                top: 3,
+                right: 3,
+                width: 44,
+                height: 44,
+                borderRadius: "50%",
+                border: 0,
+                background: "transparent",
+                color: "#000",
+                cursor: "pointer",
+                display: "grid",
+                placeItems: "center",
+                padding: 0,
+                touchAction: "manipulation",
+                WebkitTapHighlightColor: "transparent",
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: "50%",
+                  border: "1.5px solid #000",
+                  background: "#fff",
+                  fontSize: 16,
+                  fontWeight: 800,
+                  lineHeight: 1,
+                  display: "grid",
+                  placeItems: "center",
+                  pointerEvents: "none",
+                }}
+              >
+                !
+              </span>
+            </button>
+            </div>
+            {photoRuleOpen && (
+              <div
+                role="note"
+                style={{
+                  position: "relative",
+                  marginTop: 10,
+                  background: "#fff",
+                  border: "1.5px solid #000",
+                  borderRadius: 16,
+                  padding: "14px 52px 14px 16px",
+                  fontSize: 14,
+                  lineHeight: 1.55,
+                }}
+              >
+                <p style={{ margin: 0 }}>{t.photoRuleFull}</p>
+                <button
+                  type="button"
+                  aria-label={t.photoRuleClose}
+                  onClick={() => setPhotoRuleOpen(false)}
+                  style={{
+                    position: "absolute",
+                    top: 6,
+                    right: 6,
+                    width: 44,
+                    height: 44,
+                    borderRadius: "50%",
+                    border: "1.5px solid #000",
+                    background: "#fff",
+                    color: "#000",
+                    fontSize: 20,
+                    fontWeight: 700,
+                    lineHeight: 1,
+                    cursor: "pointer",
+                    display: "grid",
+                    placeItems: "center",
+                    padding: 0,
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            )}
             {formPhoto && (
               <div className="photo-preview">
                 <img src={formPhoto.preview} alt="" />
@@ -5985,46 +6901,53 @@ export function App() {
               {t.dlgClose}
             </button>
           </div>
+          </div>
         </form>
       </SheetDialog>
 
       <SheetDialog
         id="info-dialog"
         open={infoOpen}
-        onClose={animateInfoClose}
-        onCancel={animateInfoClose}
+        onClose={closeInfoInstant}
+        onCancel={closeInfoInstant}
         label={t.infoTitle}
+        closeOnRelease
+        nonModal
       >
-        <div
-          className={`sheet info-sheet${infoExpanded ? " info-sheet-full" : ""}${
-            infoDragging ? " info-sheet-dragging" : ""
-          }`}
-          ref={infoSheetRef}
-        >
-          <div
-            className="grab info-grab"
-            role="button"
-            tabIndex={0}
-            aria-expanded={infoExpanded}
-            aria-label={t.infoHandle}
-            onPointerDown={onInfoGrabPointerDown}
-            onPointerMove={onInfoGrabPointerMove}
-            onPointerUp={(event) => onInfoGrabPointerEnd(false, event)}
-            onPointerCancel={(event) => onInfoGrabPointerEnd(true, event)}
-            onKeyDown={onInfoGrabKeyDown}
-          />
-          <h3>{t.infoTitle}</h3>
-          <p>{t.infoText(totalStories, visitorPostCount)}</p>
+        <div className="sheet info-sheet" ref={infoSheetRef}>
+          <div className="info-header">
+            <h3>{t.infoTitle}</h3>
+            <button
+              type="button"
+              className="info-close-x"
+              aria-label={t.infoCloseLabel}
+              {...navPress("info-close-x", closeInfoInstant)}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <div className="info-scroll" ref={infoScrollRef}>
+          <p>{t.infoText(totalStories, visitorPostCount, autoPostCount)}</p>
           <div className="counts">
             {t.countLabels.map((label, i) => (
               <div key={label}>
+                <span
+                  className="count-live"
+                  role="status"
+                  aria-label={`${label}: LIVE`}
+                >
+                  <i className="count-live-dot" aria-hidden="true" />
+                  {t.countLive}
+                </span>
                 <b>
-                  {[totalStories, countries.length, visitorPostCount, CURATED.length][i]}
+                  {[totalStories, countries.length, visitorPostCount, autoPostCount, CURATED.length][i]}
                 </b>
                 <span>{label}</span>
+                <small className="count-note">{t.countNotes[i]}</small>
               </div>
             ))}
           </div>
+          <p className="info-origin">{t.infoOriginText}</p>
           <p style={{ marginTop: 16 }}>
             <b style={{ color: "var(--ink)" }}>{t.infoRuleGood}</b> {t.infoRuleGoodText}
           </p>
@@ -6033,6 +6956,9 @@ export function App() {
           </p>
           <p>
             <b style={{ color: "var(--ink)" }}>{t.infoRuleReview}</b> {t.infoRuleReviewText}
+          </p>
+          <p>
+            <b style={{ color: "var(--ink)" }}>{t.infoRuleDiscovery}</b> {t.infoRuleDiscoveryText}
           </p>
           <p>
             <b style={{ color: "var(--ink)" }}>{t.infoRuleReels}</b> {t.infoRuleReelsText}
@@ -6068,9 +6994,14 @@ export function App() {
             })}
           </ul>
           <div className="sheet-actions">
-            <button type="button" className="btn" onClick={animateInfoClose}>
+            <button
+              type="button"
+              className="btn"
+              {...navPress("info-close", closeInfoInstant)}
+            >
               {t.infoClose}
             </button>
+          </div>
           </div>
         </div>
       </SheetDialog>
@@ -6186,7 +7117,27 @@ export function App() {
                 </p>
               )}
               <h3>{storyTitle(legacyViewerStory)}</h3>
-              <p>{storySummary(legacyViewerStory)}</p>
+              {legacyViewerStory.kind === "post" ? (
+                (() => {
+                  const own = visitorHashtags(storySummary(legacyViewerStory));
+                  return (
+                    <>
+                      {own.cleaned && <p>{own.cleaned}</p>}
+                      {own.tags.length > 0 && (
+                        <div className="tags reel-tags">
+                          {own.tags.map((tag) => (
+                            <span className="tag" key={tag.toLowerCase()}>
+                              #{tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()
+              ) : (
+                <p>{storySummary(legacyViewerStory)}</p>
+              )}
               <p className="reel-meta">
                 {storyDate(legacyViewerStory)}
                 {placeWithoutCountry(
@@ -6343,10 +7294,30 @@ export function App() {
             </div>
             <div className="viewer-caption reel-caption">
               <p className="viewer-credit">
-                {reelViewer.canDelete && !isOwnerViewer ? t.yourReelPhoto : t.reelPhoto}
+                {reelViewer.photoCredit
+                  ? `${t.photo}: ${reelViewer.photoCredit}`
+                  : reelViewer.canDelete && !isOwnerViewer
+                    ? t.yourReelPhoto
+                    : t.reelPhoto}
               </p>
               <h3>{reelViewer.title}</h3>
-              <p>{reelViewer.body}</p>
+              {(() => {
+                const own = visitorHashtags(reelViewer.body);
+                return (
+                  <>
+                    {own.cleaned && <p>{own.cleaned}</p>}
+                    {own.tags.length > 0 && (
+                      <div className="tags reel-tags">
+                        {own.tags.map((tag) => (
+                          <span className="tag" key={tag.toLowerCase()}>
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
               <p className="reel-meta">
                 {placeWithoutCountry(
                   reelViewer.place,
