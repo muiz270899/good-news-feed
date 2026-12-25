@@ -848,13 +848,165 @@ try {
     ) && !themeSource.includes(".hero-live-dot{animation:none}"),
     "hero LIVE dot keeps pulsing continuously by Muiz order, like the five About LIVE dots",
   );
+  // 24-hour story viewer display rules (Muiz, 26 Dec 2026, his own
+  // test screenshot): no black panel, title and description each
+  // shown once on the full story background, metadata with no
+  // repeated part, and description addresses as safe links only.
+  const reelViewerBundlePath = join(tmp, "reel-viewer.mjs");
+  await build({
+    entryPoints: [join(root, "client/src/reel-viewer.ts")],
+    outfile: reelViewerBundlePath,
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    target: ["es2022"],
+    logLevel: "silent",
+  });
+  const { splitDescriptionLinks, reelMetaParts, reelDisplayPlan } =
+    await import(pathToFileURL(reelViewerBundlePath).href);
+  const kemenag = splitDescriptionLinks(
+    "Untuk mengakses layanan, silakan kunjungi https://kemenag.go.id/layanan . Melalui halaman itu.",
+  );
   assert(
-    appSource.includes("function placeWithoutCountry(place: string, country: string)") &&
-      appSource.includes("placeWithoutCountry(\n                  reelViewer.place,") &&
-      !appSource.includes(
-        "{reelViewer.place} · {reelCountryLabel(reelViewer)}",
-      ),
-    "reel caption does not repeat the country already named in the reel header",
+    kemenag.some(
+      (segment) => segment.href === "https://kemenag.go.id/layanan",
+    ) &&
+      kemenag.map((segment) => segment.text).join("") ===
+        "Untuk mengakses layanan, silakan kunjungi https://kemenag.go.id/layanan . Melalui halaman itu.",
+    "Kemenag address in a story description becomes one link, original text unchanged",
+  );
+  const punctuated = splitDescriptionLinks(
+    "Lihat (https://example.com/page). Lalu http://example.org/a,b selesai.",
+  );
+  assert(
+    punctuated.filter((segment) => segment.href).map((segment) => segment.href).join(" ") ===
+      "https://example.com/page http://example.org/a,b",
+    "description links keep sentence punctuation outside the address",
+  );
+  const unsafe = splitDescriptionLinks(
+    "<script>alert(1)</script> javascript:alert(1) data:text/html,halo",
+  );
+  assert(
+    unsafe.every((segment) => segment.href === null),
+    "visitor HTML and non-http schemes in a description never become links",
+  );
+  assert(
+    JSON.stringify(
+      reelMetaParts({
+        place: "Indonesia",
+        country: "Indonesia",
+        categoryLabel: "From you",
+        regionLabel: "Indonesia",
+      }),
+    ) === JSON.stringify(["Indonesia", "From you"]),
+    "story metadata is Indonesia once plus From you, never Indonesia From you Indonesia",
+  );
+  assert(
+    JSON.stringify(
+      reelMetaParts({
+        place: "Bogor, Indonesia",
+        country: "Indonesia",
+        categoryLabel: "Dari kamu",
+        regionLabel: "Indonesia",
+      }),
+    ) === JSON.stringify(["Bogor", "Dari kamu"]),
+    "story metadata keeps the finer place and drops the repeated country and region",
+  );
+  assert(
+    JSON.stringify(
+      reelMetaParts({
+        place: "Kuala Lumpur",
+        country: "Malaysia",
+        categoryLabel: "Komunitas",
+        regionLabel: "Asia Tenggara",
+      }),
+    ) === JSON.stringify(["Kuala Lumpur", "Komunitas", "Asia Tenggara"]),
+    "story metadata keeps a region that adds information beyond the country",
+  );
+  const muizPlan = reelDisplayPlan({
+    hasPhoto: false,
+    title: "Testing and download",
+    body: "Berkaitan dengan hal ini, kunjungi https://kemenag.go.id/layanan .",
+  });
+  assert(
+    muizPlan.bigText === "Testing and download" &&
+      muizPlan.captionTitle === null &&
+      muizPlan.captionBody.includes("kemenag.go.id"),
+    "text story title shows large once and the full description once below it",
+  );
+  const chipPlan = reelDisplayPlan({
+    hasPhoto: false,
+    title: "",
+    body: "Alam yang indah",
+  });
+  assert(
+    chipPlan.bigText === "Alam yang indah" && chipPlan.captionBody === null,
+    "chip-only text story shows the chip words large once, nothing repeated below",
+  );
+  const longPlan = reelDisplayPlan({
+    hasPhoto: false,
+    title: "",
+    body: "Kabar baik ".repeat(12) + "https://kemenag.go.id/layanan",
+  });
+  assert(
+    longPlan.bigText === null && longPlan.captionBody.includes("kemenag.go.id"),
+    "long linked description without a title shows once below, linkified and scrollable",
+  );
+  const photoPlan = reelDisplayPlan({
+    hasPhoto: true,
+    title: "Senja di kampung",
+    body: "Langit cerah sore ini.",
+  });
+  assert(
+    photoPlan.bigText === null &&
+      photoPlan.captionTitle === "Senja di kampung" &&
+      photoPlan.captionBody === "Langit cerah sore ini.",
+    "photo story title and description each show once over the full photo",
+  );
+  const samePlan = reelDisplayPlan({
+    hasPhoto: false,
+    title: "Syukur hari ini",
+    body: "Syukur hari ini",
+  });
+  assert(
+    samePlan.bigText === "Syukur hari ini" && samePlan.captionBody === null,
+    "identical title and description show once, not twice",
+  );
+  assert(
+    appSource.includes("reel-full") &&
+      appSource.includes("reel-caption-full") &&
+      appSource.includes("linkedDescription(plan.captionBody)") &&
+      !appSource.includes("reel-text-bg") &&
+      themeSource.includes(".reel-caption-full{position:relative;z-index:3") &&
+      themeSource.includes("background:transparent;color:inherit") &&
+      themeSource.includes(
+        ".reel-full.reel-has-photo .reel-caption-full{background:linear-gradient(to bottom,transparent,rgba(0,0,0,.40) 36%)",
+      ) &&
+      themeSource.includes(".viewer-close{flex:none;width:44px;height:44px") &&
+      themeSource.includes(".viewer-delete{flex:none;width:44px;height:44px"),
+    "story viewer has no black panel: full background, transparent words, soft photo gradient only, 44px head buttons",
+  );
+  assert(
+    appSource.includes('className="reel-bottom-controls"') &&
+      appSource.includes('className="reel-comment-btn"') &&
+      appSource.includes('className="reel-share-btn"') &&
+      !appSource.includes("toggleSavedReel") &&
+      !appSource.includes("savedReels") &&
+      themeSource.includes(
+        ".reel-bottom-controls{display:grid;grid-template-columns:1fr auto 1fr",
+      ) &&
+      themeSource.includes(
+        ".reel-bottom-controls .viewer-like{background:#ffb3c6",
+      ) &&
+      themeSource.includes(".reel-comment-btn{background:#1d6fd1") &&
+      themeSource.includes(".reel-share-btn{background:#c4f041"),
+    "story bottom row is Like left, Comment centre, Share right in three solid different colours, with no Saved button",
+  );
+  assert(
+    appSource.includes("cerita pengunjung 24 jam, hilang dalam 24 jam") &&
+      appSource.includes('sharePath: checkedSource ? null : "/#feed"') &&
+      appSource.includes("sourceUrl: checkedSource"),
+    "sharing a no-source 24-hour story shares the home page and says it is gone within 24 hours; a checked story shares its source",
   );
   assert(
     appSource.includes(

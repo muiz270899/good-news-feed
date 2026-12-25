@@ -27,6 +27,12 @@ import { CURATED, CURATED_CONTEXT } from "./stories";
 import { shareDestinations, storyShareUrl } from "./share-links";
 import { visitorHashtags, visitorHashtagSearchText } from "./hashtags";
 import { truncateCardSummary } from "./card-summary";
+import {
+  reelBigTextClass,
+  reelDisplayPlan,
+  reelMetaParts,
+  splitDescriptionLinks,
+} from "./reel-viewer";
 
 type Lang = "en" | "id";
 type Page = "home" | "liked" | "saved";
@@ -1172,6 +1178,29 @@ function botCategory(value: string | null | undefined): string {
     : "yours";
 }
 
+// An http/https address a visitor wrote inside a story description
+// becomes a tappable link (Muiz's Kemenag test story, 26 Dec 2026).
+// Segments render as React text and anchors only, so visitor
+// writing can never become page HTML; the story's own checked
+// source link stays the separate Source button.
+function linkedDescription(text: string): ReactNode {
+  return splitDescriptionLinks(text).map((segment, index) =>
+    segment.href ? (
+      <a
+        key={index}
+        className="reel-desc-link"
+        href={segment.href}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {segment.text}
+      </a>
+    ) : (
+      <span key={index}>{segment.text}</span>
+    ),
+  );
+}
+
 function visitorStory(p: VisitorPost): Story {
   const isAuto = p.originKind === "auto";
   const created = new Date(p.createdAt);
@@ -1780,21 +1809,6 @@ export function App() {
       return new Set(
         Array.isArray(parsed)
           ? parsed.filter((x): x is string => typeof x === "string")
-          : [],
-      );
-    } catch {
-      return new Set();
-    }
-  });
-  // Saved reels are a personal browser preference, kept apart from
-  // saved feed stories so the two never mix.
-  const [savedReels, setSavedReels] = useState<Set<number>>(() => {
-    try {
-      const raw = window.localStorage.getItem("good-news-feed-saved-reels-v1");
-      const parsed: unknown = raw ? JSON.parse(raw) : [];
-      return new Set(
-        Array.isArray(parsed)
-          ? parsed.filter((x): x is number => typeof x === "number")
           : [],
       );
     } catch {
@@ -2881,20 +2895,6 @@ export function App() {
       setReelDeleteFailed(false);
       setReelViewerState(null);
       setReelCommentOpen(false);
-      setSavedReels((previous) => {
-        if (!previous.has(id)) return previous;
-        const next = new Set(previous);
-        next.delete(id);
-        try {
-          window.localStorage.setItem(
-            "good-news-feed-saved-reels-v1",
-            JSON.stringify([...next]),
-          );
-        } catch {
-          // Saved reels are a browser preference only.
-        }
-        return next;
-      });
       showToast(t.deletedReelToast);
       void invalidateReels();
     },
@@ -3133,31 +3133,24 @@ export function App() {
     return remainingLabel(new Date(reel.expiresAt).getTime());
   }
 
-  function toggleSavedReel(reel: VisitorReel) {
-    setSavedReels((previous) => {
-      const next = new Set(previous);
-      if (next.has(reel.id)) {
-        next.delete(reel.id);
-        showToast(t.unsavedToast);
-      } else {
-        next.add(reel.id);
-        showToast(t.savedToast);
-      }
-      try {
-        window.localStorage.setItem(
-          "good-news-feed-saved-reels-v1",
-          JSON.stringify([...next]),
-        );
-      } catch {
-        /* saves simply will not persist */
-      }
-      return next;
-    });
-  }
-
-  // Sharing a reel reuses the existing share sheet; the reel itself
-  // stays separate from feed stories and their counts.
+  // Sharing a 24-hour visitor story reuses the existing share
+  // sheet (Facebook, X, Instagram, Farcaster, copy link). A story
+  // whose source link passed the checker shares that source
+  // address with the story title. A story without a source link
+  // has no unique address of its own, so it shares the Good News
+  // Feed home page and says plainly that the visitor story is
+  // gone within 24 hours (Muiz, 26 Dec 2026).
   function reelAsStory(reel: VisitorReel): Story {
+    const checkedSource =
+      reel.sourceChecked && reel.sourceUrl ? reel.sourceUrl : null;
+    const plainTitle = reel.title.trim() || reel.body.trim().slice(0, 80);
+    const shareTitle = checkedSource
+      ? plainTitle
+      : `${plainTitle || (lang === "id" ? "Cerita pengunjung" : "Visitor story")} · ${
+          lang === "id"
+            ? "cerita pengunjung 24 jam, hilang dalam 24 jam"
+            : "24-hour visitor story, gone within 24 hours"
+        }`;
     return {
       key: `reel:${reel.id}`,
       kind: "post",
@@ -3174,15 +3167,15 @@ export function App() {
       dateId: "",
       placeEn: reel.place,
       placeId: reel.place,
-      titleEn: reel.title || "Visitor story",
-      titleId: reel.title || "Cerita pengunjung",
+      titleEn: shareTitle,
+      titleId: shareTitle,
       summaryEn: reel.body,
       summaryId: reel.body,
       contextEn: [],
       contextId: [],
       sourceName: reel.authorName ?? "",
-      sourceUrl: reel.sourceUrl,
-      sharePath: null,
+      sourceUrl: checkedSource,
+      sharePath: checkedSource ? null : "/#feed",
       photoUrl: reel.photoUrl,
       photoCredit: reel.photoCredit ?? "Visitor photo",
       posterBig: "",
@@ -7935,18 +7928,29 @@ export function App() {
           aria-label={storyTitle(legacyViewerStory)}
         >
           <div
-            className="viewer-card reel-card"
-            style={{ "--c": legacyViewerStory.color } as CSSProperties}
+            className={`viewer-card reel-card reel-full ${
+              legacyViewerStory.photoUrl ? "reel-has-photo" : ""
+            }`}
+            style={
+              {
+                "--c": legacyViewerStory.color,
+                backgroundColor: legacyViewerStory.photoUrl
+                  ? undefined
+                  : legacyViewerStory.color,
+              } as CSSProperties
+            }
           >
-            <div className="reel-photo">
-              {legacyViewerStory.photoUrl && (
+            {legacyViewerStory.photoUrl && (
+              <>
                 <img
-                  className="reel-img"
+                  className="reel-img reel-full-img"
                   src={legacyViewerStory.photoUrl}
                   alt={storyTitle(legacyViewerStory)}
                 />
-              )}
-              <div className="viewer-shade" aria-hidden="true" />
+                <div className="viewer-shade reel-full-shade" aria-hidden="true" />
+              </>
+            )}
+            <div className="reel-photo reel-stage">
               <div className="segments">
                 {reelSequence.map((item, i) => (
                   <i
@@ -8013,6 +8017,7 @@ export function App() {
                   </svg>
                 </button>
               </div>
+              <div className="reel-stage-spacer" aria-hidden="true" />
               <button
                 type="button"
                 className="tap-zone prev"
@@ -8027,7 +8032,8 @@ export function App() {
                 onClick={() => reelViewerGo(1)}
               />
             </div>
-            <div className="viewer-caption reel-caption">
+            <div className="viewer-caption reel-caption reel-caption-full">
+              <div className="reel-caption-scroll">
               {legacyViewerStory.photoUrl && (
                 <p className="viewer-credit">
                   {legacyViewerStory.kind === "post"
@@ -8043,7 +8049,7 @@ export function App() {
                   const own = visitorHashtags(storySummary(legacyViewerStory));
                   return (
                     <>
-                      {own.cleaned && <p>{own.cleaned}</p>}
+                      {own.cleaned && <p className="reel-desc">{linkedDescription(own.cleaned)}</p>}
                       {own.tags.length > 0 && (
                         <div className="tags reel-tags">
                           {own.tags.map((tag) => (
@@ -8057,7 +8063,7 @@ export function App() {
                   );
                 })()
               ) : (
-                <p>{storySummary(legacyViewerStory)}</p>
+                <p className="reel-desc">{linkedDescription(storySummary(legacyViewerStory))}</p>
               )}
               <p className="reel-meta">
                 {storyDate(legacyViewerStory)}
@@ -8073,6 +8079,7 @@ export function App() {
                     )}`
                   : ""}
               </p>
+              </div>
               <div className="viewer-actions reel-actions">
                 {legacyViewerStory.sourceUrl ? (
                   <a
@@ -8131,116 +8138,149 @@ export function App() {
         </div>
       )}
 
-      {reelViewer && (
-        <div
-          className="viewer open reel-viewer"
-          role="dialog"
-          aria-modal="true"
-          aria-label={reelViewer.title || t.visitorStoryTitle}
-        >
-          <div className="viewer-card reel-card" style={{ "--c": "#e0f661" } as CSSProperties}>
-            <div className="reel-photo">
-              {reelViewer.photoUrl ? (
-                <img
-                  className="reel-img"
-                  src={reelViewer.photoUrl}
-                  alt={reelViewer.title || t.visitorStoryTitle}
-                />
-              ) : (
-                <div
-                  className={`reel-text-bg story-bg-${reelViewer.bgColor ?? "green"}`}
-                  aria-hidden="true"
-                >
-                  <p>{reelViewer.title || reelViewer.body}</p>
-                </div>
-              )}
-              <div className="viewer-shade" aria-hidden="true" />
-              <div className="segments">
-                {reelSequence.map((item, i) => (
-                  <i
-                    key={item.kind === "reel" ? `reel-${item.reel.id}` : item.story.key}
-                    className={i === reelViewerIndex ? "on" : ""}
-                  >
-                    <b style={{ width: i <= reelViewerIndex ? "100%" : "0%" }} />
-                  </i>
-                ))}
-              </div>
-              <div className="viewer-head">
-                <span className="avatar" aria-hidden="true">
-                  {reelAuthorLabel(reelViewer).charAt(0)}
-                </span>
-                <div className="who">
-                  <div className="name-row">
-                    <span className="name">{reelAuthorLabel(reelViewer)}</span>
-                    <span className="cat-label">
-                      {reelViewer.sourceChecked
-                        ? t.storySourceCheckedLabel
-                        : t.storyNoSourceLabel}
+      {reelViewer &&
+        (() => {
+          // Muiz, 26 Dec 2026, from his own test screenshot: no black
+          // panel under the story. The chosen colour (or the photo)
+          // fills the whole viewer and every word sits on that same
+          // transparent background, dark on the light colours and
+          // light over a photo. Title and description each show
+          // once; metadata repeats nothing.
+          const own = visitorHashtags(reelViewer.body);
+          const plan = reelDisplayPlan({
+            hasPhoto: Boolean(reelViewer.photoUrl),
+            title: reelViewer.title,
+            body: own.cleaned,
+          });
+          const categoryKey = botCategory(reelViewer.category);
+          const bigText =
+            plan.bigText ??
+            (!reelViewer.photoUrl
+              ? categoryKey !== "yours"
+                ? (t.cats[categoryKey] ?? t.visitorStoryTitle)
+                : t.visitorStoryTitle
+              : null);
+          const metaParts = reelMetaParts({
+            place: reelViewer.place,
+            country: reelCountryLabel(reelViewer),
+            categoryLabel: t.cats[categoryKey] ?? t.cats.yours ?? t.visitorStoryTitle,
+            regionLabel: t.regions[reelViewer.region] ?? "",
+          });
+          return (
+            <div
+              className="viewer open reel-viewer"
+              role="dialog"
+              aria-modal="true"
+              aria-label={reelViewer.title || own.cleaned || t.visitorStoryTitle}
+            >
+              <div
+                className={`viewer-card reel-card reel-full ${
+                  reelViewer.photoUrl
+                    ? "reel-has-photo"
+                    : `story-bg-${reelViewer.bgColor ?? "green"}`
+                }`}
+              >
+                {reelViewer.photoUrl && (
+                  <>
+                    <img
+                      className="reel-img reel-full-img"
+                      src={reelViewer.photoUrl}
+                      alt={reelViewer.title || t.visitorStoryTitle}
+                    />
+                    <div className="viewer-shade reel-full-shade" aria-hidden="true" />
+                  </>
+                )}
+                <div className="reel-photo reel-stage">
+                  <div className="segments">
+                    {reelSequence.map((item, i) => (
+                      <i
+                        key={item.kind === "reel" ? `reel-${item.reel.id}` : item.story.key}
+                        className={i === reelViewerIndex ? "on" : ""}
+                      >
+                        <b style={{ width: i <= reelViewerIndex ? "100%" : "0%" }} />
+                      </i>
+                    ))}
+                  </div>
+                  <div className="viewer-head">
+                    <span className="avatar" aria-hidden="true">
+                      {reelAuthorLabel(reelViewer).charAt(0)}
                     </span>
+                    <div className="who">
+                      <div className="name-row">
+                        <span className="name">{reelAuthorLabel(reelViewer)}</span>
+                        <span className="cat-label reel-source-label">
+                          {reelViewer.sourceChecked
+                            ? t.storySourceCheckedLabel
+                            : t.storyNoSourceLabel}
+                        </span>
+                      </div>
+                      <div className="meta">
+                        {reelCountryLabel(reelViewer)} · {reelRemainingLabel(reelViewer)}
+                      </div>
+                    </div>
+                    {reelViewer.canDelete && (
+                      <button
+                        type="button"
+                        className="viewer-delete"
+                        aria-label={t.deleteReel}
+                        title={t.deleteReel}
+                        disabled={deleteReelMutation.isPending}
+                        onClick={() => openReelDelete(reelViewer)}
+                      >
+                        <Icon name="trash" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="viewer-close"
+                      aria-label={t.dlgClose}
+                      onClick={() => setReelViewerState(null)}
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.6"
+                        strokeLinecap="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M6 6l12 12M18 6L6 18" />
+                      </svg>
+                    </button>
                   </div>
-                  <div className="meta">
-                    {reelCountryLabel(reelViewer)} · {reelRemainingLabel(reelViewer)}
-                  </div>
-                </div>
-                {reelViewer.canDelete && (
+                  {bigText ? (
+                    <div className="reel-big-wrap">
+                      <p className={reelBigTextClass(bigText)}>{bigText}</p>
+                    </div>
+                  ) : (
+                    <div className="reel-stage-spacer" aria-hidden="true" />
+                  )}
                   <button
                     type="button"
-                    className="viewer-delete"
-                    aria-label={t.deleteReel}
-                    title={t.deleteReel}
-                    disabled={deleteReelMutation.isPending}
-                    onClick={() => openReelDelete(reelViewer)}
-                  >
-                    <Icon name="trash" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="viewer-close"
-                  aria-label={t.dlgClose}
-                  onClick={() => setReelViewerState(null)}
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.6"
-                    strokeLinecap="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M6 6l12 12M18 6L6 18" />
-                  </svg>
-                </button>
-              </div>
-              <button
-                type="button"
-                className="tap-zone prev"
-                aria-label={t.prevReel}
-                disabled={reelViewerIndex <= 0}
-                onClick={() => reelViewerGo(-1)}
-              />
-              <button
-                type="button"
-                className="tap-zone next"
-                aria-label={t.nextReel}
-                onClick={() => reelViewerGo(1)}
-              />
-            </div>
-            <div className="viewer-caption reel-caption">
-              {reelViewer.photoUrl && (
-                <p className="viewer-credit">
-                  {reelViewer.sourceChecked && reelViewer.photoCredit
-                    ? `${t.photo}: ${reelViewer.photoCredit}`
-                    : t.visitorPhoto}
-                </p>
-              )}
-              <h3>{reelViewer.title || t.visitorStoryTitle}</h3>
-              {(() => {
-                const own = visitorHashtags(reelViewer.body);
-                return (
-                  <>
-                    {own.cleaned && own.cleaned !== reelViewer.title && (
-                      <p>{own.cleaned}</p>
+                    className="tap-zone prev"
+                    aria-label={t.prevReel}
+                    disabled={reelViewerIndex <= 0}
+                    onClick={() => reelViewerGo(-1)}
+                  />
+                  <button
+                    type="button"
+                    className="tap-zone next"
+                    aria-label={t.nextReel}
+                    onClick={() => reelViewerGo(1)}
+                  />
+                </div>
+                <div className="viewer-caption reel-caption reel-caption-full">
+                  <div className="reel-caption-scroll">
+                    {reelViewer.photoUrl && (
+                      <p className="viewer-credit">
+                        {reelViewer.sourceChecked && reelViewer.photoCredit
+                          ? `${t.photo}: ${reelViewer.photoCredit}`
+                          : t.visitorPhoto}
+                      </p>
+                    )}
+                    {plan.captionTitle && <h3>{plan.captionTitle}</h3>}
+                    {plan.captionBody && (
+                      <p className="reel-desc">{linkedDescription(plan.captionBody)}</p>
                     )}
                     {own.tags.length > 0 && (
                       <div className="tags reel-tags">
@@ -8251,78 +8291,62 @@ export function App() {
                         ))}
                       </div>
                     )}
-                  </>
-                );
-              })()}
-              <p className="reel-meta">
-                {placeWithoutCountry(
-                  reelViewer.place,
-                  reelCountryLabel(reelViewer),
-                ) || reelCountryLabel(reelViewer)}
-                {" · "}
-                {t.cats[botCategory(reelViewer.category)] ?? t.cats.yours}
-                {" · "}
-                {t.regions[reelViewer.region]}
-              </p>
-              <div className="viewer-actions reel-actions">
-                {reelViewer.sourceUrl && (
-                  <a
-                    className="btn"
-                    href={reelViewer.sourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t.source} ↗
-                  </a>
-                )}
-                <button
-                  type="button"
-                  className={
-                    (reelData?.myLikes ?? []).includes(reelViewer.id)
-                      ? "viewer-like liked"
-                      : "viewer-like"
-                  }
-                  aria-label={`${t.like}: ${reelData?.likeCounts[String(reelViewer.id)] ?? 0}`}
-                  aria-pressed={(reelData?.myLikes ?? []).includes(reelViewer.id)}
-                  disabled={!canWrite || reelLikeMutation.isPending}
-                  onClick={() => reelLikeMutation.mutate(reelViewer.id)}
-                >
-                  <Icon name="heart" />
-                  <span>{reelData?.likeCounts[String(reelViewer.id)] ?? 0}</span>
-                </button>
-              </div>
-              <div className="reel-action-row">
-                <button
-                  type="button"
-                  aria-label={`${t.comment}: ${reelComments.length}`}
-                  onClick={() => setReelCommentOpen(true)}
-                >
-                  <Icon name="comment" />
-                  {t.comment} {reelComments.length}
-                </button>
-                <button
-                  type="button"
-                  aria-label={t.share}
-                  onClick={() => openShare(reelAsStory(reelViewer))}
-                >
-                  <Icon name="share" />
-                  {t.share}
-                </button>
-                <button
-                  type="button"
-                  className={savedReels.has(reelViewer.id) ? "on" : ""}
-                  aria-label={t.save}
-                  aria-pressed={savedReels.has(reelViewer.id)}
-                  onClick={() => toggleSavedReel(reelViewer)}
-                >
-                  <Icon name="bookmark" />
-                  {t.save}
-                </button>
+                    <p className="reel-meta">{metaParts.join(" · ")}</p>
+                  </div>
+                  {reelViewer.sourceUrl && (
+                    <a
+                      className="reel-source-link"
+                      href={reelViewer.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t.source} ↗
+                    </a>
+                  )}
+                  {/* Muiz, 26 Dec 2026, bottom row exactly: Like at
+                      the bottom left, Comment in the centre, Share
+                      at the bottom right. No Saved button: the
+                      story is gone in 24 hours. */}
+                  <div className="reel-bottom-controls">
+                    <button
+                      type="button"
+                      className={
+                        (reelData?.myLikes ?? []).includes(reelViewer.id)
+                          ? "viewer-like liked"
+                          : "viewer-like"
+                      }
+                      aria-label={`${t.like}: ${reelData?.likeCounts[String(reelViewer.id)] ?? 0}`}
+                      aria-pressed={(reelData?.myLikes ?? []).includes(reelViewer.id)}
+                      disabled={!canWrite || reelLikeMutation.isPending}
+                      onClick={() => reelLikeMutation.mutate(reelViewer.id)}
+                    >
+                      <Icon name="heart" />
+                      <span>{reelData?.likeCounts[String(reelViewer.id)] ?? 0}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="reel-comment-btn"
+                      aria-label={`${t.comment}: ${reelComments.length}`}
+                      onClick={() => setReelCommentOpen(true)}
+                    >
+                      <Icon name="comment" />
+                      {t.comment} {reelComments.length}
+                    </button>
+                    <button
+                      type="button"
+                      className="reel-share-btn"
+                      aria-label={t.share}
+                      onClick={() => openShare(reelAsStory(reelViewer))}
+                    >
+                      <Icon name="share" />
+                      {t.share}
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          );
+        })()}
 
       {reelDeleteTarget && (
         <div
