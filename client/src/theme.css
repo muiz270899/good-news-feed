@@ -211,7 +211,11 @@
   .pick-date-button{background:#ffdce9;cursor:pointer;overflow:hidden}
   .all-button:not(.on):hover,.indonesia-button:not(.on):hover,.all-countries:not(.on):hover,.date-button:not(.on):hover,.pick-date-button:not(.on):hover{filter:brightness(.965)}
   .all-button:active,.indonesia-button:active,.all-countries:active,.date-button:active,.pick-date-button:active{transform:scale(.985)}
-  .all-button.on,.indonesia-button.on,.all-countries.on,.date-button.on,.pick-date-button.on{border-width:2.5px;color:#000;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75)}
+  /* Selected filter colour stays solid right up to the black edge:
+     no inset white ring or pale gap inside the pill (Muiz pointed
+     at the white-white ring inside the selected green All button,
+     26 Dec 2026). The firmer black border alone marks selection. */
+  .all-button.on,.indonesia-button.on,.all-countries.on,.date-button.on,.pick-date-button.on{border-width:2.5px;color:#000}
   .all-button.on{background:#a8dd6e}
   .indonesia-button.on{background:#ff9d8f}
   .all-countries.on{background:#8fc7f5}
@@ -219,7 +223,7 @@
   .date-7.on{background:#ffd95e}
   .date-30.on{background:#bda6f2}
   .pick-date-button.on{background:#ffa8c5}
-  .all-button.on::after,.indonesia-button.on::after,.all-countries.on::after,.date-button.on::after,.pick-date-button.on::after{content:"✓";position:absolute;top:1px;right:2px;width:16px;height:16px;border:1.5px solid #fff;border-radius:50%;background:#000;color:#fff;font-size:10px;font-weight:800;line-height:13px;display:grid;place-items:center;pointer-events:none;z-index:2}
+  .all-button.on::after,.indonesia-button.on::after,.all-countries.on::after,.date-button.on::after,.pick-date-button.on::after{content:"✓";position:absolute;top:1px;right:2px;width:16px;height:16px;border:1.5px solid #000;border-radius:50%;background:#000;color:#fff;font-size:10px;font-weight:800;line-height:13px;display:grid;place-items:center;pointer-events:none;z-index:2}
   .all-button .n,.indonesia-button .n,.date-button .n{opacity:.78;font-weight:750}
   .all-button.on .n,.indonesia-button.on .n,.date-button.on .n{opacity:.95}
   .all-countries svg,.pick-date-button svg{width:20px;height:20px;flex:none}
@@ -1328,11 +1332,11 @@
   .interest-button{position:relative;width:100%;min-width:0;min-height:50px;border:1.5px solid #000;border-radius:999px;background:#c9f27e;color:#000;font-size:14.5px;font-weight:750;line-height:1.15;display:flex;align-items:center;justify-content:center;text-align:center;gap:5px;padding:9px 6px;transition:background-color .15s ease,filter .15s ease,transform .12s ease}
   .interest-button:not(.on):hover{filter:brightness(.965)}
   .interest-button:active{transform:scale(.985)}
-  .interest-button.on{background:#8fe03a;border-width:2.5px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75)}
-  .interest-button.on::after{content:"✓";position:absolute;top:-7px;right:-3px;width:16px;height:16px;border:1.5px solid #fff;border-radius:50%;background:#000;color:#fff;font-size:10px;font-weight:800;line-height:13px;display:grid;place-items:center;pointer-events:none;z-index:2}
+  .interest-button.on{background:#8fe03a;border-width:2.5px}
+  .interest-button.on::after{content:"✓";position:absolute;top:-7px;right:-3px;width:16px;height:16px;border:1.5px solid #000;border-radius:50%;background:#000;color:#fff;font-size:10px;font-weight:800;line-height:13px;display:grid;place-items:center;pointer-events:none;z-index:2}
   .interest-heart{color:#d81b60;font-size:16px;line-height:1;flex:none}
   .interest-button .n{opacity:.8;font-weight:800}
-  .interest-new{position:absolute;top:-8px;left:10px;background:#1d7a35;color:#fff;border:1.5px solid #fff;border-radius:999px;padding:1px 8px;font-size:10.5px;font-weight:850;line-height:1.35;pointer-events:none;z-index:3;box-shadow:0 3px 8px rgba(0,0,0,.25)}
+  .interest-new{position:absolute;top:-8px;left:10px;background:#1d7a35;color:#fff;border:1.5px solid #14532d;border-radius:999px;padding:1px 8px;font-size:10.5px;font-weight:850;line-height:1.35;pointer-events:none;z-index:3;box-shadow:0 3px 8px rgba(0,0,0,.25)}
   .interest-button.pulse{animation:interest-pulse .9s ease}
   @keyframes interest-pulse{0%{transform:scale(1)}35%{transform:scale(1.055)}70%{transform:scale(.99)}100%{transform:scale(1)}}
   .interest-active-filter{background:#8fe03a}
@@ -1370,10 +1374,29 @@
   .interest-actions .btn{flex:1 1 170px}
   .interest-actions .btn:disabled{opacity:.45;cursor:default}
   .interest-button>span{white-space:nowrap}
+  /* Roomy balanced filter buttons (Muiz, 26 Dec 2026): on his phone
+     All 46 and Indonesia 13 were squeezed beside the much wider
+     My interests button, with the Indonesia label and count almost
+     touching both pill edges (measured 4.6px of inner room at
+     360px, 13px type). One row cannot fit 14px type with 12px of
+     inner room on each side inside the 286px phone filter width,
+     so phone widths use two balanced rows instead: All beside
+     My interests, then Indonesia beside All countries. The wide
+     country row and the main row dissolve into the filter grid
+     (display:contents) so the four buttons share two columns;
+     the country panel, date row, and Pick a date span both
+     columns exactly as before. Wider screens keep the one-row
+     All | My interests | Indonesia layout with roomier padding. */
+  .all-button,.indonesia-button{font-size:14.5px;padding:9px 12px}
+  .interest-button{font-size:14.5px;padding:9px 12px}
   @media (max-width:480px){
-    .feed-filter-row-main{grid-template-columns:.8fr 1.3fr 1.02fr}
-    .interest-button{font-size:12.5px;gap:4px;padding:9px 4px}
-    .all-button,.indonesia-button{font-size:13px;padding:9px 3px;gap:4px}
+    .feed-filter{grid-template-columns:.9fr 1.1fr}
+    .feed-filter-row-main,.feed-filter-row-wide:has(>.all-countries){display:contents}
+    .feed-filter-row-date,.feed-filter-row-wide:has(>.pick-date-button),.world-countries{grid-column:1/-1}
+    .all-button,.indonesia-button,.interest-button{font-size:14px;gap:5px;padding:9px 12px;white-space:nowrap}
+    .all-countries{font-size:13.5px;gap:4px;padding:9px 12px;white-space:nowrap}
+    .all-countries svg{width:16px;height:16px}
+    .all-countries .filter-chevron{font-size:16px}
   }
   @media (prefers-reduced-motion:reduce){
     .interest-button{transition:none}
