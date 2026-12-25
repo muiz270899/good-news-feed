@@ -56,11 +56,15 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   exactly 24 hours after it was created. Only its creator can delete it
   early. Visitor stories never become feed cards and never enter the
   permanent feed counts. The story viewer's bottom row is Good News
-  Feed's own design: three solid emoticon bubbles at the left
-  (🤗 Warm hug, ❤️ Love, 🫂 Hug support), the blue labelled
-  **Comment** pill with its live comment count in the middle, and the
-  green labelled **Share** pill with the site's sprout mark and its
-  live share count at the right. Counts of zero are never written:
+  Feed's own design, layout B "Satu Nampan Kaca" (one glass tray)
+  chosen by Muiz from eight layout examples: three solid emoticon
+  bubbles at the left (🤗 Warm hug, ❤️ Love, 🫂 Hug support), the
+  blue labelled **Comment** pill with its live comment count in the
+  middle, and the green labelled **Share** pill with the site's
+  sprout mark and its live share count at the right, all 44px tall
+  inside one translucent cream glass tray with even 8px gaps on both
+  sides of **Comment**; on desktop the tray is capped at 448px and
+  centred inside the 540px viewer so the pills never overstretch. Counts of zero are never written:
   the pills read simply **Comment** and **Share** until the first
   comment or share, then **Comment 1**, **Share 5**, and so on. The
   share count is recorded on the server once per visitor per story,

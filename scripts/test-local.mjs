@@ -1019,7 +1019,13 @@ try {
       !themeSource.includes(".reel-reaction-angel") &&
       themeSource.includes(".reel-comment-pill{position:relative") &&
       themeSource.includes("background:#1d6fd1") &&
-      themeSource.includes(".reel-share-pill{flex:none") &&
+      themeSource.includes(".reel-share-pill{position:relative;flex:1 1 0") &&
+      themeSource.includes(".reel-comment-pill{position:relative;flex:1.16 1 0") &&
+      themeSource.includes("border-radius:28px;background:rgba(255,252,240,.85)") &&
+      themeSource.includes("backdrop-filter:blur(8px)") &&
+      themeSource.includes(".reel-bottom-controls{display:flex;align-items:center;gap:8px;margin:12px -8px 0;padding:8px") &&
+      themeSource.includes(".reel-reactions{flex:none;display:flex;align-items:center;gap:8px}") &&
+      !themeSource.includes(".reel-comment-pill::after") &&
       themeSource.includes("@keyframes reel-bubble-pop") &&
       appSource.includes("reelViewerShareCount > 0") &&
       appSource.includes("reelComments.length > 0 && (") &&
@@ -1029,7 +1035,16 @@ try {
       themeSource.includes("prefers-reduced-motion") &&      themeSource.includes(".reel-reaction-heart{background:#e0245e}") &&
       themeSource.includes(".reel-reaction-hug-support{background:#8e44ad}") &&
       themeSource.includes(".reel-reaction{position:relative;flex:none;width:44px;height:44px;border-radius:50%"),
-    "story bottom row is Good News Feed own design: warm hug, heart, hug support bubbles left, blue labelled Komentar pill centre, green labelled Bagikan sprout pill right, no angel/thumb/laughing/flower/grateful and no Saved button",
+    "story bottom row is layout B Satu Nampan Kaca chosen by Muiz: warm hug, heart, hug support bubbles left, blue labelled Komentar pill centre, green labelled Bagikan sprout pill right, all 44px inside one translucent cream glass tray with 8px gaps on both sides of Komentar and no speech-bubble tail, no angel/thumb/laughing/flower/grateful and no Saved button",
+  );
+  assert(
+    themeSource.includes(".place-list{position:static;margin:8px 0 0") &&
+      !themeSource.includes(".place-list{position:absolute") &&
+      themeSource.includes(".story-country-list{list-style:none;margin:6px 0 0") &&
+      !themeSource.includes(".story-country-list{position:absolute") &&
+      appSource.includes('createBodyHintFeed: "Write the full story, up to 20,000 characters.') &&
+      appSource.includes("paling banyak 20.000 aksara"),
+    "create-form Place country suggestions expand in the form flow under the field (Muiz 26 Dec 2026 screenshot: typing Ind overlapped the What happened label, story box, and 20,000-character hint), never floating absolute over the next section; the 24-hour story country list is in-flow too, and the 20,000-character hint wording is unchanged",
   );
   assert(
     appSource.includes('reelCmtEmpty: "Belum ada komentar. Tulis kabar baik pertamamu."') &&
