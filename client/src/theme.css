@@ -1171,16 +1171,23 @@
   .reel-full .segments i b{background:#14210a}
   .reel-full.reel-has-photo .segments i{background:rgba(255,255,255,.4)}
   .reel-full.reel-has-photo .segments i b{background:#fff}
-  .reel-full .viewer-head{align-items:flex-start;gap:9px;padding:12px 14px 0;color:inherit;text-shadow:none}
-  .reel-full .viewer-head .avatar{width:44px;height:44px}
-  .reel-full .viewer-head .who{background:rgba(255,255,255,.58);border-radius:16px;padding:7px 11px}
-  .reel-full.reel-has-photo .viewer-head{color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.55)}
-  .reel-full.reel-has-photo .viewer-head .who{background:rgba(0,0,0,.45)}
-  .reel-full .viewer-head .who .name-row{flex-direction:column;align-items:flex-start;flex-wrap:nowrap;gap:5px}
-  .reel-full .viewer-head .who .name{line-height:1.2;overflow-wrap:anywhere}
-  .reel-full .viewer-head .who .meta{color:rgba(20,33,10,.78);margin-top:5px}
-  .reel-full.reel-has-photo .viewer-head .who .meta{color:rgba(255,255,255,.92)}
-  .reel-source-label{white-space:normal;text-align:left;line-height:1.35;letter-spacing:.05em;font-size:10px;padding:4px 9px;border-radius:14px;max-width:100%;overflow-wrap:break-word;text-shadow:none}
+  /* Muiz, 26 Dec 2026, circled the big grey panel at the top of
+     his story screenshot: "Terlalu besar", then "jangan tambahkan
+     kartu", then "Tanpa kotak abu abis tanpa kotak putih". The top
+     caption is plain words straight on the photo: no grey card, no
+     white pill behind the source label, no box of any colour. A
+     small letter circle stays; readability over a photo comes from
+     the soft top shade and the word shadow alone. */
+  .reel-full .viewer-head{align-items:flex-start;gap:7px;padding:10px 10px 0;color:inherit;text-shadow:none}
+  .reel-full .viewer-head .avatar{width:30px;height:30px;font-size:13px;margin-top:1px}
+  .reel-full .viewer-head .who{background:transparent;border-radius:0;padding:1px 0 0}
+  .reel-full.reel-has-photo .viewer-head{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.65),0 1px 12px rgba(0,0,0,.45)}
+  .reel-full.reel-has-photo .viewer-head .who{background:transparent}
+  .reel-full .viewer-head .who .name-row{flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:1px 7px}
+  .reel-full .viewer-head .who .name{font-size:14.5px;line-height:1.25;overflow-wrap:anywhere}
+  .reel-full .viewer-head .who .meta{font-size:12.5px;line-height:1.35;color:rgba(20,33,10,.8);margin-top:1px}
+  .reel-full.reel-has-photo .viewer-head .who .meta{color:rgba(255,255,255,.94)}
+  .reel-source-label{background:transparent;border:0;border-radius:0;padding:0;color:inherit;opacity:.94;white-space:normal;text-align:left;text-transform:none;line-height:1.3;letter-spacing:.01em;font-size:10px;font-weight:750;max-width:100%;overflow-wrap:break-word}
   .reel-big-wrap{position:relative;z-index:2;flex:1 1 auto;min-height:0;display:grid;place-items:center;padding:16px 34px 8px;text-align:center}
   .reel-big-wrap p{margin:0;max-height:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;font-weight:900;letter-spacing:-.02em;line-height:1.22;color:#14210a;overflow-wrap:anywhere;scrollbar-width:none}
   .reel-big-wrap p::-webkit-scrollbar{display:none}

@@ -1226,6 +1226,15 @@ assert(
     "story bottom row is layout B Satu Nampan Kaca chosen by Muiz: warm hug, heart, hug support bubbles left, blue labelled Komentar pill centre, green labelled Bagikan sprout pill right, all 44px inside one translucent cream glass tray with 8px gaps on both sides of Komentar and no speech-bubble tail, no angel/thumb/laughing/flower/grateful and no Saved button",
   );
   assert(
+    themeSource.includes(".reel-full .viewer-head .who{background:transparent;border-radius:0;padding:1px 0 0}") &&
+      themeSource.includes(".reel-full.reel-has-photo .viewer-head .who{background:transparent}") &&
+      themeSource.includes(".reel-source-label{background:transparent;border:0;border-radius:0;padding:0") &&
+      themeSource.includes(".reel-full .viewer-head .avatar{width:30px;height:30px") &&
+      !themeSource.includes(".reel-full .viewer-head .who{background:rgba(255,255,255,.58)") &&
+      !themeSource.includes(".reel-full.reel-has-photo .viewer-head .who{background:rgba(0,0,0,.45)}"),
+    "story top caption is plain words on the photo with no card (Muiz 26 Dec 2026: Terlalu besar, jangan tambahkan kartu, tanpa kotak abu-abu tanpa kotak putih): author, source label, country, and remaining time carry no grey panel and no white pill, the letter circle is small, and readability over a photo comes from the word shadow and soft top shade alone",
+  );
+  assert(
     themeSource.includes(".place-list{position:static;margin:8px 0 0") &&
       !themeSource.includes(".place-list{position:absolute") &&
       themeSource.includes(".story-country-list{list-style:none;margin:6px 0 0") &&
