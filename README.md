@@ -258,14 +258,11 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   further, and All returns to the whole feed without erasing the
   saved choices. Interests never filter or count 24-hour visitor
   stories and do not change the discovery bot or the statistics.
-  A mini light-blue single circular-arrow refresh button at the
-  top right of the feed hides while scrolling down to read and
-  appears again when scrolling up; tapping it fetches the
-  latest permanent feed and 24-hour stories already on the server
-  at once without reloading or losing filter, interest, search, or
-  scroll place, a pink badge counts new stories that entered the
-  active view while reading deep in the feed, and it never orders
-  the discovery bot to search for news.
+  While the page stays open and visible it checks again by itself
+  about every 20 seconds, so new permanent-feed posts, 24-hour
+  stories, and live counts appear without reloading or losing
+  filter, interest, search, or scroll place; the discovery bot
+  keeps its own spaced schedule.
   The displayed visitor photo is the matched source image, stored as a
   D1 blob under D1's row-size limit, with its bot-written credit in the
   white box that follows the credit text length.
@@ -584,14 +581,11 @@ tampilan minat mati), negara, tanggal, dan pencarian mempersempit hasil
 minat lebih lanjut, dan Semua kembali ke seluruh umpan tanpa menghapus
 pilihan tersimpan. Minat tidak pernah menyaring atau menghitung cerita
 pengunjung 24 jam dan tidak mengubah bot penemuan atau statistik.
-Tombol segarkan satu panah melingkar biru muda mini di kanan atas
-umpan hilang saat menggulir ke bawah membaca dan muncul lagi saat
-menggulir ke atas; mengetuknya mengambil umpan permanen
-dan cerita 24 jam terbaru yang sudah ada di server seketika tanpa
-memuat ulang dan tanpa menghilangkan saringan, minat, pencarian,
-atau posisi gulir, lencana merah muda menghitung cerita baru yang
-masuk tampilan aktif selagi membaca jauh di dalam umpan, dan tombol
-itu tidak pernah memerintahkan bot penemuan mencari berita.
+Selama halaman terbuka dan terlihat, halaman memeriksa lagi sendiri
+kira-kira tiap 20 detik, sehingga postingan umpan permanen baru,
+cerita 24 jam, dan hitungan hidup tampil tanpa memuat ulang dan
+tanpa menghilangkan saringan, minat, pencarian, atau posisi gulir;
+bot penemuan tetap bekerja menurut jadwal berjaraknya sendiri.
 
 Statistiknya hidup: angka hero, lima kotak statistik Tentang (cerita,
 negara, postingan pengunjung, ditemukan otomatis, terkurasi), jumlah

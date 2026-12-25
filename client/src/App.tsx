@@ -439,7 +439,7 @@ const PAGE = {
       ["Do I need an account to read?", "No. The feed is public and free for everyone. No sign-up, no paywall, no tracking — open the page and read. The bottom plus button creates a permanent home-feed post; Create story creates a separate visitor story that every visitor can see for 24 hours before it is deleted. Feed and visitor-story likes and comments are kept separate."],
       ["Are these stories real?", "The permanent feed is: every feed post is a real reported event linked to a named publisher — a UN agency, a zoo, a university, a government — and you can open its source yourself. A 24-hour visitor story with a source link is checked the same way and labelled Source checked. A 24-hour visitor story without a link is that visitor’s own moment, labelled Visitor story · no source link; its title, description, and chip are lightly checked before it goes live, and it is not called verified."],
       ["Where do these stories come from?", "From places across Southeast Asia and other countries where the good news happened."],
-      ["How do All, Indonesia, All countries, and the date buttons work?", "All shows every story and Indonesia shows Indonesian stories. All countries opens the list of countries that have stories, each with its count, so you can choose one country. Today means the current Asia/Jakarta date, 7 days means today and the six previous dates, 30 days means today and the twenty-nine previous dates, and Pick a date means one chosen date. The date buttons follow the date each post was first created in this feed in Asia/Jakarta, including curated, visitor, and automatically discovered posts; the News date on a card is the original source date and the Posted date beside it is the feed date. Country, date, and search can narrow the feed together. All clears the country and date choices while keeping the active search; tapping the active date button again, or its marker cross, clears only the date. The one \u2665 My interests button beside All opens favourite categories and countries saved only on this device; a story matches when its category or country is chosen, the button number counts matching permanent-feed stories live, and All returns to the whole feed without erasing those choices. The small light-blue single circular-arrow refresh button at the top right of the feed hides while you scroll down reading and appears again when you scroll up; tapping it fetches the latest stories already on the server at once, without reloading the page; it never orders the discovery bot to search for news, and the bot keeps its own spaced schedule."],
+      ["How do All, Indonesia, All countries, and the date buttons work?", "All shows every story and Indonesia shows Indonesian stories. All countries opens the list of countries that have stories, each with its count, so you can choose one country. Today means the current Asia/Jakarta date, 7 days means today and the six previous dates, 30 days means today and the twenty-nine previous dates, and Pick a date means one chosen date. The date buttons follow the date each post was first created in this feed in Asia/Jakarta, including curated, visitor, and automatically discovered posts; the News date on a card is the original source date and the Posted date beside it is the feed date. Country, date, and search can narrow the feed together. All clears the country and date choices while keeping the active search; tapping the active date button again, or its marker cross, clears only the date. The one \u2665 My interests button beside All opens favourite categories and countries saved only on this device; a story matches when its category or country is chosen, the button number counts matching permanent-feed stories live, and All returns to the whole feed without erasing those choices. While this page stays open and visible it checks again by itself about every 20 seconds, so new stories and live counts appear without reloading; the discovery bot keeps its own spaced schedule."],
       ["What is this for?", "This page was built for poidh Base Bounty 1627: “Build a social feed that only shows good things happening in the world.”"],
     ] as [string, string][],
     ctaHand: "one last thing", ctaH2: "End today on a good note.",
@@ -479,7 +479,7 @@ const PAGE = {
       ["Apakah saya perlu akun untuk membaca?", "Tidak. Umpannya publik dan gratis untuk siapa pun. Tidak ada pendaftaran, tidak ada dinding bayar, dan tidak ada pelacakan — buka halamannya dan baca. Tombol tambah bawah membuat postingan umpan beranda permanen; tombol Buat cerita membuat cerita pengunjung terpisah yang terlihat semua pengunjung selama 24 jam sebelum terhapus. Suka dan komentar umpan serta cerita pengunjung disimpan terpisah."],
       ["Apakah cerita ini nyata?", "Umpan permanennya nyata: setiap postingan umpan adalah peristiwa nyata yang dilaporkan dan tertaut ke penerbit bernama — lembaga PBB, kebun binatang, universitas, pemerintah — dan sumbernya dapat kamu buka sendiri. Cerita pengunjung 24 jam dengan tautan sumber diperiksa dengan cara yang sama dan berlabel Sumber diperiksa. Cerita pengunjung 24 jam tanpa tautan adalah momen pengunjung itu sendiri, berlabel Cerita pengunjung · tanpa tautan sumber; judul, deskripsi, dan kepingnya diperiksa ringan sebelum tayang, dan cerita itu tidak disebut terverifikasi."],
       ["Dari mana saja cerita ini berasal?", "Dari tempat-tempat di Asia Tenggara dan negara lain tempat kabar baik itu terjadi."],
-      ["Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?", "Semua menampilkan semua cerita dan Indonesia menampilkan cerita Indonesia. Semua negara membuka daftar negara yang mempunyai cerita, masing-masing beserta jumlahnya, supaya kamu dapat memilih satu negara. Hari ini berarti tanggal berjalan menurut Asia/Jakarta, 7 hari berarti hari berjalan dan enam tanggal sebelumnya, 30 hari berarti hari berjalan dan dua puluh sembilan tanggal sebelumnya, dan Pilih tanggal berarti satu tanggal pilihan. Tombol tanggal mengikuti tanggal postingan pertama dibuat di umpan ini menurut Asia/Jakarta, termasuk cerita terkurasi, postingan pengunjung, dan postingan yang ditemukan otomatis; tanggal Berita pada kartu adalah tanggal sumber aslinya dan tanggal Diposting di sampingnya adalah tanggal masuk umpan. Negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama. Semua menghapus pilihan negara dan tanggal sambil mempertahankan pencarian yang sedang aktif; mengetuk tombol tanggal aktif lagi, atau tanda silang penandanya, hanya menghapus tanggal. Satu tombol \u2665 Minat saya di samping Semua membuka kategori dan negara kesukaan yang tersimpan hanya di perangkat ini; cerita cocok bila kategorinya atau negaranya dipilih, angka pada tombol menghitung cerita umpan permanen yang cocok secara hidup, dan Semua kembali ke seluruh umpan tanpa menghapus pilihan itu. Tombol segarkan satu panah melingkar biru muda kecil di kanan atas umpan hilang saat kamu menggulir ke bawah membaca dan muncul lagi saat menggulir ke atas; mengetuknya mengambil cerita terbaru yang sudah ada di server seketika, tanpa memuat ulang halaman; tombol itu tidak pernah memerintahkan bot penemuan mencari berita, dan bot tetap bekerja menurut jadwal berjaraknya sendiri."],
+      ["Bagaimana cara kerja Semua, Indonesia, Semua negara, dan tombol tanggal?", "Semua menampilkan semua cerita dan Indonesia menampilkan cerita Indonesia. Semua negara membuka daftar negara yang mempunyai cerita, masing-masing beserta jumlahnya, supaya kamu dapat memilih satu negara. Hari ini berarti tanggal berjalan menurut Asia/Jakarta, 7 hari berarti hari berjalan dan enam tanggal sebelumnya, 30 hari berarti hari berjalan dan dua puluh sembilan tanggal sebelumnya, dan Pilih tanggal berarti satu tanggal pilihan. Tombol tanggal mengikuti tanggal postingan pertama dibuat di umpan ini menurut Asia/Jakarta, termasuk cerita terkurasi, postingan pengunjung, dan postingan yang ditemukan otomatis; tanggal Berita pada kartu adalah tanggal sumber aslinya dan tanggal Diposting di sampingnya adalah tanggal masuk umpan. Negara, tanggal, dan pencarian dapat mempersempit umpan bersama-sama. Semua menghapus pilihan negara dan tanggal sambil mempertahankan pencarian yang sedang aktif; mengetuk tombol tanggal aktif lagi, atau tanda silang penandanya, hanya menghapus tanggal. Satu tombol \u2665 Minat saya di samping Semua membuka kategori dan negara kesukaan yang tersimpan hanya di perangkat ini; cerita cocok bila kategorinya atau negaranya dipilih, angka pada tombol menghitung cerita umpan permanen yang cocok secara hidup, dan Semua kembali ke seluruh umpan tanpa menghapus pilihan itu. Selama halaman ini terbuka dan terlihat, halaman memeriksa lagi sendiri kira-kira tiap 20 detik, sehingga cerita baru dan hitungan hidup tampil tanpa memuat ulang; bot penemuan tetap bekerja menurut jadwal berjaraknya sendiri."],
       ["Untuk apa halaman ini?", "Halaman ini dibuat untuk poidh Base Bounty 1627: “Bangun umpan sosial yang hanya menampilkan hal baik yang terjadi di dunia.”"],
     ] as [string, string][],
     ctaHand: "satu hal terakhir", ctaH2: "Akhiri hari ini dengan catatan baik.",
@@ -497,8 +497,6 @@ const STR = {
   en: {
     allLabel: "All", indonesiaLabel: "Indonesia", hideCountries: "Hide countries", filterGroup: "Feed filters",
     interestBtn: "My interests", interestForMe: "For me", interestNew: "New",
-    refreshFeed: "Refresh feed", refreshUpToDate: "\u2713 Already up to date", refreshFailed: "Could not refresh. Try again.",
-    refreshNewStories: (n: number) => (n === 1 ? "1 new story" : `${n} new stories`),
     interestTitle: "My interests",
     interestIntro: "For the main feed. Your choices are saved only on this device — no account, and nothing is sent to the server. 24-hour visitor stories are not filtered or counted here.",
     interestCatsLabel: "Choose one or more of your interests", interestCountriesLabel: "Favourite countries (choose any number)",
@@ -687,8 +685,6 @@ const STR = {
   id: {
     allLabel: "Semua", indonesiaLabel: "Indonesia", hideCountries: "Sembunyikan negara", filterGroup: "Saringan umpan",
     interestBtn: "Minat saya", interestForMe: "Untuk saya", interestNew: "Baru",
-    refreshFeed: "Segarkan umpan", refreshUpToDate: "\u2713 Sudah paling baru", refreshFailed: "Tidak dapat menyegarkan. Coba lagi.",
-    refreshNewStories: (n: number) => `${n} cerita baru`,
     interestTitle: "Minat saya",
     interestIntro: "Untuk umpan utama. Pilihanmu tersimpan hanya di perangkat ini — tanpa akun, dan tidak ada yang dikirim ke server. Cerita pengunjung 24 jam tidak disaring dan tidak dihitung di sini.",
     interestCatsLabel: "Pilih satu atau beberapa minatmu", interestCountriesLabel: "Negara kesukaan (boleh lebih dari satu)",
@@ -1912,22 +1908,6 @@ export function App() {
   const [interestQuery, setInterestQuery] = useState("");
   const [interestNew, setInterestNew] = useState(false);
   const [interestPulse, setInterestPulse] = useState(false);
-  // Refresh button B (Muiz, 26 Dec 2026): one light-blue
-  // circular arrow, no circle, no background, pinned to the top
-  // right of the main feed. Direction behaviour A: scrolling
-  // down to read hides it, scrolling up shows it again; merely
-  // stopping does not bring it back. Its badge counts permanent
-  // stories that arrived in the active filtered view while the
-  // reader was deep in the feed; zero is never written.
-  const [refreshBusy, setRefreshBusy] = useState(false);
-  const [refreshNew, setRefreshNew] = useState(0);
-  const [refreshNote, setRefreshNote] = useState("");
-  const [feedInView, setFeedInView] = useState(false);
-  const [refreshDirHidden, setRefreshDirHidden] = useState(false);
-  const refreshNoteTimer = useRef<number | undefined>(undefined);
-  const refreshSeenRef = useRef<{ sig: string; keys: Set<string> } | null>(null);
-  const refreshResetRef = useRef(false);
-  const visibleKeysRef = useRef<string[]>([]);
   useEffect(() => {
     try {
       window.localStorage.setItem(
@@ -2819,122 +2799,6 @@ export function App() {
       window.scrollTo(0, window.scrollY + delta);
     }
   }, [visibleEntries, interestOpen, page]);
-
-  // Refresh badge life: stories that enter the active filtered
-  // view (same interest, country, date, and search choices) while
-  // the reader is deep in the feed raise the refresh badge by
-  // themselves, including arrivals from the 20-second automatic
-  // check. Near the top of the list they are simply seen, so the
-  // baseline follows; changing any filter choice re-baselines
-  // silently, and a story outside the active view never counts.
-  const refreshFilterSig = [
-    interestActive ? interestsSignature(interests) : "",
-    countryKey ?? "",
-    dateFilter ? JSON.stringify(dateFilter) : "",
-    query.trim().toLowerCase(),
-  ].join("|");
-  useEffect(() => {
-    visibleKeysRef.current = visibleEntries.map((entry) => entry.key);
-    if (page !== "home" || !data) return;
-    const keys = visibleKeysRef.current;
-    const listTop = feedListRef.current?.getBoundingClientRect().top ?? 9999;
-    const nearTop = listTop > -260;
-    const previous = refreshSeenRef.current;
-    if (
-      refreshResetRef.current ||
-      !previous ||
-      previous.sig !== refreshFilterSig ||
-      nearTop
-    ) {
-      refreshResetRef.current = false;
-      refreshSeenRef.current = { sig: refreshFilterSig, keys: new Set(keys) };
-      setRefreshNew(0);
-      return;
-    }
-    const added = keys.filter((key) => !previous.keys.has(key)).length;
-    setRefreshNew(added);
-  }, [visibleEntries, refreshFilterSig, page, data]);
-  // Scrolling back near the top by hand also clears the badge:
-  // the new stories are in front of the reader now.
-  useEffect(() => {
-    if (refreshNew === 0) return;
-    const onScroll = () => {
-      const listTop = feedListRef.current?.getBoundingClientRect().top ?? 9999;
-      if (listTop > -260) {
-        refreshSeenRef.current = {
-          sig: refreshFilterSig,
-          keys: new Set(visibleKeysRef.current),
-        };
-        setRefreshNew(0);
-      }
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [refreshNew, refreshFilterSig]);
-  // The refresh arrow only follows the main feed itself: it appears once
-  // the feed section reaches the upper screen and leaves again
-  // when the About section takes over.
-  useEffect(() => {
-    if (page !== "home") {
-      setFeedInView(false);
-      return;
-    }
-    const section = document.getElementById("feed");
-    if (!section || !("IntersectionObserver" in window)) {
-      setFeedInView(page === "home");
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => setFeedInView(entries.some((entry) => entry.isIntersecting)),
-      { rootMargin: "-70px 0px -55% 0px" },
-    );
-    io.observe(section);
-    return () => io.disconnect();
-  }, [page]);
-  // Direction behaviour A (Muiz, 26 Dec 2026): scroll down to
-  // read and the refresh arrow hides; scroll up and it appears
-  // again in the same top-right place. Stopping alone never
-  // brings it back. Accumulated-direction thresholds (32px down
-  // to hide, 24px up to show) with the accumulator resetting on
-  // every direction change keep small back-and-forth scrolling,
-  // jitter, and momentum from flickering it. At the very top it
-  // always shows, and while a refresh is running it stays
-  // visible whatever small scroll happens.
-  useEffect(() => {
-    if (page !== "home") {
-      setRefreshDirHidden(false);
-      return;
-    }
-    let lastY = window.scrollY;
-    let accum = 0;
-    const onScroll = () => {
-      const y = window.scrollY;
-      const delta = y - lastY;
-      lastY = y;
-      if (y <= 8) {
-        accum = 0;
-        setRefreshDirHidden(false);
-        return;
-      }
-      if (refreshBusy) {
-        accum = 0;
-        setRefreshDirHidden(false);
-        return;
-      }
-      if (Math.abs(delta) < 1) return;
-      if ((delta > 0 && accum < 0) || (delta < 0 && accum > 0)) accum = 0;
-      accum += delta;
-      if (accum >= 32 && y > 120) {
-        setRefreshDirHidden(true);
-        accum = 0;
-      } else if (accum <= -24) {
-        setRefreshDirHidden(false);
-        accum = 0;
-      }
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [page, refreshBusy]);
 
   // Foto-cepat experiment only. The first three visible cards load
   // eagerly in renderPost; the next six are prefetched one by one
@@ -3985,66 +3849,6 @@ export function App() {
     setInterestActive(false);
     setInterestNew(false);
   }
-  // Flower refresh: fetch the latest permanent feed and 24-hour
-  // stories already on the server at once, without reloading and
-  // without losing filter, interest, search, language, or scroll
-  // place. It never orders the discovery bot to search; the bot
-  // keeps its own spaced schedule. A failed fetch keeps the last
-  // correct data on screen and says so beside the button.
-  function showRefreshNote(message: string) {
-    setRefreshNote(message);
-    window.clearTimeout(refreshNoteTimer.current);
-    refreshNoteTimer.current = window.setTimeout(
-      () => setRefreshNote(""),
-      2600,
-    );
-  }
-  async function pressFeedRefresh() {
-    if (refreshBusy) return;
-    const hadBadge = refreshNew > 0;
-    const beforePosts = new Set((data?.calendarPosts ?? []).map((post) => post.id));
-    const beforeReels = new Set((reelData?.reels ?? []).map((reel) => reel.id));
-    setRefreshBusy(true);
-    setRefreshNote("");
-    try {
-      const [feedResult, reelsResult] = await Promise.allSettled([
-        api.listFeed({ token }),
-        api.listReels({ token }),
-      ]);
-      let changed = false;
-      if (feedResult.status === "fulfilled") {
-        queryClient.setQueryData(["feed", token], feedResult.value);
-        changed =
-          changed ||
-          feedResult.value.calendarPosts.some(
-            (post) => !beforePosts.has(post.id),
-          ) ||
-          feedResult.value.calendarPosts.length !== beforePosts.size;
-      }
-      if (reelsResult.status === "fulfilled") {
-        queryClient.setQueryData(["reels", token], reelsResult.value);
-        changed =
-          changed ||
-          reelsResult.value.reels.some((reel) => !beforeReels.has(reel.id));
-      }
-      if (feedResult.status === "rejected" || reelsResult.status === "rejected") {
-        showRefreshNote(t.refreshFailed);
-        return;
-      }
-      if (hadBadge) {
-        // The reader asked for the new stories: glide up to them
-        // and clear the badge; the next data arrival re-baselines.
-        refreshResetRef.current = true;
-        setRefreshNew(0);
-        glideToFeedStart();
-      } else if (!changed) {
-        showRefreshNote(t.refreshUpToDate);
-      }
-    } finally {
-      setRefreshBusy(false);
-    }
-  }
-
   // The one interest button: no choices yet opens the panel;
   // choices saved but the view off turns the view on; tapping the
   // active button opens the panel to change the choices.
@@ -9699,78 +9503,6 @@ export function App() {
           </div>
         )}
       </SheetDialog>
-
-      {page === "home" && (
-        <>
-          <button
-            type="button"
-            className={`feed-refresh${refreshBusy ? " busy" : ""}${
-              feedInView &&
-              (!refreshDirHidden || refreshBusy) &&
-              !interestOpen &&
-              !createOpen &&
-              !infoOpen &&
-              !detail &&
-              !commentStory &&
-              !shareStoryState &&
-              shareReelId === null &&
-              !storyOpen &&
-              !reelViewerState &&
-              !legacyViewerStory &&
-              !deleteTarget &&
-              !reelDeleteTarget &&
-              !commentDeleteTarget
-                ? " show"
-                : ""
-            }`}
-            aria-label={
-              refreshNew > 0
-                ? `${t.refreshFeed} \u00b7 ${t.refreshNewStories(refreshNew)}`
-                : t.refreshFeed
-            }
-            title={t.refreshFeed}
-            aria-busy={refreshBusy}
-            tabIndex={
-              feedInView && (!refreshDirHidden || refreshBusy) ? 0 : -1
-            }
-            disabled={refreshBusy}
-            onClick={() => void pressFeedRefresh()}
-          >
-            <svg
-              className="feed-refresh-icon"
-              viewBox="0 0 64 64"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M50.5 24.5a19.5 19.5 0 1 0 2.8 12.5"
-                stroke="#29a9ff"
-                strokeWidth="6.2"
-                strokeLinecap="round"
-              />
-              <path
-                d="M38.5 7.5 53.5 19.5 36 23z"
-                fill="#29a9ff"
-                stroke="#29a9ff"
-                strokeWidth="4"
-                strokeLinejoin="round"
-              />
-            </svg>
-            {refreshNew > 0 && (
-              <span className="feed-refresh-badge" aria-hidden="true">
-                {refreshNew}
-              </span>
-            )}
-          </button>
-          <div
-            className={refreshNote ? "feed-refresh-note show" : "feed-refresh-note"}
-            role="status"
-            aria-live="polite"
-          >
-            {refreshNote}
-          </div>
-        </>
-      )}
 
       <div className={toast ? "toast show" : "toast"} role="status">
         {toast}
