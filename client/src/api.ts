@@ -143,8 +143,8 @@ export interface ListFeedResponse {
   viewer: ViewerInfo;
 }
 
-/** The only four reactions on a 24-hour good-news story, in order. */
-export type ReelReaction = "warm-hug" | "angel" | "heart" | "hug-support";
+/** The only three reactions on a 24-hour good-news story, in order. */
+export type ReelReaction = "warm-hug" | "heart" | "hug-support";
 export type ReelReactionCounts = Record<ReelReaction, number>;
 
 export interface ListReelsResponse {
@@ -157,10 +157,14 @@ export interface ListReelsResponse {
   }[];
   likeCounts: Record<string, number>;
   myLikes: number[];
-  /** Per-story warm-hug/angel/heart/hug-support counts; old likes are heart. */
+  /** Per-story warm-hug/heart/hug-support counts; old likes are heart. */
   reactionCounts: Record<string, ReelReactionCounts>;
   /** This visitor's active reaction per story id, if any. */
   myReactions: Record<string, ReelReaction>;
+  /** Distinct visitors who started a share, per story id. */
+  shareCounts: Record<string, number>;
+  /** Story ids this visitor has already shared. */
+  myShares: number[];
   comments: ReelComment[];
   legacyComments: LegacyReelComment[];
   viewer: ViewerInfo;
@@ -268,6 +272,14 @@ interface ActionMap {
       count: number;
     };
   };
+  shareReel: {
+    args: {
+      token: string;
+      reelId: number;
+      channel: "facebook" | "x" | "instagram" | "farcaster" | "copy";
+    };
+    response: { shared: true; count: number };
+  };
   addReelComment: {
     args: { token: string; reelId: number; body: string };
     response: { id: number };
@@ -339,6 +351,7 @@ export const api = {
   toggleReelLike: (args: ActionMap["toggleReelLike"]["args"]) =>
     call("toggleReelLike", args),
   reactReel: (args: ActionMap["reactReel"]["args"]) => call("reactReel", args),
+  shareReel: (args: ActionMap["shareReel"]["args"]) => call("shareReel", args),
   addReelComment: (args: ActionMap["addReelComment"]["args"]) =>
     call("addReelComment", args),
   deleteReelComment: (args: ActionMap["deleteReelComment"]["args"]) =>

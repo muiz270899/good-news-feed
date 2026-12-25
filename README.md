@@ -55,20 +55,36 @@ Ringkasan bahasa Indonesia ada di bagian akhir berkas ini.
   deleted automatically — photo, reactions, and comments included —
   exactly 24 hours after it was created. Only its creator can delete it
   early. Visitor stories never become feed cards and never enter the
-  permanent feed counts. The story viewer's bottom row is a round Share
-  button at the left, a **Comment…** column in the middle, and four
-  solid reaction circles at the right, all shown at once: 🤗 Warm hug,
-  😇 Angel face, ❤️ Love, and 🫂 Hug support. There is no Saved button
-  on a 24-hour story. Each visitor holds one active reaction per story;
-  tapping another moves it, tapping the same one cancels it, and likes
-  from before reactions existed read back as Love. Tapping the Comment…
-  column (or its comment-count marker) opens other visitors' public
-  comments in a translucent list above the bottom row before any typing,
-  oldest at the top and newest at the bottom near the column, with the
-  story background still visible. A small emoji button sits inside the
-  column and a green paper-plane send button appears when there is text;
-  a sent comment appears at the bottom of the list immediately, and a
-  failed send keeps the words in the column with a clear message.
+  permanent feed counts. The story viewer's bottom row is Good News
+  Feed's own design: three solid emoticon bubbles at the left
+  (🤗 Warm hug, ❤️ Love, 🫂 Hug support), the blue labelled
+  **Comment** pill with its live comment count in the middle, and the
+  green labelled **Share** pill with the site's sprout mark and its
+  live share count at the right. Counts of zero are never written:
+  the pills read simply **Comment** and **Share** until the first
+  comment or share, then **Comment 1**, **Share 5**, and so on. The
+  share count is recorded on the server once per visitor per story,
+  only when a share choice is actually started (Facebook, X,
+  Instagram, Farcaster) or a link copy succeeds; opening and closing
+  the sheet records nothing, and the number means a share was
+  started from this site, not proof a post was finished in that app.
+  There is no Saved button on a 24-hour story. Each visitor
+  holds one active reaction per story; tapping another moves it,
+  tapping the same one cancels it, and likes from before reactions
+  existed read back as Love. While a story is open, comment, reaction, and share
+  counts are rechecked every 10 seconds while the page is
+  visible, so five comments from other visitors turn the pill into
+  "Comment 5" without a reload, with a one-shot gentle pulse and a
+  small "New" marker until the list is opened; a failed recheck keeps
+  the last correct numbers. Tapping the Comment pill opens other
+  visitors' public comments in a light translucent paper card above
+  the bottom row before any typing, oldest at the top and newest at
+  the bottom, with the story background still visible. The
+  **Comment…** writing column lives only at the foot of that card,
+  with a small emoji button inside it and a green paper-plane send
+  button when there is text; a sent comment appears at the bottom of
+  the list immediately, and a failed send keeps the words in the
+  column with a clear message.
 - **One shared database:** every visitor reads the same D1 database, so a
   post created by one visitor is visible to all, and when its creator
   deletes it (with a Cancel/Delete confirmation), it disappears for

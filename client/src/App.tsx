@@ -292,11 +292,12 @@ function Icon({ name }: { name: string }) {
   );
 }
 
-// The four good-news reactions Muiz chose (26 Dec 2026), all shown
-// at once in this order: warm hug, angel face, heart, hug support.
+// The three good-news emoticons Muiz chose for the left of the
+// story bottom row (26 Dec 2026 final), in this order: warm hug,
+// heart, hug support. Good News Feed's own design, not copied
+// from any other app's story row.
 const REEL_REACTION_EMOJI: Record<ReelReaction, string> = {
   "warm-hug": "\u{1F917}",
-  angel: "\u{1F607}",
   heart: "\u2764\uFE0F",
   "hug-support": "\u{1FAC2}",
 };
@@ -308,11 +309,24 @@ function ReactionIcon({ reaction }: { reaction: ReelReaction }) {
   );
 }
 
-// Curved share arrow for the round button at the bottom left.
-function ShareArrowIcon() {
+// Good News Feed's own share mark for the green pill at the
+// bottom right of a 24-hour story: a rising sprout, good news
+// passed on so it keeps growing. Drawn for this site; not any
+// other app's share arrow.
+function SproutShareIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8Z" />
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 21v-8" />
+      <path d="M12 13c0-3.2-2.4-5.4-6-5.4 0 3.6 2.2 5.4 6 5.4Z" />
+      <path d="M12 10.5c0-3.4 2.5-5.7 6.2-5.7 0 3.8-2.3 5.7-6.2 5.7Z" />
     </svg>
   );
 }
@@ -569,10 +583,10 @@ const STR = {
     visitorStoryTitle: "Visitor story",
     reelMsgPh: "Comment…",
     reelMsgPublicHint: "Comments are visible to all visitors.",
-    reelMsgSend: "Send",
+    reelMsgSend: "Send", reelCommentNew: "New",
     reelCmtEmpty: "No comments yet. Write your first good-news comment.",
     reelCmtFailed: "Your comment was not sent yet. Your words stay in the column; please try sending again.",
-    reactionWarmHug: "Warm hug", reactionAngel: "Angel face", reactionHeart: "Love", reactionHugSupport: "Hug support", reelReactionsLabel: "Reactions",
+    reactionWarmHug: "Warm hug", reactionHeart: "Love", reactionHugSupport: "Hug support", reelReactionsLabel: "Reactions",
     storyClearSource: "Clear the link and share as my own story",
     storyCaptionCount: (n: number) => `${n}/320 characters`,
     storyChecking: "Checking for a moment…",
@@ -742,10 +756,10 @@ const STR = {
     visitorStoryTitle: "Cerita pengunjung",
     reelMsgPh: "Komentari…",
     reelMsgPublicHint: "Komentar tampil untuk semua pengunjung.",
-    reelMsgSend: "Kirim",
+    reelMsgSend: "Kirim", reelCommentNew: "Baru",
     reelCmtEmpty: "Belum ada komentar. Tulis kabar baik pertamamu.",
     reelCmtFailed: "Komentar belum terkirim. Tulisanmu tetap di kolom; coba kirim lagi.",
-    reactionWarmHug: "Peluk hangat", reactionAngel: "Wajah malaikat", reactionHeart: "Hati", reactionHugSupport: "Berpelukan", reelReactionsLabel: "Reaksi",
+    reactionWarmHug: "Peluk hangat", reactionHeart: "Hati", reactionHugSupport: "Berpelukan", reelReactionsLabel: "Reaksi",
     storyClearSource: "Kosongkan tautan dan bagikan sebagai kisah saya",
     storyCaptionCount: (n: number) => `${n}/320 aksara`,
     storyChecking: "Memeriksa sebentar…",
@@ -1879,6 +1893,10 @@ export function App() {
     return () => document.body.classList.remove("detail-open");
   }, [detail]);
   const [shareStoryState, setShareStoryState] = useState<Story | null>(null);
+  // When the share sheet was opened from a 24-hour story, its id:
+  // only a share choice actually started (or a copy that
+  // succeeds) records one share for this visitor on that story.
+  const [shareReelId, setShareReelId] = useState<number | null>(null);
   const [shareNote, setShareNote] = useState("");
   const [shareCopied, setShareCopied] = useState(false);
   // The share sheet's drag handle, working like the About sheet's:
@@ -1983,6 +2001,19 @@ export function App() {
   const [reelMsgFocused, setReelMsgFocused] = useState(false);
   const [reelCommentError, setReelCommentError] = useState(false);
   const [reelEmojiOpen, setReelEmojiOpen] = useState(false);
+  // Live bottom-row life (Muiz, 26 Dec 2026): a "Baru" marker on
+  // the Komentar pill when another visitor's comment arrives
+  // while the list is closed, and a one-shot gentle pulse on the
+  // pill or emoticon whose real count just changed.
+  const [reelCommentNew, setReelCommentNew] = useState(false);
+  const [reelPulse, setReelPulse] = useState<string[]>([]);
+  const reelLivePrevRef = useRef<{
+    reelId: number;
+    comments: number;
+    reactions: Record<string, number>;
+    shares: number;
+  } | null>(null);
+  const reelCommentNearBottomRef = useRef(true);
   const reelCommentListRef = useRef<HTMLUListElement | null>(null);
   const reelMsgInputRef = useRef<HTMLInputElement | null>(null);
   const [reelDeleteTarget, setReelDeleteTarget] = useState<VisitorReel | null>(null);
@@ -2154,7 +2185,12 @@ export function App() {
   const reelsQuery = useQuery({
     queryKey: ["reels", token],
     queryFn: () => api.listReels({ token }),
-    refetchInterval: 20_000,
+    // While a 24-hour story is open its bottom row stays alive:
+    // comment and reaction counts are rechecked every 10 seconds
+    // (20 seconds otherwise), only while the page is visible, and
+    // at once when the tab becomes visible or regains focus. A
+    // failed check keeps the last correct numbers on screen.
+    refetchInterval: reelViewerState ? 10_000 : 20_000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
@@ -2954,7 +2990,7 @@ export function App() {
     setReelDeleteTarget(null);
   }
 
-  // Warm hug / angel / heart / hug support on a 24-hour story:
+  // Warm hug / heart / hug support on a 24-hour story:
   // one active reaction
   // per visitor, tapping another moves it, tapping the same one
   // cancels it. Counts and the chosen mark come back from the
@@ -2967,6 +3003,23 @@ export function App() {
     },
     onError: (error) => showToast(error instanceof Error ? error.message : t.loadError),
   });
+
+  const reelShareMutation = useMutation({
+    mutationFn: (args: {
+      reelId: number;
+      channel: "facebook" | "x" | "instagram" | "farcaster" | "copy";
+    }) => api.shareReel({ token, reelId: args.reelId, channel: args.channel }),
+    onSuccess: () => void invalidateReels(),
+    // A failed recording never blocks the share itself; the next
+    // live recheck simply keeps the last correct count.
+    onError: () => undefined,
+  });
+  function recordReelShare(
+    channel: "facebook" | "x" | "instagram" | "farcaster" | "copy",
+  ) {
+    if (shareReelId === null) return;
+    reelShareMutation.mutate({ reelId: shareReelId, channel });
+  }
 
   const reelCommentMutation = useMutation({
     mutationFn: (args: { reelId: number; body: string }) =>
@@ -5288,7 +5341,8 @@ export function App() {
       shareSettleTimer.current = window.setTimeout(finishShareClose, 430);
     });
   }
-  function openShare(story: Story) {
+  function openShare(story: Story, reelId: number | null = null) {
+    setShareReelId(reelId);
     window.clearTimeout(shareSettleTimer.current);
     shareCloseCleanupRef.current?.();
     shareCloseCleanupRef.current = null;
@@ -5413,19 +5467,78 @@ export function App() {
     ? (reelData?.comments ?? []).filter((comment) => comment.reelId === reelViewer.id)
     : [];
 
-  // Opening the comment list, and every newly arrived comment,
-  // scrolls the list to the newest comment at the bottom, right
-  // above the Komentari column. Older comments stay readable by
-  // scrolling up.
+  // Opening the comment list scrolls to the newest comment at the
+  // bottom. A comment arriving live while the list is open only
+  // follows to the bottom when the reader is already near it, so
+  // reading older comments never jumps; the draft is untouched.
   useEffect(() => {
     if (!reelCommentOpen) return;
     const list = reelCommentListRef.current;
-    if (!list) return;
+    if (!list || !reelCommentNearBottomRef.current) return;
     const frame = window.requestAnimationFrame(() => {
       list.scrollTop = list.scrollHeight;
     });
     return () => window.cancelAnimationFrame(frame);
   }, [reelCommentOpen, reelComments.length, reelViewer?.id]);
+
+  // Live counts on the bottom row: when the periodic recheck
+  // brings a changed comment or reaction count for the open
+  // story, the Komentar pill or that emoticon pulses once, and a
+  // comment arriving while the list is closed leaves a "Baru"
+  // marker until the list is opened. First sight of a story
+  // never pulses.
+  const reelViewerReactionCounts = reelViewer
+    ? reelData?.reactionCounts[String(reelViewer.id)]
+    : undefined;
+  const reelViewerShareCount = reelViewer
+    ? (reelData?.shareCounts[String(reelViewer.id)] ?? 0)
+    : 0;
+  useEffect(() => {
+    if (!reelViewer) {
+      reelLivePrevRef.current = null;
+      setReelCommentNew(false);
+      return;
+    }
+    const reactions: Record<string, number> = {
+      "warm-hug": reelViewerReactionCounts?.["warm-hug"] ?? 0,
+      heart: reelViewerReactionCounts?.heart ?? 0,
+      "hug-support": reelViewerReactionCounts?.["hug-support"] ?? 0,
+    };
+    const prev = reelLivePrevRef.current;
+    reelLivePrevRef.current = {
+      reelId: reelViewer.id,
+      comments: reelComments.length,
+      reactions,
+      shares: reelViewerShareCount,
+    };
+    if (!prev || prev.reelId !== reelViewer.id) {
+      setReelCommentNew(false);
+      return;
+    }
+    const changed: string[] = [];
+    if (reelComments.length !== prev.comments) {
+      changed.push("comment");
+      if (reelComments.length > prev.comments && !reelCommentOpen) {
+        setReelCommentNew(true);
+      }
+    }
+    for (const key of Object.keys(reactions)) {
+      if (reactions[key] !== prev.reactions[key]) changed.push(key);
+    }
+    if (reelViewerShareCount !== prev.shares) changed.push("share");
+    if (changed.length === 0) return;
+    setReelPulse(changed);
+    const timer = window.setTimeout(() => setReelPulse([]), 650);
+    return () => window.clearTimeout(timer);
+  }, [
+    reelViewer?.id,
+    reelComments.length,
+    reelViewerReactionCounts?.["warm-hug"],
+    reelViewerReactionCounts?.heart,
+    reelViewerReactionCounts?.["hug-support"],
+    reelViewerShareCount,
+    reelCommentOpen,
+  ]);
 
   const legacyReelComments: LegacyReelComment[] =
     legacyViewerStory && reelViewerCountry
@@ -6804,7 +6917,12 @@ export function App() {
                         href={option.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        onClick={animateShareClose}
+                        onClick={() => {
+                          recordReelShare(
+                            option.key as "facebook" | "x" | "farcaster",
+                          );
+                          animateShareClose();
+                        }}
                       >
                         {inner}
                       </a>
@@ -6814,19 +6932,39 @@ export function App() {
                         type="button"
                         onClick={() => {
                           if (option.key === "copy") {
-                            copyText(destinations.copyText || `${text} — ${storySummary(story)}`, t.copied, () =>
-                              setShareCopied(true),
-                            );
+                            // Recorded only when the copy succeeds;
+                            // a failed copy adds nothing.
+                            copyText(destinations.copyText || `${text} — ${storySummary(story)}`, t.copied, () => {
+                              setShareCopied(true);
+                              recordReelShare("copy");
+                            });
                           } else {
-                            let copied = legacyCopy(destinations.instagramCopyText);
+                            const openInstagram = () =>
+                              window.open("https://www.instagram.com/", "_blank", "noopener");
                             if (navigator.clipboard?.writeText) {
                               navigator.clipboard
-                              .writeText(destinations.instagramCopyText)
-                              .catch(() => undefined);
-                              copied = true;
+                                .writeText(destinations.instagramCopyText)
+                                .then(
+                                  () => {
+                                    setShareNote(t.igCopied);
+                                    recordReelShare("instagram");
+                                  },
+                                  () => {
+                                    if (legacyCopy(destinations.instagramCopyText)) {
+                                      setShareNote(t.igCopied);
+                                      recordReelShare("instagram");
+                                    } else {
+                                      setShareNote(t.copyFailed);
+                                    }
+                                  },
+                                );
+                            } else if (legacyCopy(destinations.instagramCopyText)) {
+                              setShareNote(t.igCopied);
+                              recordReelShare("instagram");
+                            } else {
+                              setShareNote(t.copyFailed);
                             }
-                            setShareNote(copied ? t.igCopied : t.copyFailed);
-                            window.open("https://www.instagram.com/", "_blank", "noopener");
+                            openInstagram();
                           }
                         }}
                       >
@@ -8375,18 +8513,17 @@ export function App() {
                       {t.source} ↗
                     </a>
                   )}
-                  {/* Muiz, 26 Dec 2026, bottom row following his
-                      reference picture: round Share arrow at the
-                      left, the Komentari column in the middle,
-                      then four solid reaction circles at the
-                      right, all shown at once in his order: warm
-                      hug, angel face, heart, hug support. No
-                      thumb, laughing, flower, grateful, sad, or
-                      angry reaction on a good-news story, and no
-                      Saved button: the story is gone in 24 hours.
-                      The Komentari column writes a public comment;
-                      there is no account or private inbox, so it
-                      is not called Kirim pesan any more. */}
+                  {/* Muiz, 26 Dec 2026 final, Good News Feed's own
+                      story bottom row (explicitly not the Facebook
+                      reference he sent earlier): three emoticon
+                      bubbles at the left (warm hug, heart, hug
+                      support), the blue labelled Komentar pill in
+                      the middle, the green labelled Bagikan pill
+                      at the right. No Saved button: the story is
+                      gone in 24 hours. The Komentari writing
+                      column lives only inside the comment list
+                      that the Komentar pill opens, where other
+                      visitors' comments appear before typing. */}
                   {reelCommentOpen && (
                     <div className="reel-comments-panel" role="region" aria-label={t.cmtTitle}>
                       <div className="reel-comments-head">
@@ -8432,7 +8569,15 @@ export function App() {
                           )}
                         </div>
                       )}
-                      <ul className="comment-list reel-comment-list" ref={reelCommentListRef}>
+                      <ul
+                        className="comment-list reel-comment-list"
+                        ref={reelCommentListRef}
+                        onScroll={(event) => {
+                          const list = event.currentTarget;
+                          reelCommentNearBottomRef.current =
+                            list.scrollHeight - list.scrollTop - list.clientHeight < 160;
+                        }}
+                      >
                         {reelComments.map((comment) => {
                           const author = reelCommentAuthor(comment);
                           return (
@@ -8473,132 +8618,96 @@ export function App() {
                       {reelComments.length === 0 && (
                         <p className="comment-empty reel-comment-empty">{t.reelCmtEmpty}</p>
                       )}
-                    </div>
-                  )}
-                  {!reelCommentOpen &&
-                    !reelCommentError &&
-                    (reelMsgFocused || reelCommentDraft.trim().length > 0) && (
-                      <p className="reel-msg-hint">{t.reelMsgPublicHint}</p>
-                    )}
-                  {reelCommentError && (
-                    <p className="reel-msg-error" role="alert">
-                      {t.reelCmtFailed}
-                    </p>
-                  )}
-                  <form
-                    className="reel-bottom-controls"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const value = reelCommentDraft.trim();
-                      if (!value || !canWrite || reelCommentMutation.isPending) return;
-                      setReelCommentError(false);
-                      reelCommentMutation.mutate({
-                        reelId: reelViewer.id,
-                        body: value,
-                      });
-                    }}
-                  >
-                    <button
-                      type="button"
-                      className="reel-share-circle"
-                      aria-label={t.share}
-                      title={t.share}
-                      onClick={() => openShare(reelAsStory(reelViewer))}
-                    >
-                      <ShareArrowIcon />
-                    </button>
-                    <div
-                      className={`reel-msg-wrap${
-                        reelCommentDraft.trim().length > 0
-                          ? " has-send"
-                          : reelComments.length > 0
-                            ? " has-count"
-                            : ""
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        className="reel-msg-emoji"
-                        aria-label={t.storyEmojiLabel}
-                        aria-expanded={reelEmojiOpen}
-                        disabled={!canWrite}
-                        onClick={() => {
-                          setReelCommentOpen(true);
-                          setReelEmojiOpen((open) => !open);
+                      {reelCommentError && (
+                        <p className="reel-msg-error" role="alert">
+                          {t.reelCmtFailed}
+                        </p>
+                      )}
+                      <form
+                        className="reel-comment-form"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const value = reelCommentDraft.trim();
+                          if (!value || !canWrite || reelCommentMutation.isPending) return;
+                          setReelCommentError(false);
+                          reelCommentMutation.mutate({
+                            reelId: reelViewer.id,
+                            body: value,
+                          });
                         }}
                       >
-                        😊
-                      </button>
-                      <input
-                        ref={reelMsgInputRef}
-                        className="reel-msg-input"
-                        type="text"
-                        maxLength={500}
-                        placeholder={t.reelMsgPh}
-                        aria-label={t.reelMsgPh}
-                        value={reelCommentDraft}
-                        disabled={!canWrite}
-                        enterKeyHint="send"
-                        onChange={(event) => {
-                          setReelCommentDraft(event.target.value);
-                          setReelCommentError(false);
-                        }}
-                        onFocus={() => {
-                          setReelMsgFocused(true);
-                          setReelCommentOpen(true);
-                        }}
-                        onBlur={() => setReelMsgFocused(false)}
-                      />
-                      {reelCommentDraft.trim().length > 0 ? (
-                        <button
-                          type="submit"
-                          className="reel-msg-send"
-                          aria-label={t.reelMsgSend}
-                          title={t.reelMsgSend}
-                          disabled={!canWrite || reelCommentMutation.isPending}
+                        <div
+                          className={`reel-msg-wrap${
+                            reelCommentDraft.trim().length > 0 ? " has-send" : ""
+                          }`}
                         >
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="currentColor"
-                            aria-hidden="true"
-                          >
-                            <path d="M3.4 20.4 21.8 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87z" />
-                          </svg>
-                        </button>
-                      ) : (
-                        reelComments.length > 0 &&
-                        !reelCommentOpen && (
                           <button
                             type="button"
-                            className="reel-msg-count"
-                            aria-label={`${t.cmtTitle}: ${reelComments.length}`}
-                            onClick={() => setReelCommentOpen((open) => !open)}
+                            className="reel-msg-emoji"
+                            aria-label={t.storyEmojiLabel}
+                            aria-expanded={reelEmojiOpen}
+                            disabled={!canWrite}
+                            onClick={() => setReelEmojiOpen((open) => !open)}
                           >
-                            <Icon name="comment" />
-                            {reelComments.length}
+                            😊
                           </button>
-                        )
-                      )}
+                          <input
+                            ref={reelMsgInputRef}
+                            className="reel-msg-input"
+                            type="text"
+                            maxLength={500}
+                            placeholder={t.reelMsgPh}
+                            aria-label={t.reelMsgPh}
+                            value={reelCommentDraft}
+                            disabled={!canWrite}
+                            enterKeyHint="send"
+                            onChange={(event) => {
+                              setReelCommentDraft(event.target.value);
+                              setReelCommentError(false);
+                            }}
+                            onFocus={() => setReelMsgFocused(true)}
+                            onBlur={() => setReelMsgFocused(false)}
+                          />
+                          {reelCommentDraft.trim().length > 0 && (
+                            <button
+                              type="submit"
+                              className="reel-msg-send"
+                              aria-label={t.reelMsgSend}
+                              title={t.reelMsgSend}
+                              disabled={!canWrite || reelCommentMutation.isPending}
+                            >
+                              <svg
+                                viewBox="0 0 24 24"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M3.4 20.4 21.8 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87z" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
+                      </form>
                     </div>
+                  )}
+                  <div className="reel-bottom-controls">
                     <div className="reel-reactions" role="group" aria-label={t.reelReactionsLabel}>
                       {(
                         [
                           { key: "warm-hug", label: t.reactionWarmHug },
-                          { key: "angel", label: t.reactionAngel },
                           { key: "heart", label: t.reactionHeart },
                           { key: "hug-support", label: t.reactionHugSupport },
                         ] as { key: ReelReaction; label: string }[]
                       ).map(({ key, label }) => {
                         const counts =
                           reelData?.reactionCounts[String(reelViewer.id)] ??
-                          { "warm-hug": 0, angel: 0, heart: 0, "hug-support": 0 };
+                          { "warm-hug": 0, heart: 0, "hug-support": 0 };
                         const mine =
                           reelData?.myReactions[String(reelViewer.id)] === key;
                         return (
                           <button
                             key={key}
                             type="button"
-                            className={`reel-reaction reel-reaction-${key}${mine ? " on" : ""}`}
+                            className={`reel-reaction reel-reaction-${key}${mine ? " on" : ""}${reelPulse.includes(key) ? " pulse" : ""}`}
                             aria-label={`${label}: ${counts[key]}`}
                             aria-pressed={mine}
                             title={label}
@@ -8618,7 +8727,49 @@ export function App() {
                         );
                       })}
                     </div>
-                  </form>
+                    <button
+                      type="button"
+                      className={`reel-comment-pill${reelCommentOpen ? " open" : ""}${reelPulse.includes("comment") ? " pulse" : ""}`}
+                      aria-label={`${t.comment}: ${reelComments.length}`}
+                      aria-expanded={reelCommentOpen}
+                      onClick={() => {
+                        if (!reelCommentOpen) {
+                          reelCommentNearBottomRef.current = true;
+                          setReelCommentNew(false);
+                        }
+                        setReelCommentOpen((open) => !open);
+                        if (reelCommentOpen) setReelEmojiOpen(false);
+                      }}
+                    >
+                      <Icon name="comment" />
+                      <span className="reel-pill-label">{t.comment}</span>
+                      {reelComments.length > 0 && (
+                        <span className="reel-pill-count">{reelComments.length}</span>
+                      )}
+                      {reelCommentNew && !reelCommentOpen && (
+                        <span className="reel-pill-new">{t.reelCommentNew}</span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className={`reel-share-pill${reelPulse.includes("share") ? " pulse" : ""}`}
+                      aria-label={
+                        reelViewerShareCount > 0
+                          ? `${t.share}: ${reelViewerShareCount}`
+                          : t.share
+                      }
+                      title={t.share}
+                      onClick={() => openShare(reelAsStory(reelViewer), reelViewer.id)}
+                    >
+                      <SproutShareIcon />
+                      <span className="reel-pill-label">{t.share}</span>
+                      {reelViewerShareCount > 0 && (
+                        <span className="reel-pill-count reel-pill-count-share">
+                          {reelViewerShareCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

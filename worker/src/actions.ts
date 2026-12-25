@@ -49,20 +49,23 @@ const tokenField = zString().min(32).max(128);
 const storyKeyField = zString().regex(/^(curated|post):[0-9]{1,10}$/);
 const REEL_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
-// The only four reactions on a 24-hour good-news story (Muiz,
-// 26 Dec 2026), all shown at once in this order: warm hug, angel
-// face, heart, hug support. No thumb, laughing, flower, grateful,
-// sad, or angry reaction on a good-news story. Old likes read
-// back as heart.
-const REEL_REACTIONS = ["warm-hug", "angel", "heart", "hug-support"] as const;
+// The only three reactions on a 24-hour good-news story (Muiz,
+// 26 Dec 2026 final: three emoticons at the left of the story
+// bottom row, in this order: warm hug, heart, hug support). No
+// angel face, thumb, laughing, flower, grateful, sad, or angry
+// reaction on a good-news story, and new angel reactions are
+// rejected. Old likes read back as heart; any angel row stored
+// during the brief four-reaction version reads back as warm hug
+// so no reaction is silently lost (live count checked 26 Dec
+// 2026: reel_likes was empty, so no migration was needed).
+const REEL_REACTIONS = ["warm-hug", "heart", "hug-support"] as const;
 type ReelReaction = (typeof REEL_REACTIONS)[number];
 function validReelReaction(value: unknown): ReelReaction {
-  return value === "warm-hug" || value === "angel" || value === "hug-support"
-    ? value
-    : "heart";
+  if (value === "angel") return "warm-hug";
+  return value === "warm-hug" || value === "hug-support" ? value : "heart";
 }
 function emptyReelReactionCounts(): Record<ReelReaction, number> {
-  return { "warm-hug": 0, angel: 0, heart: 0, "hug-support": 0 };
+  return { "warm-hug": 0, heart: 0, "hug-support": 0 };
 }
 function reelReactionCounts(
   rows: { reaction?: string | null }[],
@@ -245,6 +248,10 @@ export async function cleanupExpiredReels(
       params: [now],
     },
     {
+      sql: "DELETE FROM reel_shares WHERE reel_id IN (SELECT id FROM reels WHERE expires_at <= ?)",
+      params: [now],
+    },
+    {
       sql: "DELETE FROM photos WHERE id IN (SELECT photo_id FROM reels WHERE expires_at <= ?)",
       params: [now],
     },
@@ -259,8 +266,8 @@ export async function cleanupExpiredReels(
     },
   ]);
   return {
-    deletedReels: changes[3] ?? 0,
-    deletedLegacyLists: changes[5] ?? 0,
+    deletedReels: changes[4] ?? 0,
+    deletedLegacyLists: changes[6] ?? 0,
     failedReels: 0,
   };
 }
@@ -272,6 +279,7 @@ async function deleteReelCompletely(
   await db.batch([
     { sql: "DELETE FROM reel_likes WHERE reel_id = ?", params: [reel.id] },
     { sql: "DELETE FROM reel_comments WHERE reel_id = ?", params: [reel.id] },
+    { sql: "DELETE FROM reel_shares WHERE reel_id = ?", params: [reel.id] },
     { sql: "DELETE FROM reels WHERE id = ?", params: [reel.id] },
     { sql: "DELETE FROM photos WHERE id = ?", params: [reel.photo_id] },
   ]);
@@ -1056,6 +1064,11 @@ export const actions = {
         created_at: number;
       }>("SELECT * FROM reel_comments ORDER BY id ASC LIMIT 1000")
     ).filter((row) => liveIds.has(row.reel_id));
+    const shareRows = (
+      await ctx.db.query<{ reel_id: number; sharer_key: string }>(
+        "SELECT reel_id, sharer_key FROM reel_shares",
+      )
+    ).filter((row) => liveIds.has(row.reel_id));
     const liveLegacyKeys = new Set(legacyRows.map((row) => row.country_key));
     const legacyCommentRows = (
       await ctx.db.query<{
@@ -1128,6 +1141,15 @@ export const actions = {
       myLikes,
       reactionCounts,
       myReactions,
+      shareCounts: Object.fromEntries(
+        [...new Set(shareRows.map((row) => row.reel_id))].map((id) => [
+          String(id),
+          shareRows.filter((row) => row.reel_id === id).length,
+        ]),
+      ),
+      myShares: shareRows
+        .filter((row) => row.sharer_key === who.key)
+        .map((row) => row.reel_id),
       comments: commentRows.map((row) => ({
         id: row.id,
         reelId: row.reel_id,
@@ -1298,7 +1320,7 @@ export const actions = {
 
   // One active reaction per visitor per story: tapping another
   // reaction moves the count, tapping the same one again cancels
-  // it. Only warm-hug, angel, heart, and hug-support are accepted;
+  // it. Only warm-hug, heart, and hug-support are accepted;
   // anything else is rejected by the schema before any write.
   async reactReel(ctx: ActionContext, raw: unknown) {
     const args = parseArgs(
@@ -1345,7 +1367,7 @@ export const actions = {
       myReaction,
       counts,
       count:
-        counts["warm-hug"] + counts.angel + counts.heart + counts["hug-support"],
+        counts["warm-hug"] + counts.heart + counts["hug-support"],
     };
   },
 
@@ -1363,6 +1385,43 @@ export const actions = {
       reaction: "heart",
     });
     return { liked: result.myReaction === "heart", count: result.count };
+  },
+
+  // Live share count (Muiz, 26 Dec 2026): one row per visitor
+  // per story, recorded only when a share choice is actually
+  // started (Facebook/X/Instagram/Farcaster) or a copy succeeds;
+  // opening and closing the sheet records nothing, and sharing
+  // again by the same visitor never inflates the count. The
+  // number means "started a share from this site", not proof a
+  // post was finished in that app.
+  async shareReel(ctx: ActionContext, raw: unknown) {
+    const args = parseArgs(
+      zObject({
+        token: tokenField,
+        reelId: zNumber().int().positive(),
+        channel: zEnum(["facebook", "x", "instagram", "farcaster", "copy"]),
+      }),
+      raw,
+    );
+    const who = await identity(ctx.config, args.token);
+    await requireLiveReel(ctx.db, args.reelId);
+    const recentShares = await ctx.db.query<{ created_at: number }>(
+      "SELECT created_at FROM reel_shares WHERE sharer_key = ?",
+      [who.key],
+    );
+    const hourAgo = Date.now() - 60 * 60 * 1000;
+    if (recentShares.filter((row) => row.created_at > hourAgo).length >= 60) {
+      throw new Error("Terlalu banyak bagikan dalam satu jam. Coba lagi nanti.");
+    }
+    await ctx.db.run(
+      "INSERT OR IGNORE INTO reel_shares (reel_id, sharer_key, channel, created_at) VALUES (?, ?, ?, ?)",
+      [args.reelId, who.key, args.channel, Date.now()],
+    );
+    const rows = await ctx.db.query<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM reel_shares WHERE reel_id = ?",
+      [args.reelId],
+    );
+    return { shared: true as const, count: rows[0]?.n ?? 0 };
   },
 
   async addReelComment(ctx: ActionContext, raw: unknown) {

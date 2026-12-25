@@ -988,23 +988,25 @@ try {
   );
   assert(
     appSource.includes('className="reel-bottom-controls"') &&
-      appSource.includes('className="reel-share-circle"') &&
+      appSource.includes("reel-share-pill") &&
+      appSource.includes("reel-comment-pill") &&
+      appSource.includes("SproutShareIcon") &&
+      !appSource.includes("reel-share-circle") &&
+      !appSource.includes("ShareArrowIcon") &&
       appSource.includes('className="reel-msg-input"') &&
       appSource.includes('reelMsgPh: "Komentari…"') &&
       appSource.includes('reelMsgPh: "Comment…"') &&
       appSource.includes("Komentar tampil untuk semua pengunjung.") &&
       appSource.includes("Comments are visible to all visitors.") &&
       appSource.includes('reactionWarmHug: "Peluk hangat"') &&
-      appSource.includes('reactionAngel: "Wajah malaikat"') &&
       appSource.includes('reactionHeart: "Hati"') &&
       appSource.includes('reactionHugSupport: "Berpelukan"') &&
       appSource.includes('reactionWarmHug: "Warm hug"') &&
-      appSource.includes('reactionAngel: "Angel face"') &&
       appSource.includes('reactionHeart: "Love"') &&
       appSource.includes('reactionHugSupport: "Hug support"') &&
       appSource.includes('"warm-hug": "\\u{1F917}"') &&
-      appSource.includes('angel: "\\u{1F607}"') &&
-      appSource.includes('heart: "\\u2764\\uFE0F"') &&
+      !appSource.includes("\\u{1F607}") &&
+      !appSource.includes("reactionAngel") &&      appSource.includes('heart: "\\u2764\\uFE0F"') &&
       appSource.includes('"hug-support": "\\u{1FAC2}"') &&
       !appSource.includes("reactionThumb") &&
       !appSource.includes("reactionFlower") &&
@@ -1014,16 +1016,26 @@ try {
       !appSource.includes("savedReels") &&
       themeSource.includes(".reel-bottom-controls{display:flex;align-items:center") &&
       themeSource.includes(".reel-reaction-warm-hug{background:#f59e0b}") &&
-      themeSource.includes(".reel-reaction-angel{background:#0ea5e9}") &&
-      themeSource.includes(".reel-reaction-heart{background:#e0245e}") &&
+      !themeSource.includes(".reel-reaction-angel") &&
+      themeSource.includes(".reel-comment-pill{position:relative") &&
+      themeSource.includes("background:#1d6fd1") &&
+      themeSource.includes(".reel-share-pill{flex:none") &&
+      themeSource.includes("@keyframes reel-bubble-pop") &&
+      appSource.includes("reelViewerShareCount > 0") &&
+      appSource.includes("reelComments.length > 0 && (") &&
+      appSource.includes('recordReelShare("copy")') &&
+      appSource.includes("reelViewerState ? 10_000 : 20_000") &&
+      appSource.includes("reelCommentNew") &&
+      themeSource.includes("prefers-reduced-motion") &&      themeSource.includes(".reel-reaction-heart{background:#e0245e}") &&
       themeSource.includes(".reel-reaction-hug-support{background:#8e44ad}") &&
       themeSource.includes(".reel-reaction{position:relative;flex:none;width:44px;height:44px;border-radius:50%"),
-    "story bottom row is Share circle left, Komentari column centre, warm hug, angel, heart, hug support right, no thumb/laughing/flower/grateful and no Saved button",
+    "story bottom row is Good News Feed own design: warm hug, heart, hug support bubbles left, blue labelled Komentar pill centre, green labelled Bagikan sprout pill right, no angel/thumb/laughing/flower/grateful and no Saved button",
   );
   assert(
     appSource.includes('reelCmtEmpty: "Belum ada komentar. Tulis kabar baik pertamamu."') &&
       appSource.includes('reelCmtEmpty: "No comments yet. Write your first good-news comment."') &&
-      appSource.includes("setReelCommentOpen(true);\n                        }}") &&
+      appSource.includes("setReelCommentOpen((open) => !open)") &&
+      appSource.includes('className="reel-comment-form"') &&
       appSource.includes("reelCommentOpen ? setReelCommentOpen(false) : reelViewerGo(-1)") &&
       appSource.includes("reelCommentOpen ? setReelCommentOpen(false) : reelViewerGo(1)") &&
       appSource.includes("list.scrollTop = list.scrollHeight") &&
@@ -1032,11 +1044,11 @@ try {
       appSource.includes('className="reel-msg-error"') &&
       appSource.includes("onError: () => setReelCommentError(true)") &&
       appSource.includes("M3.4 20.4 21.8 12") &&
-      themeSource.includes(".reel-msg-send{position:absolute;right:4px") &&
+      themeSource.includes(".reel-msg-send{position:absolute;right:5px") &&
       themeSource.includes("background:#22c55e") &&
-      themeSource.includes("background:rgba(18,24,16,.85)") &&
+      themeSource.includes("background:rgba(255,252,240,.9)") &&
       !themeSource.includes(".reel-full.comments-open .tap-zone{pointer-events:none}"),
-    "tapping Komentari opens other visitors' comments above the bottom row before typing, empty state is exact, list scrolls to newest, emoji button and green paper-plane send sit in the column, a failed send keeps the draft with a clear message, tapping the story closes the list",
+    "tapping the Komentar pill opens other visitors' comments above the bottom row before typing, empty state is exact, list is a light translucent paper card scrolling to newest, Komentari column with emoji button and green paper-plane send sits only inside the list, a failed send keeps the draft with a clear message, tapping the story closes the list",
   );
   assert(
     appSource.includes("cerita pengunjung 24 jam, hilang dalam 24 jam") &&
@@ -1109,7 +1121,8 @@ try {
     (await readFile(join(root, "migrations/0004_auto_discovery.sql"), "utf8")) +
     (await readFile(join(root, "migrations/0005_ready_queue.sql"), "utf8")) +
     (await readFile(join(root, "migrations/0006_text_story.sql"), "utf8")) +
-    (await readFile(join(root, "migrations/0007_reel_reactions.sql"), "utf8"));
+    (await readFile(join(root, "migrations/0007_reel_reactions.sql"), "utf8")) +
+    (await readFile(join(root, "migrations/0008_reel_shares.sql"), "utf8"));
 
   const ownerToken = `owner-test-${randomUUID()}-${randomUUID()}`;
   d1 = new LocalD1(join(tmp, "test.db"), migrationSql);
@@ -1899,17 +1912,18 @@ try {
   });
   assert(legacyComment.status === 200, "visitor B comments on a legacy reel list");
 
-  // Warm hug / angel / heart / hug support reactions (Muiz,
-  // 26 Dec 2026, all four shown at once in that order): the old
+  // Warm hug / heart / hug support reactions (Muiz, 26 Dec 2026
+  // final, three emoticons at the left in that order): the old
   // like above reads back as a heart with no count lost or doubled,
   // one active reaction per visitor, moving moves the count,
   // tapping the same one cancels, the creator may react too, and
-  // only the four values are accepted.
+  // only the three values are accepted; angel is rejected for new
+  // reactions and any stored angel row reads back as warm hug.
   const reelKey = String(reel.json.id);
   const reelsHeart = await api("listReels", { token: tokenB });
   assert(
     JSON.stringify(reelsHeart.json.reactionCounts[reelKey]) ===
-      JSON.stringify({ "warm-hug": 0, angel: 0, heart: 1, "hug-support": 0 }) &&
+      JSON.stringify({ "warm-hug": 0, heart: 1, "hug-support": 0 }) &&
       reelsHeart.json.myReactions[reelKey] === "heart",
     "old reel like becomes a heart reaction, count kept exactly once",
   );
@@ -1921,14 +1935,13 @@ try {
   );
   for (const [reaction, label] of [
     ["warm-hug", "warm hug"],
-    ["angel", "angel face"],
     ["hug-support", "hug support"],
     ["heart", "heart"],
   ]) {
     const moved = await api("reactReel", {
       token: tokenB, reelId: reel.json.id, reaction,
     });
-    const expected = { "warm-hug": 0, angel: 0, heart: 0, "hug-support": 0 };
+    const expected = { "warm-hug": 0, heart: 0, "hug-support": 0 };
     expected[reaction] = 1;
     assert(
       moved.status === 200 &&
@@ -1959,7 +1972,18 @@ try {
       visitorHeart.json.count === 2,
     "story creator and another visitor can each hold a heart reaction",
   );
-  for (const bad of ["thumb", "flower", "laugh", "grateful", "sad", "angry", "wow", ""]) {
+  // A stored angel row from the brief four-reaction version reads
+  // back as warm hug, never silently lost or doubled.
+  d1.exec("UPDATE reel_likes SET reaction = 'angel' WHERE id = (SELECT MIN(id) FROM reel_likes)");
+  const reelsAngelMapped = await api("listReels", { token: tokenA });
+  assert(
+    reelsAngelMapped.json.reactionCounts[reelKey]["warm-hug"] === 1 &&
+      reelsAngelMapped.json.reactionCounts[reelKey].heart === 1 &&
+      !("angel" in reelsAngelMapped.json.reactionCounts[reelKey]),
+    "stored angel reaction reads back as warm hug, count kept exactly once",
+  );
+  d1.exec("UPDATE reel_likes SET reaction = 'heart' WHERE reaction = 'angel'");
+  for (const bad of ["angel", "thumb", "flower", "laugh", "grateful", "sad", "angry", "wow", ""]) {
     const rejected = await api("reactReel", {
       token: tokenB, reelId: reel.json.id, reaction: bad,
     });
@@ -1971,6 +1995,42 @@ try {
       reelsAfterBad.json.myReactions[reelKey] === "heart",
     "rejected reaction values change no count and no chosen reaction",
   );
+  // Live share count (Muiz, 26 Dec 2026): one row per visitor per
+  // story, recorded only when a share choice is started or a copy
+  // succeeds; sharing again never inflates it, a second visitor
+  // raises it, invalid channels are rejected, and the count means
+  // "started a share from this site".
+  const shareFirst = await api("shareReel", {
+    token: tokenB, reelId: reel.json.id, channel: "copy",
+  });
+  assert(
+    shareFirst.status === 200 && shareFirst.json.count === 1,
+    "first successful copy records Bagikan 1",
+  );
+  const shareAgain = await api("shareReel", {
+    token: tokenB, reelId: reel.json.id, channel: "facebook",
+  });
+  assert(
+    shareAgain.json.count === 1,
+    "sharing again by the same visitor does not inflate the count",
+  );
+  const shareSecond = await api("shareReel", {
+    token: tokenA, reelId: reel.json.id, channel: "x",
+  });
+  assert(shareSecond.json.count === 2, "second visitor sharing raises the count to 2");
+  for (const badChannel of ["whatsapp", "telegram", ""]) {
+    const rejectedShare = await api("shareReel", {
+      token: tokenA, reelId: reel.json.id, channel: badChannel,
+    });
+    assert(rejectedShare.status === 400, `share channel ${JSON.stringify(badChannel)} is rejected`);
+  }
+  const reelsShared = await api("listReels", { token: tokenB });
+  assert(
+    reelsShared.json.shareCounts[reelKey] === 2 &&
+      reelsShared.json.myShares.includes(reel.json.id),
+    "listReels carries the live share count and this visitor's shared mark",
+  );
+
   // The Komentari column writes a public comment through the same
   // addReelComment route: empty is rejected, a real message is
   // stored publicly and the comment count grows.
@@ -2005,8 +2065,9 @@ try {
   assert(
     d1.count("SELECT COUNT(*) AS n FROM reel_likes") === 0 &&
       d1.count("SELECT COUNT(*) AS n FROM reel_comments") === 0 &&
+      d1.count("SELECT COUNT(*) AS n FROM reel_shares") === 0 &&
       d1.count("SELECT COUNT(*) AS n FROM reels") === 0,
-    "expired reel row, reactions, and comments are deleted from D1",
+    "expired reel row, reactions, comments, and share records are deleted from D1",
   );
   const goneReelPhoto = await worker.fetch(
     new Request(`${base}${seenReel.photoUrl}`),
