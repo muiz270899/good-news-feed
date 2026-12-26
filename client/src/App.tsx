@@ -4632,6 +4632,41 @@ export function App() {
     const margins = computed.map(
       (style) => parseFloat(style.marginBottom) || 0,
     );
+    // Short screen, tall cards (Muiz, 26 Dec 2026, his recording
+    // of desktop view on his phone, about 980x441): a card there
+    // is about 1,130px tall, roughly 2.6 times the screen height,
+    // so the pinned old card's title and summary stayed on screen
+    // for a whole card-height of scroll while the next card's
+    // head rose into the same screen area — both cards' text
+    // collided and read as ghosting, and the content lagged then
+    // jumped when he scrolled a little and stopped. Muiz chose
+    // fixing only this overlap. When the tallest card is more
+    // than 1.9 times the layout height, the sticky stack is
+    // therefore switched off and the cards scroll normally one
+    // after another with their usual gap: no overlap at all, so
+    // no colliding text, on that surface only. Normal surfaces
+    // are untouched — phone portrait (card about 1.5x the screen)
+    // and desktop keep the long-overlap stack exactly as before.
+    // No fade, dim, zoom, or saturation change is restored.
+    const tallestCard = Math.max(0, ...heights);
+    if (cards.length && tallestCard > layoutH * 1.9) {
+      stackObserver.current?.disconnect();
+      stackObserver.current = null;
+      const feedEl = feedListRef.current;
+      if (feedEl) {
+        feedEl.classList.remove("stack-offscreen");
+        feedEl.style.contentVisibility = "";
+        feedEl.style.containIntrinsicSize = "";
+      }
+      for (const card of cards) {
+        card.style.position = "relative";
+        card.style.top = "auto";
+      }
+      return;
+    }
+    for (const card of cards) {
+      card.style.position = "";
+    }
     // One shared sticky BOTTOM for the whole visible list. The
     // 08.00 geometry pinned every card at one shared top derived
     // from the tallest card, so a pinned card's bottom edge — and

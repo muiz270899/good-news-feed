@@ -311,6 +311,17 @@
      only the clip that keeps a covered card behind its covering
      sheet is prepared near the pin. */
   .post.stack-ready{will-change:clip-path;animation:none}
+  /* Short screen (desktop view on Muiz's phone, about 980x441):
+     cards are roughly 2.6x the screen height there, so the sticky
+     stack made both cards' text collide for a whole card-height
+     of scroll (Muiz's recording, 26 Dec 2026). Cards scroll
+     normally on such screens; layoutStack applies the same rule
+     by measured card height (tallest card over 1.9x the layout
+     height) and sets the position inline, so this rule only
+     guards the first paint before layoutStack runs. */
+  @media (max-height:560px){
+    .post{position:relative;top:auto}
+  }
   .post.flash{outline:3px solid #000;outline-offset:3px}
   @media (min-width:700px) and (min-height:820px){
     .post{margin-bottom:clamp(52px,9vh,88px)}

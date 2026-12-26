@@ -554,6 +554,22 @@ try {
       !readmeSource.includes("Lihat kalender"),
     "calendar button, panel, year stack, day/week/month/year modes, chip, styles, and explanations are removed",
   );
+  // Short-screen card overlap (Muiz, 26 Dec 2026): on desktop view
+  // on his phone (about 980x441) a card is roughly 2.6x the screen
+  // height, so the sticky stack kept both cards' text on screen
+  // together and it read as ghosting. layoutStack switches the
+  // stack off when the tallest card exceeds 1.9x the layout
+  // height; normal surfaces keep the stack. No fade, dim, zoom,
+  // or saturation change may return on covered cards.
+  assert(
+    appSource.includes("tallestCard > layoutH * 1.9") &&
+      appSource.includes('card.style.position = "relative"') &&
+      themeSource.includes("@media (max-height:560px)") &&
+      appSource.includes("const scale = 1;") &&
+      appSource.includes('const filter = "";') &&
+      !appSource.includes("filter = `saturate"),
+    "short screens scroll cards normally without overlap, and covered cards keep scale 1 with no dim or saturation filter",
+  );
   // Posted-date proof (Muiz, 25 Dec 2026): filters follow the
   // Posted date in this feed, never the news date. The 36 curated
   // cards are spread twelve each over 22, 23, and 24 Dec 2026,
