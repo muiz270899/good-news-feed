@@ -46,7 +46,7 @@ import {
 } from "./reel-viewer";
 
 type Lang = "en" | "id";
-type Page = "home" | "liked" | "saved";
+type Page = "home" | "liked" | "saved" | "about";
 type FeedData = ApiResponse<typeof api, "listFeed">;
 type VisitorPost = FeedData["posts"][number];
 type FeedComment = FeedData["comments"][number];
@@ -659,6 +659,10 @@ const STR = {
     prevReel: "Previous story", nextReel: "Next story",
     justNow: "Just now",
     infoCloseLabel: "Close About panel",
+    menuLabel: "Open menu", menuCloseLabel: "Close menu",
+    menuHomeDesc: "The good-news feed", menuAboutDesc: "What is this? to made with hope",
+    menuLikedDesc: "Stories you liked", menuSavedDesc: "Stories you saved",
+    menuFaq: "Frequently asked questions", menuFaqDesc: "Straight answers about this feed",
     shareHandle: "Drag up to open the share panel fully, drag down to close it",
     infoTitle: "Only the good stuff",
     autoLabel: "Automatically discovered", newsLabel: "News", postedLabel: "Posted",
@@ -847,6 +851,10 @@ const STR = {
     prevReel: "Cerita sebelumnya", nextReel: "Cerita berikutnya",
     justNow: "Baru saja",
     infoCloseLabel: "Tutup panel Tentang",
+    menuLabel: "Buka menu", menuCloseLabel: "Tutup menu",
+    menuHomeDesc: "Umpan cerita kabar baik", menuAboutDesc: "Apa ini? sampai dibuat dengan harapan",
+    menuLikedDesc: "Cerita yang kamu sukai", menuSavedDesc: "Cerita yang kamu simpan",
+    menuFaq: "Pertanyaan umum", menuFaqDesc: "Jawaban langsung tentang umpan ini",
     shareHandle: "Seret ke atas untuk membuka panel bagikan sepenuhnya, seret ke bawah untuk menutupnya",
     infoTitle: "Hanya kabar baik",
     autoLabel: "Ditemukan otomatis", newsLabel: "Berita", postedLabel: "Diposting",
@@ -1885,7 +1893,14 @@ export function App() {
   );
   const t = STR[lang];
   const pageText = PAGE[lang];
-  const [page, setPage] = useState<Page>("home");
+  const [page, setPage] = useState<Page>(() => {
+    const hash = window.location.hash;
+    if (hash === "#about" || hash === "#faq") return "about";
+    if (hash === "#liked") return "liked";
+    if (hash === "#saved") return "saved";
+    return "home";
+  });
+  const [menuOpen, setMenuOpen] = useState(false);
   // Muiz's final filter layout: row one All | Indonesia, row two
   // All countries across the full filter width, then the simple
   // Today | 7 days | 30 days row, Pick a date across the full width,
@@ -3657,10 +3672,72 @@ export function App() {
     if (sheet) sheet.style.transform = "";
   }
 
-  function showPage(next: Page) {
+  function pageHash(next: Page) {
+    return next === "home" ? "#feed" : `#${next}`;
+  }
+  function showPage(next: Page, hash = pageHash(next)) {
+    setMenuOpen(false);
     setPage(next);
+    if (window.location.hash !== hash) {
+      window.history.pushState(null, "", hash);
+    }
     window.scrollTo(0, 0);
   }
+  function scrollToFaq() {
+    window.setTimeout(() => {
+      document
+        .getElementById("faq")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+  }
+  function openFaqPage() {
+    setMenuOpen(false);
+    setPage("about");
+    if (window.location.hash !== "#faq") {
+      window.history.pushState(null, "", "#faq");
+    }
+    scrollToFaq();
+  }
+  // Direct addresses and the browser back button: #feed is the home
+  // feed, #about is the separate About page, #faq lands on the FAQ
+  // inside About, #liked and #saved are the collections.
+  useEffect(() => {
+    function onHashChange() {
+      const hash = window.location.hash;
+      setMenuOpen(false);
+      if (hash === "#about") {
+        setPage("about");
+        window.scrollTo(0, 0);
+      } else if (hash === "#faq") {
+        setPage("about");
+        scrollToFaq();
+      } else if (hash === "#liked") {
+        setPage("liked");
+        window.scrollTo(0, 0);
+      } else if (hash === "#saved") {
+        setPage("saved");
+        window.scrollTo(0, 0);
+      } else if (hash === "#feed" || hash === "#top" || hash === "") {
+        setPage((current) => {
+          if (current !== "home") window.scrollTo(0, 0);
+          return "home";
+        });
+      }
+    }
+    window.addEventListener("hashchange", onHashChange);
+    if (window.location.hash === "#faq") scrollToFaq();
+    return () => window.removeEventListener("hashchange", onHashChange);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Escape closes the two-line menu.
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
 
   function goHome() {
     chooseAll(false, true);
@@ -5527,21 +5604,9 @@ export function App() {
     finishInfoClose();
   }
   function openInfo() {
-    document.body.classList.remove("info-close-instant");
-    infoCloseCleanupRef.current?.();
-    infoCloseCleanupRef.current = null;
-    infoClosingRef.current = false;
-    const sheet = infoSheetRef.current;
-    if (sheet) {
-      sheet.scrollTop = 0;
-      if (infoScrollRef.current) infoScrollRef.current.scrollTop = 0;
-      sheet.style.height = "";
-      sheet.style.maxHeight = "";
-      sheet.style.transform = "";
-      sheet.style.transition = "";
-      sheet.style.visibility = "";
-    }
-    setInfoOpen(true);
+    // Muiz, 26 Dec 2026: About is its own page now, not a panel.
+    // The old panel contents live inside that page.
+    showPage("about");
   }
   // The share sheet's circled handle, with the same behaviour as the
   // About sheet's: dragging up grows the sheet to the full height of
@@ -6422,7 +6487,6 @@ export function App() {
     if (page === "home") return;
     event.preventDefault();
     showPage("home");
-    window.setTimeout(scrollToFeed, 60);
   }
 
   return (
@@ -6434,7 +6498,7 @@ export function App() {
         <i ref={progressRef} />
       </div>
 
-      <div className="nav-shell" ref={navShellRef}>
+      <div className={menuOpen ? "nav-shell menu-open" : "nav-shell"} ref={navShellRef}>
         <nav className="nav" aria-label="Main">
           <a
             className="brand"
@@ -6475,132 +6539,98 @@ export function App() {
               ID
             </button>
           </div>
+          <button
+            type="button"
+            className="menu-button"
+            aria-label={menuOpen ? t.menuCloseLabel : t.menuLabel}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <span aria-hidden="true" />
+            <span aria-hidden="true" />
+          </button>
           <a className="btn" href="#feed" onClick={feedAnchor}>
             <span>{pageText.navCta}</span>
             <span aria-hidden="true">↗</span>
           </a>
         </nav>
+        {menuOpen && (
+          <>
+            <button
+              type="button"
+              className="menu-backdrop"
+              aria-label={t.menuCloseLabel}
+              onClick={() => setMenuOpen(false)}
+            />
+            <div className="main-menu" role="menu" aria-label={t.menuLabel}>
+              <button
+                type="button"
+                role="menuitem"
+                className={page === "home" ? "main-menu-item on" : "main-menu-item"}
+                onClick={() => showPage("home")}
+              >
+                <span>
+                  {t.home}
+                  <small>{t.menuHomeDesc}</small>
+                </span>
+                <span aria-hidden="true">›</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={page === "about" ? "main-menu-item about on" : "main-menu-item about"}
+                onClick={() => showPage("about")}
+              >
+                <span>
+                  {t.info}
+                  <small>{t.menuAboutDesc}</small>
+                </span>
+                <span aria-hidden="true">›</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={page === "liked" ? "main-menu-item on" : "main-menu-item"}
+                onClick={() => showPage("liked")}
+              >
+                <span>
+                  {t.likedTab}
+                  <small>{t.menuLikedDesc}</small>
+                </span>
+                <span aria-hidden="true">›</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={page === "saved" ? "main-menu-item on" : "main-menu-item"}
+                onClick={() => showPage("saved")}
+              >
+                <span>
+                  {t.savedTab}
+                  <small>{t.menuSavedDesc}</small>
+                </span>
+                <span aria-hidden="true">›</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="main-menu-item"
+                onClick={openFaqPage}
+              >
+                <span>
+                  {t.menuFaq}
+                  <small>{t.menuFaqDesc}</small>
+                </span>
+                <span aria-hidden="true">›</span>
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {page === "home" && (
-        <div className="page">
-          <header className="hero" id="top">
-            <div className="wrap">
-              <div className="hero-grid">
-                <div>
-                  <a
-                    className="hand poidh-link"
-                    href="https://poidh.xyz/base/bounty/1627"
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="built for poidh Base Bounty 1627"
-                  >
-                    built for poidh bounty 1627
-                    <span aria-hidden="true">↗</span>
-                  </a>
-                  <span className="hand hero-note">{pageText.heroNote}</span>
-                  <h1>
-                    <span>{pageText.heroH1a}</span>
-                    <br />
-                    <span className="sr-only">{pageText.heroRotSr}</span>
-                    <span className="rot notranslate" translate="no" aria-hidden="true">
-                      {t.rot.map((word, i) => (
-                        <span key={word} className={i === rotIndex ? "on" : ""}>
-                          {word}
-                        </span>
-                      ))}
-                    </span>
-                    <br />
-                    <span>{pageText.heroH1b}</span>
-                  </h1>
-                </div>
-                <div className="hero-side">
-                  <p>{pageText.heroP}</p>
-                  <div className="hero-ctas">
-                    <a className="btn" href="#feed">
-                      <span>{pageText.heroCta1}</span>
-                      <span aria-hidden="true">↓</span>
-                    </a>
-                    <button
-                      type="button"
-                      className="btn ghost"
-                      onClick={() =>
-                        document
-                          .getElementById("about")
-                          ?.scrollIntoView({ behavior: "smooth" })
-                      }
-                    >
-                      {pageText.heroCta2}
-                    </button>
-                  </div>
-                  <div className="hero-meta">
-                    <div
-                      role="group"
-                      aria-live="polite"
-                      aria-label={
-                        lang === "id" ? "Statistik live" : "Live statistics"
-                      }
-                    >
-                      <b className="hero-live">
-                        <span>{pageText.hm2}</span>
-                        <span className="hero-live-word">LIVE</span>
-                        <i className="hero-live-dot" ref={heroDotRef} aria-hidden="true" />
-                      </b>
-                    </div>
-                    <div>
-                      <b
-                        className={
-                          heroCountChanged ? "hero-count-changed" : undefined
-                        }
-                      >
-                        {heroTotalStories ?? "…"}
-                      </b>
-                      <span>{pageText.hm1}</span>
-                    </div>
-                    <div>
-                      <b>100%</b>
-                      <span>{pageText.hm3}</span>
-                    </div>
-                    <div>
-                      <b>0</b>
-                      <span>{pageText.hm4}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mosaic-frame" aria-hidden="true">
-                <span className="corner tl">{pageText.c1}</span>
-                <span className="corner tr">{pageText.c2}</span>
-                <span className="corner bl">{pageText.c3}</span>
-                <span className="corner br">{pageText.c4}</span>
-                <div className="mosaic">
-                  {mosaic.map((tile, i) => (
-                    <div key={i} className={`tile ${tile.shape}`}>
-                      <i
-                        style={
-                          {
-                            background: tile.color,
-                            "--c": tile.color,
-                          } as CSSProperties
-                        }
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className="ticker" ref={tickerRef} aria-hidden="true">
-              <div className="ticker-track">
-                {[...TICKER_COUNTRIES, ...TICKER_COUNTRIES].map((country, i) => (
-                  <span key={`${country[0]}-${i}`}>
-                    {lang === "id" ? country[1] : country[0]}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </header>
-
+        <div className="page page-feed">
           <main>
             <section id="feed">
               <div className="wrap">
@@ -6982,6 +7012,130 @@ export function App() {
               </div>
             </section>
 
+          </main>
+        </div>
+      )}
+
+      {page === "about" && (
+        <div className="page page-about">
+          <header className="hero" id="top">
+            <div className="wrap">
+              <div className="hero-grid">
+                <div>
+                  <a
+                    className="hand poidh-link"
+                    href="https://poidh.xyz/base/bounty/1627"
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="built for poidh Base Bounty 1627"
+                  >
+                    built for poidh bounty 1627
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                  <span className="hand hero-note">{pageText.heroNote}</span>
+                  <h1>
+                    <span>{pageText.heroH1a}</span>
+                    <br />
+                    <span className="sr-only">{pageText.heroRotSr}</span>
+                    <span className="rot notranslate" translate="no" aria-hidden="true">
+                      {t.rot.map((word, i) => (
+                        <span key={word} className={i === rotIndex ? "on" : ""}>
+                          {word}
+                        </span>
+                      ))}
+                    </span>
+                    <br />
+                    <span>{pageText.heroH1b}</span>
+                  </h1>
+                </div>
+                <div className="hero-side">
+                  <p>{pageText.heroP}</p>
+                  <div className="hero-ctas">
+                    <a className="btn" href="#feed" onClick={feedAnchor}>
+                      <span>{pageText.heroCta1}</span>
+                      <span aria-hidden="true">↓</span>
+                    </a>
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      onClick={() =>
+                        document
+                          .getElementById("about")
+                          ?.scrollIntoView({ behavior: "smooth" })
+                      }
+                    >
+                      {pageText.heroCta2}
+                    </button>
+                  </div>
+                  <div className="hero-meta">
+                    <div
+                      role="group"
+                      aria-live="polite"
+                      aria-label={
+                        lang === "id" ? "Statistik live" : "Live statistics"
+                      }
+                    >
+                      <b className="hero-live">
+                        <span>{pageText.hm2}</span>
+                        <span className="hero-live-word">LIVE</span>
+                        <i className="hero-live-dot" ref={heroDotRef} aria-hidden="true" />
+                      </b>
+                    </div>
+                    <div>
+                      <b
+                        className={
+                          heroCountChanged ? "hero-count-changed" : undefined
+                        }
+                      >
+                        {heroTotalStories ?? "…"}
+                      </b>
+                      <span>{pageText.hm1}</span>
+                    </div>
+                    <div>
+                      <b>100%</b>
+                      <span>{pageText.hm3}</span>
+                    </div>
+                    <div>
+                      <b>0</b>
+                      <span>{pageText.hm4}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mosaic-frame" aria-hidden="true">
+                <span className="corner tl">{pageText.c1}</span>
+                <span className="corner tr">{pageText.c2}</span>
+                <span className="corner bl">{pageText.c3}</span>
+                <span className="corner br">{pageText.c4}</span>
+                <div className="mosaic">
+                  {mosaic.map((tile, i) => (
+                    <div key={i} className={`tile ${tile.shape}`}>
+                      <i
+                        style={
+                          {
+                            background: tile.color,
+                            "--c": tile.color,
+                          } as CSSProperties
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="ticker" ref={tickerRef} aria-hidden="true">
+              <div className="ticker-track">
+                {[...TICKER_COUNTRIES, ...TICKER_COUNTRIES].map((country, i) => (
+                  <span key={`${country[0]}-${i}`}>
+                    {lang === "id" ? country[1] : country[0]}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </header>
+
+          <main>
             <section id="about">
               <div className="wrap">
                 <div className="sec-head">
@@ -7055,7 +7209,7 @@ export function App() {
                   </div>
                   <div className="swap">
                     <span className="hand">{pageText.bbSwap}</span>
-                    <a className="btn" href="#feed">
+                    <a className="btn" href="#feed" onClick={feedAnchor}>
                       <span>{pageText.bbCta}</span>
                       <span aria-hidden="true">↗</span>
                     </a>
@@ -7098,6 +7252,80 @@ export function App() {
               </div>
             </section>
 
+            <section className="about-info" aria-label={t.infoTitle}>
+              <div className="wrap">
+                <div className="info-sheet about-info-sheet">
+                  <h3>{t.infoTitle}</h3>
+                  <p>{t.infoText(totalStories, visitorPostCount, autoPostCount)}</p>
+                  <div className="counts">
+                    {t.countLabels.map((label, i) => (
+                      <div key={label}>
+                        <span
+                          className="count-live"
+                          role="status"
+                          aria-label={`${label}: LIVE`}
+                        >
+                          <i className="count-live-dot" aria-hidden="true" />
+                          {t.countLive}
+                        </span>
+                        <b>
+                          {[totalStories, countries.length, visitorPostCount, autoPostCount, CURATED.length][i]}
+                        </b>
+                        <span>{label}</span>
+                        <small className="count-note">{t.countNotes[i]}</small>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="info-origin">{t.infoOriginText}</p>
+                  <p style={{ marginTop: 16 }}>
+                    <b style={{ color: "var(--ink)" }}>{t.infoRuleGood}</b> {t.infoRuleGoodText}
+                  </p>
+                  <p>
+                    <b style={{ color: "var(--ink)" }}>{t.infoRuleCountry}</b> {t.infoRuleCountryText}
+                  </p>
+                  <p>
+                    <b style={{ color: "var(--ink)" }}>{t.infoRuleReview}</b> {t.infoRuleReviewText}
+                  </p>
+                  <p>
+                    <b style={{ color: "var(--ink)" }}>{t.infoRuleDiscovery}</b> {t.infoRuleDiscoveryText}
+                  </p>
+                  <p>
+                    <b style={{ color: "var(--ink)" }}>{t.infoRuleReels}</b> {t.infoRuleReelsText}
+                  </p>
+                  <p className="meta" style={{ marginTop: 16 }}>
+                    {t.sourcesLabel(totalStories)}
+                  </p>
+                  <ul className="src-list">
+                    {feedEntries.map((entry) => {
+                      const loaded = storyByKey.get(entry.key);
+                      const name =
+                        entry.kind === "curated"
+                          ? entry.sourceName
+                          : loaded
+                            ? authorLabel(loaded)
+                            : entry.sourceName || t.visitor;
+                      const title = lang === "id" ? entry.titleId : entry.titleEn;
+                      return (
+                        <li key={entry.key}>
+                          {entry.sourceUrl ? (
+                            <a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer">
+                              <span>{title}</span>
+                              <span className="src-name">{name} ↗</span>
+                            </a>
+                          ) : (
+                            <div className="src-row">
+                              <span>{title}</span>
+                              <span className="src-name">{name}</span>
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
+            </section>
+
             <section>
               <div className="wrap">
                 <div className="cta">
@@ -7107,7 +7335,7 @@ export function App() {
                   </div>
                   <div>
                     <p>{ctaText(lang, liveTotalStories)}</p>
-                    <a className="btn dark" href="#feed">
+                    <a className="btn dark" href="#feed" onClick={feedAnchor}>
                       <span>{pageText.ctaBtn}</span>
                       <span aria-hidden="true">↑</span>
                     </a>
@@ -7182,7 +7410,12 @@ export function App() {
           </span>
           {t.savedTab}
         </button>
-        <button type="button" {...navPress("info", openInfo)}>
+        <button
+          type="button"
+          className={page === "about" ? "on" : ""}
+          aria-current={page === "about" ? "page" : undefined}
+          {...navPress("info", openInfo)}
+        >
           <Icon name="info" />
           {t.info}
         </button>
@@ -8645,107 +8878,6 @@ export function App() {
           </div>
           </div>
         </form>
-      </SheetDialog>
-
-      <SheetDialog
-        id="info-dialog"
-        open={infoOpen}
-        onClose={closeInfoInstant}
-        onCancel={closeInfoInstant}
-        label={t.infoTitle}
-        closeOnRelease
-        nonModal
-      >
-        <div className="sheet info-sheet" ref={infoSheetRef}>
-          <div className="info-header">
-            <h3>{t.infoTitle}</h3>
-            <button
-              type="button"
-              className="info-close-x"
-              aria-label={t.infoCloseLabel}
-              {...navPress("info-close-x", closeInfoInstant)}
-            >
-              <span aria-hidden="true">×</span>
-            </button>
-          </div>
-          <div className="info-scroll" ref={infoScrollRef}>
-          <p>{t.infoText(totalStories, visitorPostCount, autoPostCount)}</p>
-          <div className="counts">
-            {t.countLabels.map((label, i) => (
-              <div key={label}>
-                <span
-                  className="count-live"
-                  role="status"
-                  aria-label={`${label}: LIVE`}
-                >
-                  <i className="count-live-dot" aria-hidden="true" />
-                  {t.countLive}
-                </span>
-                <b>
-                  {[totalStories, countries.length, visitorPostCount, autoPostCount, CURATED.length][i]}
-                </b>
-                <span>{label}</span>
-                <small className="count-note">{t.countNotes[i]}</small>
-              </div>
-            ))}
-          </div>
-          <p className="info-origin">{t.infoOriginText}</p>
-          <p style={{ marginTop: 16 }}>
-            <b style={{ color: "var(--ink)" }}>{t.infoRuleGood}</b> {t.infoRuleGoodText}
-          </p>
-          <p>
-            <b style={{ color: "var(--ink)" }}>{t.infoRuleCountry}</b> {t.infoRuleCountryText}
-          </p>
-          <p>
-            <b style={{ color: "var(--ink)" }}>{t.infoRuleReview}</b> {t.infoRuleReviewText}
-          </p>
-          <p>
-            <b style={{ color: "var(--ink)" }}>{t.infoRuleDiscovery}</b> {t.infoRuleDiscoveryText}
-          </p>
-          <p>
-            <b style={{ color: "var(--ink)" }}>{t.infoRuleReels}</b> {t.infoRuleReelsText}
-          </p>
-          <p className="meta" style={{ marginTop: 16 }}>
-            {t.sourcesLabel(totalStories)}
-          </p>
-          <ul className="src-list">
-            {feedEntries.map((entry) => {
-              const loaded = storyByKey.get(entry.key);
-              const name =
-                entry.kind === "curated"
-                  ? entry.sourceName
-                  : loaded
-                    ? authorLabel(loaded)
-                    : entry.sourceName || t.visitor;
-              const title = lang === "id" ? entry.titleId : entry.titleEn;
-              return (
-                <li key={entry.key}>
-                  {entry.sourceUrl ? (
-                    <a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer">
-                      <span>{title}</span>
-                      <span className="src-name">{name} ↗</span>
-                    </a>
-                  ) : (
-                    <div className="src-row">
-                      <span>{title}</span>
-                      <span className="src-name">{name}</span>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          <div className="sheet-actions">
-            <button
-              type="button"
-              className="btn"
-              {...navPress("info-close", closeInfoInstant)}
-            >
-              {t.infoClose}
-            </button>
-          </div>
-          </div>
-        </div>
       </SheetDialog>
 
       {legacyViewerStory && reelViewerCountry && (

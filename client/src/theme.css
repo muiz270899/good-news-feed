@@ -71,6 +71,29 @@
   .nav-shell.island-hidden .nav{width:min(132px,42vw);height:42px;padding:5px 10px;gap:0;overflow:hidden;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-24px) scale(.72);transition:width .55s cubic-bezier(.32,.72,.24,1),height .55s cubic-bezier(.32,.72,.24,1),padding .55s cubic-bezier(.32,.72,.24,1),gap .55s cubic-bezier(.32,.72,.24,1),background-color .3s ease,box-shadow .3s ease,transform .55s cubic-bezier(.32,.72,.24,1),opacity .34s ease,visibility 0s linear .55s}
   .nav-shell.island-hidden .brand,.nav-shell.island-hidden .nav-links,.nav-shell.island-hidden .lang,.nav-shell.island-hidden .nav .btn{opacity:0;transform:scale(.82);pointer-events:none}
 
+  /* Two-line menu button (Muiz, 26 Dec 2026): dark circle, two white
+     horizontal lines, right after the language choice. It opens the
+     page menu; About is its own page now. */
+  .menu-button{flex:none;width:44px;height:44px;margin-left:6px;border:0;border-radius:50%;background:#2b2b2b;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;cursor:pointer;box-shadow:0 3px 0 rgba(23,33,12,.35);transition:opacity .25s ease,transform .5s cubic-bezier(.22,1.2,.32,1)}
+  .menu-button span{display:block;width:21px;height:2.5px;border-radius:99px;background:#fff}
+  .nav-shell.island-compact .menu-button{width:40px;height:40px}
+  .nav-shell.island-hidden .menu-button{opacity:0;transform:scale(.82);pointer-events:none}
+  .nav-shell.menu-open .nav{width:100%;height:60px;opacity:1;visibility:visible;pointer-events:auto;transform:none;overflow:visible}
+  .nav-shell.menu-open .brand,.nav-shell.menu-open .nav-links,.nav-shell.menu-open .lang,.nav-shell.menu-open .nav .btn,.nav-shell.menu-open .menu-button{opacity:1;transform:none;pointer-events:auto}
+  .menu-backdrop{position:fixed;inset:0;z-index:61;border:0;background:transparent;cursor:default;pointer-events:auto}
+  .main-menu{position:absolute;top:calc(100% + 10px);right:14px;z-index:62;width:min(300px,calc(100vw - 28px));background:#fff8ec;border:1.5px solid #000;border-radius:22px;box-shadow:0 9px 0 rgba(23,33,12,.28);padding:8px;pointer-events:auto}
+  .main-menu::before{content:"";position:absolute;top:-9px;right:30px;width:16px;height:16px;background:#fff8ec;border-left:1.5px solid #000;border-top:1.5px solid #000;transform:rotate(45deg)}
+  .main-menu-item{position:relative;display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:1.5px solid transparent;background:transparent;border-radius:15px;padding:11px 12px;font:inherit;font-weight:900;color:var(--ink);cursor:pointer}
+  .main-menu-item small{display:block;color:var(--muted);font-weight:650;margin-top:2px;line-height:1.35}
+  .main-menu-item.on{background:#e9ffc2;border-color:#000}
+  .main-menu-item.about{background:#fff0f5;border-color:#000;color:#8f0f42}
+  .main-menu-item:hover{border-color:#000}
+  /* Home is the feed alone now; the opening and closing sections live
+     on the About page. Feed keeps clear space under the capsule. */
+  .page-feed main{padding-bottom:40px}
+  .about-info-sheet{max-width:860px;margin:0 auto;background:#fff;border:1.5px solid #000;border-radius:28px;padding:26px;box-shadow:var(--shadow)}
+  .about-info-sheet h3{margin-top:0}
+
   /* ---------- hero ---------- */
   .hero{padding:150px 0 0}
   .hero-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,.75fr);gap:40px;align-items:end}
@@ -962,6 +985,9 @@
     .brand{font-size:17px}
     .brand .sun{width:20px;height:20px}
     .lang{margin-left:auto;padding:2px}
+    .menu-button{width:44px;height:44px;margin-left:2px}
+    .nav-shell.menu-open .nav{height:52px}
+    .about-info-sheet{padding:18px;border-radius:22px}
     .lang button{padding:6px 10px;min-height:30px;font-size:12px}
     .hero{padding-top:118px}
     /* About orbit on phones (Muiz video, 25 Dec 2026): the rotating
