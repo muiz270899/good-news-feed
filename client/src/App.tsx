@@ -46,7 +46,7 @@ import {
 } from "./reel-viewer";
 
 type Lang = "en" | "id";
-type Page = "home" | "liked" | "saved" | "about";
+type Page = "home" | "liked" | "saved";
 type FeedData = ApiResponse<typeof api, "listFeed">;
 type VisitorPost = FeedData["posts"][number];
 type FeedComment = FeedData["comments"][number];
@@ -410,7 +410,7 @@ function ctaText(lang: Lang, total: number): string {
 // Page copy: the old version's EN body text and ID_TEXT, verbatim.
 const PAGE = {
   en: {
-    skip: "Skip to the feed",
+    skip: "Skip to the feed", navCta: "Open the feed",
     heroNote: "no doomscrolling here, promise", heroRotSr: "good",
     heroH1a: "Only the", heroH1b: "stuff happening in the world.",
     heroP: "A social feed with one rule: every permanent feed story is a real, verifiable good thing — from Indonesia and across the world — linked straight to its named source. Use the plus button to create a permanent home-feed post. Use Create story in the 24-hour visitor stories panel for a separate visitor story everyone can see for 24 hours before it is deleted. No account. No outrage. Just proof the world is still working.",
@@ -454,7 +454,7 @@ const PAGE = {
     footNote2: "Snapshot: 22 Dec 2026",
   },
   id: {
-    skip: "Lewati ke umpan",
+    skip: "Lewati ke umpan", navCta: "Buka umpan",
     heroNote: "tidak ada doomscrolling di sini, janji", heroRotSr: "baik",
     heroH1a: "Hanya hal", heroH1b: "yang terjadi di dunia.",
     heroP: "Umpan sosial dengan satu aturan: setiap cerita umpan permanen adalah hal baik yang nyata dan dapat diverifikasi — dari Indonesia dan seluruh dunia — tertaut langsung ke sumbernya yang bernama. Gunakan tombol tambah untuk membuat postingan umpan beranda permanen. Gunakan tombol Buat cerita pada panel Cerita pengunjung 24 jam untuk cerita pengunjung terpisah yang terlihat semua orang selama 24 jam sebelum terhapus. Tanpa akun. Tanpa kemarahan. Hanya bukti dunia masih bekerja.",
@@ -1885,13 +1885,7 @@ export function App() {
   );
   const t = STR[lang];
   const pageText = PAGE[lang];
-  const [page, setPage] = useState<Page>(() => {
-    const hash = window.location.hash;
-    if (hash === "#about" || hash === "#faq") return "about";
-    if (hash === "#liked") return "liked";
-    if (hash === "#saved") return "saved";
-    return "home";
-  });
+  const [page, setPage] = useState<Page>("home");
   // Muiz's final filter layout: row one All | Indonesia, row two
   // All countries across the full filter width, then the simple
   // Today | 7 days | 30 days row, Pick a date across the full width,
@@ -3663,53 +3657,11 @@ export function App() {
     if (sheet) sheet.style.transform = "";
   }
 
-  function pageHash(next: Page) {
-    return next === "home" ? "#feed" : `#${next}`;
-  }
-  function showPage(next: Page, hash = pageHash(next)) {
+  function showPage(next: Page) {
     setPage(next);
-    if (window.location.hash !== hash) {
-      window.history.pushState(null, "", hash);
-    }
     window.scrollTo(0, 0);
   }
-  function scrollToFaq() {
-    window.setTimeout(() => {
-      document
-        .getElementById("faq")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 80);
-  }
-  // Direct addresses and the browser back button: #feed is the home
-  // feed, #about is the separate About page, #faq lands on the FAQ
-  // inside About, #liked and #saved are the collections.
-  useEffect(() => {
-    function onHashChange() {
-      const hash = window.location.hash;
-      if (hash === "#about") {
-        setPage("about");
-        window.scrollTo(0, 0);
-      } else if (hash === "#faq") {
-        setPage("about");
-        scrollToFaq();
-      } else if (hash === "#liked") {
-        setPage("liked");
-        window.scrollTo(0, 0);
-      } else if (hash === "#saved") {
-        setPage("saved");
-        window.scrollTo(0, 0);
-      } else if (hash === "#feed" || hash === "#top" || hash === "") {
-        setPage((current) => {
-          if (current !== "home") window.scrollTo(0, 0);
-          return "home";
-        });
-      }
-    }
-    window.addEventListener("hashchange", onHashChange);
-    if (window.location.hash === "#faq") scrollToFaq();
-    return () => window.removeEventListener("hashchange", onHashChange);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+
   function goHome() {
     chooseAll(false, true);
     showPage("home");
@@ -5575,9 +5527,21 @@ export function App() {
     finishInfoClose();
   }
   function openInfo() {
-    // Muiz, 26 Dec 2026: About is its own page now, not a panel.
-    // The old panel contents live inside that page.
-    showPage("about");
+    document.body.classList.remove("info-close-instant");
+    infoCloseCleanupRef.current?.();
+    infoCloseCleanupRef.current = null;
+    infoClosingRef.current = false;
+    const sheet = infoSheetRef.current;
+    if (sheet) {
+      sheet.scrollTop = 0;
+      if (infoScrollRef.current) infoScrollRef.current.scrollTop = 0;
+      sheet.style.height = "";
+      sheet.style.maxHeight = "";
+      sheet.style.transform = "";
+      sheet.style.transition = "";
+      sheet.style.visibility = "";
+    }
+    setInfoOpen(true);
   }
   // The share sheet's circled handle, with the same behaviour as the
   // About sheet's: dragging up grows the sheet to the full height of
@@ -6458,6 +6422,7 @@ export function App() {
     if (page === "home") return;
     event.preventDefault();
     showPage("home");
+    window.setTimeout(scrollToFeed, 60);
   }
 
   return (
@@ -6482,6 +6447,16 @@ export function App() {
             <span className="sun" aria-hidden="true" />
             Good&nbsp;News&nbsp;Feed
           </a>
+          <div className="nav-links">
+            <button
+              type="button"
+              className={page === "home" && allActive ? "on" : ""}
+              aria-pressed={page === "home" && allActive}
+              onClick={() => chooseAll(true)}
+            >
+              {t.allLabel}
+            </button>
+          </div>
           <div className="lang" role="group" aria-label="Language">
             <button
               type="button"
@@ -6500,11 +6475,132 @@ export function App() {
               ID
             </button>
           </div>
+          <a className="btn" href="#feed" onClick={feedAnchor}>
+            <span>{pageText.navCta}</span>
+            <span aria-hidden="true">↗</span>
+          </a>
         </nav>
       </div>
 
       {page === "home" && (
-        <div className="page page-feed">
+        <div className="page">
+          <header className="hero" id="top">
+            <div className="wrap">
+              <div className="hero-grid">
+                <div>
+                  <a
+                    className="hand poidh-link"
+                    href="https://poidh.xyz/base/bounty/1627"
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="built for poidh Base Bounty 1627"
+                  >
+                    built for poidh bounty 1627
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                  <span className="hand hero-note">{pageText.heroNote}</span>
+                  <h1>
+                    <span>{pageText.heroH1a}</span>
+                    <br />
+                    <span className="sr-only">{pageText.heroRotSr}</span>
+                    <span className="rot notranslate" translate="no" aria-hidden="true">
+                      {t.rot.map((word, i) => (
+                        <span key={word} className={i === rotIndex ? "on" : ""}>
+                          {word}
+                        </span>
+                      ))}
+                    </span>
+                    <br />
+                    <span>{pageText.heroH1b}</span>
+                  </h1>
+                </div>
+                <div className="hero-side">
+                  <p>{pageText.heroP}</p>
+                  <div className="hero-ctas">
+                    <a className="btn" href="#feed">
+                      <span>{pageText.heroCta1}</span>
+                      <span aria-hidden="true">↓</span>
+                    </a>
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      onClick={() =>
+                        document
+                          .getElementById("about")
+                          ?.scrollIntoView({ behavior: "smooth" })
+                      }
+                    >
+                      {pageText.heroCta2}
+                    </button>
+                  </div>
+                  <div className="hero-meta">
+                    <div
+                      role="group"
+                      aria-live="polite"
+                      aria-label={
+                        lang === "id" ? "Statistik live" : "Live statistics"
+                      }
+                    >
+                      <b className="hero-live">
+                        <span>{pageText.hm2}</span>
+                        <span className="hero-live-word">LIVE</span>
+                        <i className="hero-live-dot" ref={heroDotRef} aria-hidden="true" />
+                      </b>
+                    </div>
+                    <div>
+                      <b
+                        className={
+                          heroCountChanged ? "hero-count-changed" : undefined
+                        }
+                      >
+                        {heroTotalStories ?? "…"}
+                      </b>
+                      <span>{pageText.hm1}</span>
+                    </div>
+                    <div>
+                      <b>100%</b>
+                      <span>{pageText.hm3}</span>
+                    </div>
+                    <div>
+                      <b>0</b>
+                      <span>{pageText.hm4}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mosaic-frame" aria-hidden="true">
+                <span className="corner tl">{pageText.c1}</span>
+                <span className="corner tr">{pageText.c2}</span>
+                <span className="corner bl">{pageText.c3}</span>
+                <span className="corner br">{pageText.c4}</span>
+                <div className="mosaic">
+                  {mosaic.map((tile, i) => (
+                    <div key={i} className={`tile ${tile.shape}`}>
+                      <i
+                        style={
+                          {
+                            background: tile.color,
+                            "--c": tile.color,
+                          } as CSSProperties
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="ticker" ref={tickerRef} aria-hidden="true">
+              <div className="ticker-track">
+                {[...TICKER_COUNTRIES, ...TICKER_COUNTRIES].map((country, i) => (
+                  <span key={`${country[0]}-${i}`}>
+                    {lang === "id" ? country[1] : country[0]}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </header>
+
           <main>
             <section id="feed">
               <div className="wrap">
@@ -6886,130 +6982,6 @@ export function App() {
               </div>
             </section>
 
-          </main>
-        </div>
-      )}
-
-      {page === "about" && (
-        <div className="page page-about">
-          <header className="hero" id="top">
-            <div className="wrap">
-              <div className="hero-grid">
-                <div>
-                  <a
-                    className="hand poidh-link"
-                    href="https://poidh.xyz/base/bounty/1627"
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="built for poidh Base Bounty 1627"
-                  >
-                    built for poidh bounty 1627
-                    <span aria-hidden="true">↗</span>
-                  </a>
-                  <span className="hand hero-note">{pageText.heroNote}</span>
-                  <h1>
-                    <span>{pageText.heroH1a}</span>
-                    <br />
-                    <span className="sr-only">{pageText.heroRotSr}</span>
-                    <span className="rot notranslate" translate="no" aria-hidden="true">
-                      {t.rot.map((word, i) => (
-                        <span key={word} className={i === rotIndex ? "on" : ""}>
-                          {word}
-                        </span>
-                      ))}
-                    </span>
-                    <br />
-                    <span>{pageText.heroH1b}</span>
-                  </h1>
-                </div>
-                <div className="hero-side">
-                  <p>{pageText.heroP}</p>
-                  <div className="hero-ctas">
-                    <a className="btn" href="#feed" onClick={feedAnchor}>
-                      <span>{pageText.heroCta1}</span>
-                      <span aria-hidden="true">↓</span>
-                    </a>
-                    <button
-                      type="button"
-                      className="btn ghost"
-                      onClick={() =>
-                        document
-                          .getElementById("about")
-                          ?.scrollIntoView({ behavior: "smooth" })
-                      }
-                    >
-                      {pageText.heroCta2}
-                    </button>
-                  </div>
-                  <div className="hero-meta">
-                    <div
-                      role="group"
-                      aria-live="polite"
-                      aria-label={
-                        lang === "id" ? "Statistik live" : "Live statistics"
-                      }
-                    >
-                      <b className="hero-live">
-                        <span>{pageText.hm2}</span>
-                        <span className="hero-live-word">LIVE</span>
-                        <i className="hero-live-dot" ref={heroDotRef} aria-hidden="true" />
-                      </b>
-                    </div>
-                    <div>
-                      <b
-                        className={
-                          heroCountChanged ? "hero-count-changed" : undefined
-                        }
-                      >
-                        {heroTotalStories ?? "…"}
-                      </b>
-                      <span>{pageText.hm1}</span>
-                    </div>
-                    <div>
-                      <b>100%</b>
-                      <span>{pageText.hm3}</span>
-                    </div>
-                    <div>
-                      <b>0</b>
-                      <span>{pageText.hm4}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mosaic-frame" aria-hidden="true">
-                <span className="corner tl">{pageText.c1}</span>
-                <span className="corner tr">{pageText.c2}</span>
-                <span className="corner bl">{pageText.c3}</span>
-                <span className="corner br">{pageText.c4}</span>
-                <div className="mosaic">
-                  {mosaic.map((tile, i) => (
-                    <div key={i} className={`tile ${tile.shape}`}>
-                      <i
-                        style={
-                          {
-                            background: tile.color,
-                            "--c": tile.color,
-                          } as CSSProperties
-                        }
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className="ticker" ref={tickerRef} aria-hidden="true">
-              <div className="ticker-track">
-                {[...TICKER_COUNTRIES, ...TICKER_COUNTRIES].map((country, i) => (
-                  <span key={`${country[0]}-${i}`}>
-                    {lang === "id" ? country[1] : country[0]}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </header>
-
-          <main>
             <section id="about">
               <div className="wrap">
                 <div className="sec-head">
@@ -7083,7 +7055,7 @@ export function App() {
                   </div>
                   <div className="swap">
                     <span className="hand">{pageText.bbSwap}</span>
-                    <a className="btn" href="#feed" onClick={feedAnchor}>
+                    <a className="btn" href="#feed">
                       <span>{pageText.bbCta}</span>
                       <span aria-hidden="true">↗</span>
                     </a>
@@ -7126,80 +7098,6 @@ export function App() {
               </div>
             </section>
 
-            <section className="about-info" aria-label={t.infoTitle}>
-              <div className="wrap">
-                <div className="info-sheet about-info-sheet">
-                  <h3>{t.infoTitle}</h3>
-                  <p>{t.infoText(totalStories, visitorPostCount, autoPostCount)}</p>
-                  <div className="counts">
-                    {t.countLabels.map((label, i) => (
-                      <div key={label}>
-                        <span
-                          className="count-live"
-                          role="status"
-                          aria-label={`${label}: LIVE`}
-                        >
-                          <i className="count-live-dot" aria-hidden="true" />
-                          {t.countLive}
-                        </span>
-                        <b>
-                          {[totalStories, countries.length, visitorPostCount, autoPostCount, CURATED.length][i]}
-                        </b>
-                        <span>{label}</span>
-                        <small className="count-note">{t.countNotes[i]}</small>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="info-origin">{t.infoOriginText}</p>
-                  <p style={{ marginTop: 16 }}>
-                    <b style={{ color: "var(--ink)" }}>{t.infoRuleGood}</b> {t.infoRuleGoodText}
-                  </p>
-                  <p>
-                    <b style={{ color: "var(--ink)" }}>{t.infoRuleCountry}</b> {t.infoRuleCountryText}
-                  </p>
-                  <p>
-                    <b style={{ color: "var(--ink)" }}>{t.infoRuleReview}</b> {t.infoRuleReviewText}
-                  </p>
-                  <p>
-                    <b style={{ color: "var(--ink)" }}>{t.infoRuleDiscovery}</b> {t.infoRuleDiscoveryText}
-                  </p>
-                  <p>
-                    <b style={{ color: "var(--ink)" }}>{t.infoRuleReels}</b> {t.infoRuleReelsText}
-                  </p>
-                  <p className="meta" style={{ marginTop: 16 }}>
-                    {t.sourcesLabel(totalStories)}
-                  </p>
-                  <ul className="src-list">
-                    {feedEntries.map((entry) => {
-                      const loaded = storyByKey.get(entry.key);
-                      const name =
-                        entry.kind === "curated"
-                          ? entry.sourceName
-                          : loaded
-                            ? authorLabel(loaded)
-                            : entry.sourceName || t.visitor;
-                      const title = lang === "id" ? entry.titleId : entry.titleEn;
-                      return (
-                        <li key={entry.key}>
-                          {entry.sourceUrl ? (
-                            <a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer">
-                              <span>{title}</span>
-                              <span className="src-name">{name} ↗</span>
-                            </a>
-                          ) : (
-                            <div className="src-row">
-                              <span>{title}</span>
-                              <span className="src-name">{name}</span>
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              </div>
-            </section>
-
             <section>
               <div className="wrap">
                 <div className="cta">
@@ -7209,7 +7107,7 @@ export function App() {
                   </div>
                   <div>
                     <p>{ctaText(lang, liveTotalStories)}</p>
-                    <a className="btn dark" href="#feed" onClick={feedAnchor}>
+                    <a className="btn dark" href="#feed">
                       <span>{pageText.ctaBtn}</span>
                       <span aria-hidden="true">↑</span>
                     </a>
@@ -7284,12 +7182,7 @@ export function App() {
           </span>
           {t.savedTab}
         </button>
-        <button
-          type="button"
-          className={page === "about" ? "on" : ""}
-          aria-current={page === "about" ? "page" : undefined}
-          {...navPress("info", openInfo)}
-        >
+        <button type="button" {...navPress("info", openInfo)}>
           <Icon name="info" />
           {t.info}
         </button>
@@ -8752,6 +8645,107 @@ export function App() {
           </div>
           </div>
         </form>
+      </SheetDialog>
+
+      <SheetDialog
+        id="info-dialog"
+        open={infoOpen}
+        onClose={closeInfoInstant}
+        onCancel={closeInfoInstant}
+        label={t.infoTitle}
+        closeOnRelease
+        nonModal
+      >
+        <div className="sheet info-sheet" ref={infoSheetRef}>
+          <div className="info-header">
+            <h3>{t.infoTitle}</h3>
+            <button
+              type="button"
+              className="info-close-x"
+              aria-label={t.infoCloseLabel}
+              {...navPress("info-close-x", closeInfoInstant)}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <div className="info-scroll" ref={infoScrollRef}>
+          <p>{t.infoText(totalStories, visitorPostCount, autoPostCount)}</p>
+          <div className="counts">
+            {t.countLabels.map((label, i) => (
+              <div key={label}>
+                <span
+                  className="count-live"
+                  role="status"
+                  aria-label={`${label}: LIVE`}
+                >
+                  <i className="count-live-dot" aria-hidden="true" />
+                  {t.countLive}
+                </span>
+                <b>
+                  {[totalStories, countries.length, visitorPostCount, autoPostCount, CURATED.length][i]}
+                </b>
+                <span>{label}</span>
+                <small className="count-note">{t.countNotes[i]}</small>
+              </div>
+            ))}
+          </div>
+          <p className="info-origin">{t.infoOriginText}</p>
+          <p style={{ marginTop: 16 }}>
+            <b style={{ color: "var(--ink)" }}>{t.infoRuleGood}</b> {t.infoRuleGoodText}
+          </p>
+          <p>
+            <b style={{ color: "var(--ink)" }}>{t.infoRuleCountry}</b> {t.infoRuleCountryText}
+          </p>
+          <p>
+            <b style={{ color: "var(--ink)" }}>{t.infoRuleReview}</b> {t.infoRuleReviewText}
+          </p>
+          <p>
+            <b style={{ color: "var(--ink)" }}>{t.infoRuleDiscovery}</b> {t.infoRuleDiscoveryText}
+          </p>
+          <p>
+            <b style={{ color: "var(--ink)" }}>{t.infoRuleReels}</b> {t.infoRuleReelsText}
+          </p>
+          <p className="meta" style={{ marginTop: 16 }}>
+            {t.sourcesLabel(totalStories)}
+          </p>
+          <ul className="src-list">
+            {feedEntries.map((entry) => {
+              const loaded = storyByKey.get(entry.key);
+              const name =
+                entry.kind === "curated"
+                  ? entry.sourceName
+                  : loaded
+                    ? authorLabel(loaded)
+                    : entry.sourceName || t.visitor;
+              const title = lang === "id" ? entry.titleId : entry.titleEn;
+              return (
+                <li key={entry.key}>
+                  {entry.sourceUrl ? (
+                    <a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer">
+                      <span>{title}</span>
+                      <span className="src-name">{name} ↗</span>
+                    </a>
+                  ) : (
+                    <div className="src-row">
+                      <span>{title}</span>
+                      <span className="src-name">{name}</span>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="sheet-actions">
+            <button
+              type="button"
+              className="btn"
+              {...navPress("info-close", closeInfoInstant)}
+            >
+              {t.infoClose}
+            </button>
+          </div>
+          </div>
+        </div>
       </SheetDialog>
 
       {legacyViewerStory && reelViewerCountry && (

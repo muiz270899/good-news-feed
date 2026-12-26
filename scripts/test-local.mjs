@@ -1052,64 +1052,6 @@ assert(
     ) && !themeSource.includes(".hero-live-dot{animation:none}"),
     "hero LIVE dot keeps pulsing continuously by Muiz order, like the five About LIVE dots",
   );
-  // No two-line menu (Muiz, 26 Dec 2026): he rejected it because
-  // Home, About, Liked, and Saved were duplicated in that menu and
-  // the bottom navigation. The header is only the Good News Feed
-  // brand and EN / ID. The separate About page stays, opened by the
-  // single About button in the bottom navigation; FAQ stays inside
-  // About and #faq still lands there.
-  const headerBlock = appSource.slice(
-    appSource.indexOf('<div className="nav-shell"'),
-    appSource.indexOf('{page === "home" && ('),
-  );
-  const bottomNavBlock = appSource.slice(
-    appSource.indexOf('<nav className="bottom-nav"'),
-  );
-  assert(
-    !appSource.includes('className="menu-button"') &&
-      !appSource.includes('className="main-menu"') &&
-      !appSource.includes("menuOpen") &&
-      !appSource.includes("menuFaq") &&
-      !themeSource.includes(".menu-button") &&
-      !themeSource.includes(".main-menu") &&
-      headerBlock.includes('className="brand"') &&
-      headerBlock.includes('className="lang"') &&
-      !headerBlock.includes('className="nav-links"') &&
-      !headerBlock.includes("pageText.navCta") &&
-      bottomNavBlock.includes("{t.home}") &&
-      bottomNavBlock.includes("{t.likedTab}") &&
-      bottomNavBlock.includes("{t.savedTab}") &&
-      bottomNavBlock.includes("{t.info}"),
-    "no two-line menu or duplicate page menu; header is brand and EN / ID only, bottom navigation keeps one Home, Liked, Saved, and About",
-  );
-  const homeBlock = appSource.slice(
-    appSource.indexOf('{page === "home" && ('),
-    appSource.indexOf('{page === "about" && ('),
-  );
-  const aboutBlock = appSource.slice(
-    appSource.indexOf('{page === "about" && ('),
-    appSource.indexOf('{page === "liked" && collectionPage("liked")}'),
-  );
-  assert(
-    homeBlock.includes('<section id="feed">') &&
-      !homeBlock.includes('<header className="hero"') &&
-      !homeBlock.includes('<section id="about">') &&
-      !homeBlock.includes('<section id="faq">') &&
-      !homeBlock.includes("<footer>") &&
-      aboutBlock.includes('<header className="hero"') &&
-      aboutBlock.includes('<section id="about">') &&
-      aboutBlock.includes('<section id="faq">') &&
-      aboutBlock.includes('className="info-sheet about-info-sheet"') &&
-      aboutBlock.includes("<footer>") &&
-      !appSource.includes('id="info-dialog"'),
-    "home is the feed alone and About page holds opening to closing plus merged statistics, no duplicate panel",
-  );
-  assert(
-    appSource.includes('hash === "#about" || hash === "#faq"') &&
-      appSource.includes('window.addEventListener("hashchange", onHashChange)') &&
-      appSource.includes('showPage("about")'),
-    "direct #about and #faq addresses and browser back stay in step with the page",
-  );
   // 24-hour story viewer display rules (Muiz, 26 Dec 2026, his own
   // test screenshot): no black panel, title and description each
   // shown once on the full story background, metadata with no
