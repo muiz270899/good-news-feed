@@ -192,17 +192,17 @@ function formatPostedDateKey(dateKey: string, lang: Lang): string {
   }).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
-// Muiz's curated Posted-date spread (25 Dec 2026), aligned with
-// the poidh bounty created on 22 Dec 2026 in Asia/Jakarta: twelve
-// curated cards posted 24 Dec, twelve posted 23 Dec, and twelve
-// posted 22 Dec. The ID lists keep the exact card order shown
-// before this spread, newest group first; the minute offsets are
-// only a stable internal sort key inside each displayed date. The
+// Muiz's curated Posted-date spread (25 Dec 2026, adjusted
+// 26 Dec 2026 at Muiz's order): twelve curated cards posted
+// 24 Dec and twenty-four posted 23 Dec, the day of this
+// repository's first commit. No curated card is posted 22 Dec.
+// The ID lists keep the exact card order shown before this
+// spread, newest group first; the minute offsets are only a
+// stable internal sort key inside each displayed date. The
 // news date on every card stays the original source date.
 const CURATED_POSTED_GROUPS: { day: number; ids: number[] }[] = [
   { day: 24, ids: [30, 31, 32, 34, 33, 29, 27, 35, 28, 36, 24, 26] },
-  { day: 23, ids: [23, 25, 1, 19, 4, 14, 15, 2, 6, 20, 10, 21] },
-  { day: 22, ids: [13, 11, 8, 5, 9, 3, 7, 22, 17, 16, 12, 18] },
+  { day: 23, ids: [23, 25, 1, 19, 4, 14, 15, 2, 6, 20, 10, 21, 13, 11, 8, 5, 9, 3, 7, 22, 17, 16, 12, 18] },
 ];
 
 function curatedPostedMoment(id: number): { dateKey: string; ms: number } {
@@ -215,7 +215,7 @@ function curatedPostedMoment(id: number): { dateKey: string; ms: number } {
       };
     }
   }
-  return { dateKey: "2026-12-22", ms: Date.UTC(2026, 11, 22, 16, 0) };
+  return { dateKey: "2026-12-23", ms: Date.UTC(2026, 11, 23, 16, 0) };
 }
 
 function compareFeedStories(

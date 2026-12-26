@@ -578,20 +578,20 @@ try {
       !appSource.includes("filter = `saturate"),
     "short screens scroll cards normally without overlap, and covered cards keep scale 1 with no dim or saturation filter",
   );
-  // Posted-date proof (Muiz, 25 Dec 2026): filters follow the
-  // Posted date in this feed, never the news date. The 36 curated
-  // cards are spread twelve each over 22, 23, and 24 Dec 2026,
-  // aligned with the bounty created 22 Dec in Asia/Jakarta, in the
-  // exact card order shown before the spread. With the first
-  // automatic post created 2026-12-25 (news date 2026-12-23),
-  // counts that day are Today 1, 7 days 37, 30 days 37. A post at
-  // 23:59 WIB is in Today that day and leaves Today after Jakarta
-  // midnight while staying in 7 and 30 days; its Posted caption
-  // never changes.
+  // Posted-date proof (Muiz, 25 Dec 2026; adjusted 26 Dec 2026
+  // at Muiz's order): filters follow the Posted date in this
+  // feed, never the news date. The 36 curated cards are spread
+  // twelve over 24 Dec 2026 and twenty-four over 23 Dec 2026,
+  // the day of this repository's first commit; none is posted
+  // 22 Dec. Card order stays exactly as shown before. With the
+  // first automatic post created 2026-12-25 (news date
+  // 2026-12-23), counts that day are Today 1, 7 days 37,
+  // 30 days 37. A post at 23:59 WIB is in Today that day and
+  // leaves Today after Jakarta midnight while staying in 7 and
+  // 30 days; its Posted caption never changes.
   const curatedPostedGroups = [
     ["2026-12-24", [30, 31, 32, 34, 33, 29, 27, 35, 28, 36, 24, 26]],
-    ["2026-12-23", [23, 25, 1, 19, 4, 14, 15, 2, 6, 20, 10, 21]],
-    ["2026-12-22", [13, 11, 8, 5, 9, 3, 7, 22, 17, 16, 12, 18]],
+    ["2026-12-23", [23, 25, 1, 19, 4, 14, 15, 2, 6, 20, 10, 21, 13, 11, 8, 5, 9, 3, 7, 22, 17, 16, 12, 18]],
   ];
   const curatedPostedKey = (story) =>
     curatedPostedGroups.find(([, ids]) => ids.includes(story.id))?.[0] ?? "";
@@ -605,14 +605,15 @@ try {
   };
   const postedKeys = [...CURATED.map(curatedPostedKey), "2026-12-25"];
   assert(
-    curatedPostedGroups.every(([, ids]) => ids.length === 12) &&
+    curatedPostedGroups[0][1].length === 12 &&
+      curatedPostedGroups[1][1].length === 24 &&
       new Set(curatedPostedGroups.flatMap(([, ids]) => ids)).size === 36 &&
-      CURATED.filter((story) => curatedPostedKey(story) === "2026-12-22").length === 12 &&
-      CURATED.filter((story) => curatedPostedKey(story) === "2026-12-23").length === 12 &&
+      CURATED.filter((story) => curatedPostedKey(story) === "2026-12-22").length === 0 &&
+      CURATED.filter((story) => curatedPostedKey(story) === "2026-12-23").length === 24 &&
       CURATED.filter((story) => curatedPostedKey(story) === "2026-12-24").length === 12 &&
       appSource.includes("ids: [30, 31, 32, 34, 33, 29, 27, 35, 28, 36, 24, 26]") &&
-      appSource.includes("ids: [23, 25, 1, 19, 4, 14, 15, 2, 6, 20, 10, 21]") &&
-      appSource.includes("ids: [13, 11, 8, 5, 9, 3, 7, 22, 17, 16, 12, 18]") &&
+      appSource.includes("ids: [23, 25, 1, 19, 4, 14, 15, 2, 6, 20, 10, 21, 13, 11, 8, 5, 9, 3, 7, 22, 17, 16, 12, 18]") &&
+      !appSource.includes('dateKey: "2026-12-22"') &&
       postedKeys.filter((key) => key === "2026-12-25").length === 1 &&
       postedKeys.filter((key) => inRange(key, "2026-12-19", "2026-12-25")).length === 37 &&
       postedKeys.filter((key) => inRange(key, "2026-11-26", "2026-12-25")).length === 37 &&
