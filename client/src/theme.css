@@ -642,6 +642,17 @@
   .counts span{font-size:11px;color:var(--muted);font-weight:700}
   .counts .count-note{display:block;margin-top:7px;font-size:11px;line-height:1.45;color:var(--muted);font-weight:600;overflow-wrap:break-word}
   .info-origin{margin:12px 2px 0;font-size:14.5px;line-height:1.55}
+  /* Muiz, 26 Dec 2026: the permanent-story Comments panel could not
+     be scrolled on his phone. It was the one sheet still on the
+     generic .sheet with no vertical touch-scroll permission, while
+     About, Create, Read story, and the story sheet each carry their
+     own. The comment sheet now scrolls directly with the finger or
+     wheel: pan-y only, overscroll contained so the page behind does
+     not move, no animation, no snap, no fade/dim/zoom. The grey
+     grab handle stays and scrolls with the sheet instead of locking
+     the gesture. */
+  #comment-dialog .comment-sheet{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;overflow-x:hidden}
+  #comment-dialog .comment-sheet .grab{touch-action:pan-y}
   .comment-list{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-direction:column;gap:12px}
   .comment-list li{display:flex;gap:10px;align-items:flex-start}
   .comment-list .avatar{width:34px;height:34px;font-size:14px;background:var(--lime)}

@@ -7683,12 +7683,13 @@ export function App() {
       </SheetDialog>
 
       <SheetDialog
+        id="comment-dialog"
         open={commentStory !== null}
         onClose={() => setCommentStory(null)}
         label={t.cmtTitle}
       >
         {commentStory && (
-          <div className="sheet">
+          <div className="sheet comment-sheet">
             <div className="grab" aria-hidden="true" />
             <h3>{t.cmtTitle}</h3>
             <ul className="comment-list">
