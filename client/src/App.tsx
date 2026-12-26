@@ -451,7 +451,6 @@ const PAGE = {
     footBig: "made with hope, in the world.",
     footNote1Pre: "Built for ",
     footNote1Post: " · Every permanent feed story links to a named source",
-    footNote2: "Snapshot: 22 Dec 2026",
   },
   id: {
     skip: "Lewati ke umpan", navCta: "Buka umpan",
@@ -495,7 +494,6 @@ const PAGE = {
     footBig: "dibuat dengan harapan, di dunia.",
     footNote1Pre: "Dibuat untuk ",
     footNote1Post: " · Setiap cerita umpan permanen tertaut ke sumber bernama",
-    footNote2: "Potret: 22 Des 2026",
   },
 };
 
@@ -7132,7 +7130,6 @@ export function App() {
                   </a>
                   {pageText.footNote1Post}
                 </span>
-                <span>{pageText.footNote2}</span>
               </div>
             </div>
           </footer>
