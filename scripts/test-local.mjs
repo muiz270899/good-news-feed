@@ -116,6 +116,14 @@ const stubAi = {
     if (aiMode === "throw") throw new Error("stub Workers AI unavailable");
     if (aiMode === "unclear") return { response: "I am not sure about this." };
     const prompt = inputs.messages?.[0]?.content ?? "";
+    // Report-review bot: markers in the story title decide the
+    // stub verdict; no marker means doubtful (UNSURE).
+    if (prompt.includes("review a reported")) {
+      const all = (inputs.messages ?? []).map((m) => m.content ?? "").join("\n");
+      if (all.includes("REPORTBADMARKER")) return { response: "CLEAR_BAD" };
+      if (all.includes("REPORTGOODMARKER")) return { response: "CLEAR_GOOD" };
+      return { response: "UNSURE" };
+    }
     const reject = prompt.includes("BADNEWSMARKER");
     if (reject) {
       return {
@@ -1365,7 +1373,8 @@ assert(
     (await readFile(join(root, "migrations/0005_ready_queue.sql"), "utf8")) +
     (await readFile(join(root, "migrations/0006_text_story.sql"), "utf8")) +
     (await readFile(join(root, "migrations/0007_reel_reactions.sql"), "utf8")) +
-    (await readFile(join(root, "migrations/0008_reel_shares.sql"), "utf8"));
+    (await readFile(join(root, "migrations/0008_reel_shares.sql"), "utf8")) +
+    (await readFile(join(root, "migrations/0009_reel_reports.sql"), "utf8"));
 
   const ownerToken = `owner-test-${randomUUID()}-${randomUUID()}`;
   d1 = new LocalD1(join(tmp, "test.db"), migrationSql);
@@ -2294,6 +2303,75 @@ assert(
     "Komentari message is stored as a public comment every visitor can read",
   );
 
+  // Report button on 24-hour stories only (Muiz, 26 Dec 2026):
+  // one report per visitor per story, creator cannot report their
+  // own story, the bot reviews every report and hides only the
+  // clearly bad; good and doubtful stories stay visible.
+  const tokenC = `${randomUUID()}-${randomUUID()}`;
+  const ownReport = await api("reportReel", {
+    token: tokenA, reelId: reel.json.id, reason: "spam", note: "",
+  });
+  assert(ownReport.status === 400, "creator cannot report their own 24-hour story");
+  const goodReport = await api("reportReel", {
+    token: tokenB, reelId: reel.json.id, reason: "spam", note: "uji laporan",
+  });
+  assert(
+    goodReport.status === 200 && goodReport.json.already === false &&
+      goodReport.json.hidden === false,
+    "first report is accepted and a doubtful story stays visible",
+  );
+  const againReport = await api("reportReel", {
+    token: tokenB, reelId: reel.json.id, reason: "scam", note: "",
+  });
+  assert(
+    againReport.status === 200 && againReport.json.already === true &&
+      d1.count("SELECT COUNT(*) AS n FROM reel_reports WHERE reel_id = ?", [reel.json.id]) === 1,
+    "same visitor reporting the same story again adds no second report",
+  );
+  const otherReport = await api("reportReel", {
+    token: tokenC, reelId: reel.json.id, reason: "other", note: "",
+  });
+  assert(
+    otherReport.status === 200 && otherReport.json.already === false &&
+      d1.count("SELECT COUNT(*) AS n FROM reel_reports WHERE reel_id = ?", [reel.json.id]) === 2,
+    "a different visitor can report the same story",
+  );
+  const reelsReported = await api("listReels", { token: tokenB });
+  assert(
+    reelsReported.json.reels.some((r) => r.id === reel.json.id) &&
+      reelsReported.json.myReports.includes(reel.json.id),
+    "reported doubtful story still shows and myReports marks it for the reporter",
+  );
+  const badReel = await api(
+    "createReel",
+    await matchedArgs(tokenA, "REPORTBADMARKER uji story buruk", `${sourceBase}/good-news`),
+  );
+  assert(badReel.status === 200, "clearly-bad test story is created for the report test");
+  const badReport = await api("reportReel", {
+    token: tokenB, reelId: badReel.json.id, reason: "scam", note: "",
+  });
+  assert(
+    badReport.status === 200 && badReport.json.hidden === true,
+    "bot hides a clearly bad reported story",
+  );
+  const reelsHiddenB = await api("listReels", { token: tokenB });
+  const reelsHiddenA = await api("listReels", { token: tokenA });
+  assert(
+    !reelsHiddenB.json.reels.some((r) => r.id === badReel.json.id) &&
+      reelsHiddenA.json.reels.some((r) => r.id === badReel.json.id && r.hidden === true),
+    "hidden story is gone for other visitors and marked hidden for its creator",
+  );
+  const hiddenReact = await api("reactReel", {
+    token: tokenB, reelId: badReel.json.id, reaction: "heart",
+  });
+  assert(hiddenReact.status === 400, "other visitors cannot react to a hidden story");
+  const badDeleted = await api("deleteReel", { token: tokenA, id: badReel.json.id });
+  assert(
+    badDeleted.status === 200 &&
+      d1.count("SELECT COUNT(*) AS n FROM reel_reports WHERE reel_id = ?", [badReel.json.id]) === 0,
+    "creator can still delete a hidden story and its reports go with it",
+  );
+
   // Backdate past expiry, then the Cron (scheduled) handler purges.
   d1.exec("UPDATE reels SET expires_at = ? WHERE id = ?", [
     Date.now() - 1000,
@@ -2309,8 +2387,9 @@ assert(
     d1.count("SELECT COUNT(*) AS n FROM reel_likes") === 0 &&
       d1.count("SELECT COUNT(*) AS n FROM reel_comments") === 0 &&
       d1.count("SELECT COUNT(*) AS n FROM reel_shares") === 0 &&
+      d1.count("SELECT COUNT(*) AS n FROM reel_reports") === 0 &&
       d1.count("SELECT COUNT(*) AS n FROM reels") === 0,
-    "expired reel row, reactions, comments, and share records are deleted from D1",
+    "expired reel row, reactions, comments, share records, and reports are deleted from D1",
   );
   const goneReelPhoto = await worker.fetch(
     new Request(`${base}${seenReel.photoUrl}`),

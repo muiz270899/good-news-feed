@@ -19,6 +19,7 @@ import {
 import {
   checkerBot,
   checkVisitorStoryText,
+  reviewReportedStory,
   isSuspiciousSourceUrl,
   readSourcePage,
   validStoryCategory,
@@ -195,6 +196,11 @@ interface ReelRow extends Omit<
   photo_id: string | null;
   bg_color: string | null;
   expires_at: number;
+  // Set only when the report-review bot found the story clearly
+  // bad (Muiz, 26 Dec 2026); hidden from other visitors, still
+  // deletable by its creator, still deleted at 24 hours.
+  hidden_at: number | null;
+  hidden_reason: string | null;
 }
 
 interface CommentRow {
@@ -240,6 +246,10 @@ export async function cleanupExpiredReels(
   // The permanent feed is never touched.
   const changes = await db.batch([
     {
+      sql: "DELETE FROM reel_reports WHERE reel_id IN (SELECT id FROM reels WHERE expires_at <= ?)",
+      params: [now],
+    },
+    {
       sql: "DELETE FROM reel_likes WHERE reel_id IN (SELECT id FROM reels WHERE expires_at <= ?)",
       params: [now],
     },
@@ -266,8 +276,8 @@ export async function cleanupExpiredReels(
     },
   ]);
   return {
-    deletedReels: changes[4] ?? 0,
-    deletedLegacyLists: changes[6] ?? 0,
+    deletedReels: changes[5] ?? 0,
+    deletedLegacyLists: changes[7] ?? 0,
     failedReels: 0,
   };
 }
@@ -277,6 +287,7 @@ async function deleteReelCompletely(
   reel: { id: number; photo_id: string | null },
 ): Promise<void> {
   await db.batch([
+    { sql: "DELETE FROM reel_reports WHERE reel_id = ?", params: [reel.id] },
     { sql: "DELETE FROM reel_likes WHERE reel_id = ?", params: [reel.id] },
     { sql: "DELETE FROM reel_comments WHERE reel_id = ?", params: [reel.id] },
     { sql: "DELETE FROM reel_shares WHERE reel_id = ?", params: [reel.id] },
@@ -289,6 +300,21 @@ async function requireLiveReel(db: Db, id: number): Promise<ReelRow> {
   await cleanupExpiredReels(db);
   const [row] = await db.query<ReelRow>("SELECT * FROM reels WHERE id = ?", [id]);
   if (!row || row.expires_at <= Date.now()) {
+    throw new Error("Cerita tidak ditemukan atau sudah kedaluwarsa.");
+  }
+  return row;
+}
+
+// A story hidden by the report-review bot is gone for other
+// visitors: reactions, comments, and shares answer exactly like
+// an expired story. Its creator still sees it and can delete it.
+async function requireVisibleReel(
+  db: Db,
+  id: number,
+  whoKey: string,
+): Promise<ReelRow> {
+  const row = await requireLiveReel(db, id);
+  if (row.hidden_at && row.author_key !== whoKey) {
     throw new Error("Cerita tidak ditemukan atau sudah kedaluwarsa.");
   }
   return row;
@@ -1033,9 +1059,18 @@ export const actions = {
     const who = await identity(ctx.config, args.token);
     await cleanupExpiredReels(ctx.db);
     const now = Date.now();
-    const reelRows = await ctx.db.query<ReelRow>(
+    const allReelRows = await ctx.db.query<ReelRow>(
       "SELECT * FROM reels WHERE expires_at > ? ORDER BY id DESC LIMIT 200",
       [now],
+    );
+    // Hidden by the report-review bot: invisible to other
+    // visitors, still listed for its creator so it can be deleted.
+    const reelRows = allReelRows.filter(
+      (row) => !row.hidden_at || row.author_key === who.key,
+    );
+    const myReportRows = await ctx.db.query<{ reel_id: number }>(
+      "SELECT reel_id FROM reel_reports WHERE reporter_key = ?",
+      [who.key],
     );
     const legacyRows = await ctx.db.query<{
       country_key: string;
@@ -1128,6 +1163,9 @@ export const actions = {
         authorName: row.author_name,
         authorKind: authorKind(row.author_key, row.author_name),
         canDelete: row.author_key === who.key,
+        // True only on the creator's own view of a story the
+        // report-review bot hid from other visitors.
+        hidden: Boolean(row.hidden_at),
         createdAt: new Date(row.created_at).toISOString(),
         expiresAt: new Date(row.expires_at).toISOString(),
       })),
@@ -1150,6 +1188,9 @@ export const actions = {
       myShares: shareRows
         .filter((row) => row.sharer_key === who.key)
         .map((row) => row.reel_id),
+      // Story ids this visitor has already reported (one report
+      // per visitor per story; other stories stay reportable).
+      myReports: myReportRows.map((row) => row.reel_id),
       comments: commentRows.map((row) => ({
         id: row.id,
         reelId: row.reel_id,
@@ -1332,7 +1373,7 @@ export const actions = {
       raw,
     );
     const who = await identity(ctx.config, args.token);
-    await requireLiveReel(ctx.db, args.reelId);
+    await requireVisibleReel(ctx.db, args.reelId, who.key);
     const existing = await ctx.db.query<{
       id: number;
       liker_key: string;
@@ -1404,7 +1445,7 @@ export const actions = {
       raw,
     );
     const who = await identity(ctx.config, args.token);
-    await requireLiveReel(ctx.db, args.reelId);
+    await requireVisibleReel(ctx.db, args.reelId, who.key);
     const recentShares = await ctx.db.query<{ created_at: number }>(
       "SELECT created_at FROM reel_shares WHERE sharer_key = ?",
       [who.key],
@@ -1434,7 +1475,7 @@ export const actions = {
       raw,
     );
     const who = await identity(ctx.config, args.token);
-    await requireLiveReel(ctx.db, args.reelId);
+    await requireVisibleReel(ctx.db, args.reelId, who.key);
     const recentComments = await ctx.db.query<{ created_at: number }>(
       "SELECT created_at FROM reel_comments WHERE author_key = ?",
       [who.key],
@@ -1469,6 +1510,82 @@ export const actions = {
     }
     await ctx.db.run("DELETE FROM reel_comments WHERE id = ?", [row.id]);
     return { ok: true as const };
+  },
+
+  // Report a 24-hour visitor story (Muiz, 26 Dec 2026): the
+  // vertical three dots open "Report story". One report per
+  // visitor identity per story; different stories may be reported
+  // on the same day. The creator cannot report their own story.
+  // The bot reviews every report and hides the story from other
+  // visitors only when its content is clearly bad; clearly good
+  // and doubtful stories stay visible, and the reporter is never
+  // named to the creator.
+  async reportReel(ctx: ActionContext, raw: unknown) {
+    const args = parseArgs(
+      zObject({
+        token: tokenField,
+        reelId: zNumber().int().positive(),
+        reason: zEnum([
+          "scam",
+          "spam",
+          "violence",
+          "sexual",
+          "hate",
+          "false-info",
+          "other",
+        ]),
+        note: zString().trim().max(500).default(""),
+      }),
+      raw,
+    );
+    const who = await identity(ctx.config, args.token);
+    const row = await requireLiveReel(ctx.db, args.reelId);
+    if (row.author_key === who.key) {
+      throw new Error("Kamu tidak dapat melaporkan cerita kamu sendiri.");
+    }
+    const [existing] = await ctx.db.query<{ id: number }>(
+      "SELECT id FROM reel_reports WHERE reel_id = ? AND reporter_key = ?",
+      [args.reelId, who.key],
+    );
+    if (existing) {
+      return {
+        reported: true as const,
+        already: true,
+        hidden: Boolean(row.hidden_at),
+      };
+    }
+    const recentReports = await ctx.db.query<{ created_at: number }>(
+      "SELECT created_at FROM reel_reports WHERE reporter_key = ?",
+      [who.key],
+    );
+    const hourAgo = Date.now() - 60 * 60 * 1000;
+    if (recentReports.filter((r) => r.created_at > hourAgo).length >= 30) {
+      throw new Error("Terlalu banyak laporan dalam satu jam. Coba lagi nanti.");
+    }
+    const verdict = await reviewReportedStory(
+      ctx.ai,
+      ctx.config,
+      {
+        title: row.title,
+        body: row.body,
+        category: row.bot_category,
+        sourceUrl: row.source_url ? row.source_url : null,
+      },
+      { reason: args.reason, note: args.note },
+    );
+    await ctx.db.run(
+      "INSERT OR IGNORE INTO reel_reports (reel_id, reporter_key, reason, note, verdict, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      [args.reelId, who.key, args.reason, args.note, verdict, Date.now()],
+    );
+    let hidden = Boolean(row.hidden_at);
+    if (verdict === "clear_bad" && !hidden) {
+      await ctx.db.run(
+        "UPDATE reels SET hidden_at = ?, hidden_reason = ? WHERE id = ?",
+        [Date.now(), args.reason, args.reelId],
+      );
+      hidden = true;
+    }
+    return { reported: true as const, already: false, hidden };
   },
 
   async addLegacyReelComment(ctx: ActionContext, raw: unknown) {

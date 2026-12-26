@@ -650,6 +650,24 @@ const STR = {
     storyEmptyText: "Write a title or description, or pick one chip first",
     storyTextPreviewHint: "Your words on this colour — title, description, and chip are all optional, but a story without a photo needs at least one of them.",
     deleteReel: "Delete my story", deletedReelToast: "Story deleted",
+    reportStory: "Report story", reportMenuLabel: "Story options",
+    reportTitle: "Report this story",
+    reportText: "The bot reviews every report and hides a story only when its content is clearly bad. A good or doubtful story stays visible.",
+    reportReasons: [
+      { key: "scam", label: "Scam" },
+      { key: "spam", label: "Spam" },
+      { key: "violence", label: "Violence" },
+      { key: "sexual", label: "Sexual content" },
+      { key: "hate", label: "Hate speech" },
+      { key: "false-info", label: "False information" },
+      { key: "other", label: "Other" },
+    ] as const,
+    reportNoteLabel: "Note (optional)", reportNotePh: "Tell us a little more (optional)…",
+    reportSend: "Send report", reportSending: "Sending…",
+    reportDone: "Thank you, your report has been received",
+    reportAlready: "You have already reported this story",
+    reportFailed: "Your report was not sent yet. Please try again.",
+    storyHiddenLabel: "Hidden from other visitors by the report bot",
     deleteReelTitle: (title: string) => `Delete the story “${title}”?`,
     deleteReelText: "This story, its photo, likes, and comments will be deleted for every visitor now, before its 24 hours are over. This cannot be undone.",
     deleteReelFailed: "The story could not be deleted. Please try again.",
@@ -667,7 +685,7 @@ const STR = {
     infoRuleCountry: "Feed posts and visitor stories join their country separately.",
     infoRuleCountryText: "Choose the country where it happened. A home-feed post joins that country in the permanent feed and its feed counts, but not its visitor-story circle. A visitor story joins that country of origin's visitor-story list for 24 hours, but does not become a feed card or enter feed counts. Their likes and comments are also separate.",
     infoRuleReview: "A checker bot reviews feed posts and visitor stories.",
-    infoRuleReviewText: "The permanent home feed stays strict: before a visitor feed post appears, the checker bot opens its required source link, checks that the page itself is good news, matches the attached photo against that page's article images, writes the photo credit, and decides the category from that page. A 24-hour visitor story is lighter and different: it starts from the camera or gallery, its title and description are optional, one-tap chips can state the good intent, and the source link may be left empty. With a link, the same source and photo check applies and the story is labelled Source checked. Without a link it is the visitor's own story, labelled Visitor story · no source link and never called verified; before it goes live the bot lightly checks the title, description, and chip, and only something clearly not a good thing is stopped. The bot judges those words and, when given, the source page; it cannot reliably judge the camera photo itself.",
+    infoRuleReviewText: "The permanent home feed stays strict: before a visitor feed post appears, the checker bot opens its required source link, checks that the page itself is good news, matches the attached photo against that page's article images, writes the photo credit, and decides the category from that page. A 24-hour visitor story is lighter and different: it starts from the camera or gallery, its title and description are optional, one-tap chips can state the good intent, and the source link may be left empty. With a link, the same source and photo check applies and the story is labelled Source checked. Without a link it is the visitor's own story, labelled Visitor story · no source link and never called verified; before it goes live the bot lightly checks the title, description, and chip, and only something clearly not a good thing is stopped. The bot judges those words and, when given, the source page; it cannot reliably judge the camera photo itself. Any visitor can report a 24-hour story from the vertical three dots at its top right; the bot reviews every report and hides the story from other visitors only when its content is clearly bad, while a good or doubtful story stays visible.",
     infoRuleDiscovery: "A bot discovers fresh good news by itself.",
     infoRuleDiscoveryText: "Throughout the day, one post at a time with a gap between posts, the discovery bot reads trusted sources, checks the original source link, photo, date, place, and country, and inserts at most ten unique permanent posts a day labelled \u201cAutomatically discovered\u201d. The same happening from another publisher, a similar title, the same photo, or the same source link is rejected as a duplicate, and a doubtful candidate is rejected rather than inserted to reach the number. The date buttons follow the date a post was first created in this feed in Western Indonesian Time, while the News date on its card remains the original source date.",
     infoRuleReels: "Visitor stories live for 24 hours.",
@@ -838,6 +856,24 @@ const STR = {
     storyEmptyText: "Tulis judul, deskripsi, atau pilih satu keping dahulu",
     storyTextPreviewHint: "Tulisanmu di atas warna ini — judul, deskripsi, dan keping semuanya boleh kosong, tetapi cerita tanpa foto memerlukan paling sedikit satu di antaranya.",
     deleteReel: "Hapus cerita saya", deletedReelToast: "Cerita dihapus",
+    reportStory: "Laporkan story", reportMenuLabel: "Pilihan story",
+    reportTitle: "Laporkan story ini",
+    reportText: "Bot memeriksa setiap laporan dan hanya menyembunyikan story bila isinya jelas buruk. Story yang baik atau meragukan tetap tampil.",
+    reportReasons: [
+      { key: "scam", label: "Penipuan" },
+      { key: "spam", label: "Spam" },
+      { key: "violence", label: "Kekerasan" },
+      { key: "sexual", label: "Seksual" },
+      { key: "hate", label: "Ujaran kebencian" },
+      { key: "false-info", label: "Informasi palsu" },
+      { key: "other", label: "Lainnya" },
+    ] as const,
+    reportNoteLabel: "Catatan (boleh kosong)", reportNotePh: "Ceritakan sedikit lagi (boleh kosong)…",
+    reportSend: "Kirim laporan", reportSending: "Mengirim…",
+    reportDone: "Terima kasih, laporanmu sudah diterima",
+    reportAlready: "Kamu sudah melaporkan story ini",
+    reportFailed: "Laporanmu belum terkirim. Coba lagi.",
+    storyHiddenLabel: "Disembunyikan dari pengunjung lain oleh bot laporan",
     deleteReelTitle: (title: string) => `Hapus cerita “${title}”?`,
     deleteReelText: "Cerita ini beserta foto, suka, dan komentarnya akan dihapus untuk semua pengunjung sekarang, sebelum masa 24 jamnya selesai. Tindakan ini tidak dapat dibatalkan.",
     deleteReelFailed: "Cerita gagal dihapus. Silakan coba lagi.",
@@ -855,7 +891,7 @@ const STR = {
     infoRuleCountry: "Postingan umpan dan cerita pengunjung masuk negaranya secara terpisah.",
     infoRuleCountryText: "Pilih negara tempat kejadiannya. Postingan umpan beranda masuk negara itu pada umpan permanen dan hitungan umpannya, tetapi tidak masuk lingkaran cerita pengunjung negara tersebut. Cerita pengunjung masuk daftar cerita pengunjung negara asalnya selama 24 jam, tetapi tidak menjadi kartu umpan dan tidak masuk hitungan umpan. Suka dan komentar keduanya juga terpisah.",
     infoRuleReview: "Bot pemeriksa memeriksa postingan umpan dan cerita pengunjung.",
-    infoRuleReviewText: "Umpan beranda permanen tetap ketat: sebelum postingan umpan pengunjung tampil, bot pemeriksa membuka tautan sumbernya yang wajib ada, memeriksa halaman itu benar kabar baik, mencocokkan foto yang ditempel dengan gambar isi berita pada halaman tersebut, menulis kredit fotonya, dan menentukan kategori dari halaman itu. Cerita pengunjung 24 jam lebih ringan dan berbeda: dimulai dari kamera atau galeri, judul dan deskripsinya boleh kosong, keping satu ketuk dapat menyatakan maksud baiknya, dan tautan sumber boleh dikosongkan. Dengan tautan, pemeriksaan sumber dan foto yang sama berlaku dan cerita berlabel Sumber diperiksa. Tanpa tautan, itu kisah pengunjung sendiri, berlabel Cerita pengunjung · tanpa tautan sumber dan tidak pernah disebut terverifikasi; sebelum tayang bot memeriksa ringan judul, deskripsi, dan kepingnya, dan hanya yang jelas bukan hal baik yang dihentikan. Bot menilai kata-kata itu dan, bila diisi, halaman sumbernya; bot tidak dapat menilai isi foto kamera secara andal.",
+    infoRuleReviewText: "Umpan beranda permanen tetap ketat: sebelum postingan umpan pengunjung tampil, bot pemeriksa membuka tautan sumbernya yang wajib ada, memeriksa halaman itu benar kabar baik, mencocokkan foto yang ditempel dengan gambar isi berita pada halaman tersebut, menulis kredit fotonya, dan menentukan kategori dari halaman itu. Cerita pengunjung 24 jam lebih ringan dan berbeda: dimulai dari kamera atau galeri, judul dan deskripsinya boleh kosong, keping satu ketuk dapat menyatakan maksud baiknya, dan tautan sumber boleh dikosongkan. Dengan tautan, pemeriksaan sumber dan foto yang sama berlaku dan cerita berlabel Sumber diperiksa. Tanpa tautan, itu kisah pengunjung sendiri, berlabel Cerita pengunjung · tanpa tautan sumber dan tidak pernah disebut terverifikasi; sebelum tayang bot memeriksa ringan judul, deskripsi, dan kepingnya, dan hanya yang jelas bukan hal baik yang dihentikan. Bot menilai kata-kata itu dan, bila diisi, halaman sumbernya; bot tidak dapat menilai isi foto kamera secara andal. Setiap pengunjung dapat melaporkan story 24 jam dari titik tiga tegak di kanan atasnya; bot memeriksa setiap laporan dan hanya menyembunyikan story dari pengunjung lain bila isinya jelas buruk, sedangkan story yang baik atau meragukan tetap tampil.",
     infoRuleDiscovery: "Bot menemukan kabar baik segar sendiri.",
     infoRuleDiscoveryText: "Sepanjang hari, satu postingan pada satu waktu dengan jeda antarpostingan, bot penemuan membaca sumber tepercaya, memeriksa tautan sumber asli, foto, tanggal, tempat, dan negara, lalu memasukkan paling banyak sepuluh postingan permanen unik sehari berlabel \u201cDitemukan otomatis\u201d. Peristiwa yang sama dari penerbit lain, judul yang mirip, foto yang sama, atau tautan sumber yang sama ditolak sebagai postingan ganda, dan calon yang ragu ditolak, bukan dimasukkan demi mengejar angka. Tombol tanggal mengikuti tanggal postingan pertama dibuat di umpan ini menurut waktu Indonesia Barat, sedangkan tanggal Berita pada kartunya tetap tanggal sumber aslinya.",
     infoRuleReels: "Cerita pengunjung hidup selama 24 jam.",
@@ -2078,6 +2114,17 @@ export function App() {
   const [reelMsgFocused, setReelMsgFocused] = useState(false);
   const [reelCommentError, setReelCommentError] = useState(false);
   const [reelEmojiOpen, setReelEmojiOpen] = useState(false);
+  // Report menu on a 24-hour story (Muiz, 26 Dec 2026): the
+  // vertical three dots at the top right, after the close button,
+  // open a small menu with "Report story"; choosing it opens the
+  // reasons. Only visitor 24-hour stories can be reported.
+  const [reelReportMenuOpen, setReelReportMenuOpen] = useState(false);
+  const [reelReportOpen, setReelReportOpen] = useState(false);
+  const [reelReportReason, setReelReportReason] = useState<
+    "scam" | "spam" | "violence" | "sexual" | "hate" | "false-info" | "other"
+  >("scam");
+  const [reelReportNote, setReelReportNote] = useState("");
+  const [reelReportFailed, setReelReportFailed] = useState(false);
   // Live bottom-row life (Muiz, 26 Dec 2026): a "Baru" marker on
   // the Komentar pill when another visitor's comment arrives
   // while the list is closed, and a one-shot gentle pulse on the
@@ -3205,6 +3252,29 @@ export function App() {
     // live recheck simply keeps the last correct count.
     onError: () => undefined,
   });
+  const reelReportMutation = useMutation({
+    mutationFn: (args: {
+      reelId: number;
+      reason: "scam" | "spam" | "violence" | "sexual" | "hate" | "false-info" | "other";
+      note: string;
+    }) =>
+      api.reportReel({
+        token,
+        reelId: args.reelId,
+        reason: args.reason,
+        note: args.note,
+      }),
+    onSuccess: (result) => {
+      setReelReportOpen(false);
+      setReelReportMenuOpen(false);
+      setReelReportNote("");
+      setReelReportFailed(false);
+      showToast(result.already ? t.reportAlready : t.reportDone);
+      void invalidateReels();
+    },
+    onError: () => setReelReportFailed(true),
+  });
+
   function recordReelShare(
     channel: "facebook" | "x" | "instagram" | "farcaster" | "copy",
   ) {
@@ -4937,6 +5007,8 @@ export function App() {
 
   const reelViewerGo = useCallback(
     (dir: number) => {
+      setReelReportMenuOpen(false);
+      setReelReportOpen(false);
       setReelCommentOpen(false);
       setReelCommentDraft("");
       setReelViewerState((current) => {
@@ -9064,7 +9136,11 @@ export function App() {
                       type="button"
                       className="viewer-close"
                       aria-label={t.dlgClose}
-                      onClick={() => setReelViewerState(null)}
+                      onClick={() => {
+                        setReelReportMenuOpen(false);
+                        setReelReportOpen(false);
+                        setReelViewerState(null);
+                      }}
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -9077,7 +9153,140 @@ export function App() {
                         <path d="M6 6l12 12M18 6L6 18" />
                       </svg>
                     </button>
+                    {/* Muiz, 26 Dec 2026: [×] [⋮] — close on the
+                        left, vertical three dots at the far right
+                        corner. Clicking the dots opens a small menu
+                        with "Report story". The creator never sees
+                        it on their own story; they keep delete. */}
+                    {!reelViewer.canDelete && (
+                      <span className="reel-report-wrap">
+                        <button
+                          type="button"
+                          className="viewer-close reel-report-dots"
+                          aria-label={t.reportMenuLabel}
+                          aria-haspopup="menu"
+                          aria-expanded={reelReportMenuOpen}
+                          onClick={() => {
+                            setReelReportOpen(false);
+                            setReelReportMenuOpen((open) => !open);
+                          }}
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                            aria-hidden="true"
+                          >
+                            <circle cx="12" cy="5" r="2.1" />
+                            <circle cx="12" cy="12" r="2.1" />
+                            <circle cx="12" cy="19" r="2.1" />
+                          </svg>
+                        </button>
+                        {reelReportMenuOpen && (
+                          <span className="reel-report-menu" role="menu">
+                            {(reelData?.myReports ?? []).includes(reelViewer.id) ? (
+                              <span className="reel-report-menu-note">
+                                {t.reportAlready}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setReelReportMenuOpen(false);
+                                  setReelReportFailed(false);
+                                  setReelReportOpen(true);
+                                }}
+                              >
+                                {t.reportStory}
+                              </button>
+                            )}
+                          </span>
+                        )}
+                      </span>
+                    )}
                   </div>
+                  {reelViewer.hidden && (
+                    <p className="reel-hidden-note">{t.storyHiddenLabel}</p>
+                  )}
+                  {reelReportOpen && !reelViewer.canDelete && (
+                    <div
+                      className="reel-report-panel"
+                      role="dialog"
+                      aria-label={t.reportTitle}
+                    >
+                      <div className="reel-report-head">
+                        <b>{t.reportTitle}</b>
+                        <button
+                          type="button"
+                          className="reel-comments-close"
+                          aria-label={t.dlgClose}
+                          onClick={() => setReelReportOpen(false)}
+                        >
+                          ×
+                        </button>
+                      </div>
+                      <p className="reel-report-text">{t.reportText}</p>
+                      <div className="reel-report-reasons" role="radiogroup" aria-label={t.reportTitle}>
+                        {t.reportReasons.map((reason) => (
+                          <button
+                            key={reason.key}
+                            type="button"
+                            role="radio"
+                            aria-checked={reelReportReason === reason.key}
+                            className={
+                              reelReportReason === reason.key
+                                ? "reel-report-reason selected"
+                                : "reel-report-reason"
+                            }
+                            onClick={() => setReelReportReason(reason.key)}
+                          >
+                            {reason.label}
+                          </button>
+                        ))}
+                      </div>
+                      <label className="reel-report-note-label" htmlFor="reel-report-note">
+                        {t.reportNoteLabel}
+                      </label>
+                      <textarea
+                        id="reel-report-note"
+                        rows={2}
+                        maxLength={500}
+                        placeholder={t.reportNotePh}
+                        value={reelReportNote}
+                        onChange={(event) => setReelReportNote(event.target.value)}
+                      />
+                      {reelReportFailed && (
+                        <p className="reel-report-error" role="alert">
+                          {t.reportFailed}
+                        </p>
+                      )}
+                      <div className="reel-report-actions">
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={reelReportMutation.isPending}
+                          onClick={() =>
+                            reelReportMutation.mutate({
+                              reelId: reelViewer.id,
+                              reason: reelReportReason,
+                              note: reelReportNote.trim(),
+                            })
+                          }
+                        >
+                          {reelReportMutation.isPending
+                            ? t.reportSending
+                            : t.reportSend}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn ghost"
+                          onClick={() => setReelReportOpen(false)}
+                        >
+                          {t.dlgClose}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {bigText ? (
                     <div className="reel-big-wrap">
                       <p className={reelBigTextClass(bigText)}>{bigText}</p>

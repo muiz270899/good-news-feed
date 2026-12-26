@@ -73,6 +73,9 @@ export interface VisitorReel {
   authorName: string | null;
   authorKind: "owner" | "named" | "visitor";
   canDelete: boolean;
+  /** True only on the creator's own view of a story hidden by the
+   * report-review bot from other visitors. */
+  hidden: boolean;
   createdAt: string;
   expiresAt: string;
 }
@@ -165,6 +168,8 @@ export interface ListReelsResponse {
   shareCounts: Record<string, number>;
   /** Story ids this visitor has already shared. */
   myShares: number[];
+  /** Story ids this visitor has already reported. */
+  myReports: number[];
   comments: ReelComment[];
   legacyComments: LegacyReelComment[];
   viewer: ViewerInfo;
@@ -280,6 +285,22 @@ interface ActionMap {
     };
     response: { shared: true; count: number };
   };
+  reportReel: {
+    args: {
+      token: string;
+      reelId: number;
+      reason:
+        | "scam"
+        | "spam"
+        | "violence"
+        | "sexual"
+        | "hate"
+        | "false-info"
+        | "other";
+      note: string;
+    };
+    response: { reported: true; already: boolean; hidden: boolean };
+  };
   addReelComment: {
     args: { token: string; reelId: number; body: string };
     response: { id: number };
@@ -352,6 +373,7 @@ export const api = {
     call("toggleReelLike", args),
   reactReel: (args: ActionMap["reactReel"]["args"]) => call("reactReel", args),
   shareReel: (args: ActionMap["shareReel"]["args"]) => call("shareReel", args),
+  reportReel: (args: ActionMap["reportReel"]["args"]) => call("reportReel", args),
   addReelComment: (args: ActionMap["addReelComment"]["args"]) =>
     call("addReelComment", args),
   deleteReelComment: (args: ActionMap["deleteReelComment"]["args"]) =>
