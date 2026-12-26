@@ -1997,6 +1997,20 @@ export function App() {
     velocity: number;
   } | null>(null);
   const [detailDragging, setDetailDragging] = useState(false);
+  // Permanent-story Comments grab handle (the grey bar Muiz circled):
+  // dragging it scrolls the comment sheet directly with the finger,
+  // and moves the panel itself when the scroll cannot consume the
+  // drag. No animation, snap, fade, dim, or zoom.
+  const commentSheetRef = useRef<HTMLDivElement>(null);
+  const commentGrabDragRef = useRef<{
+    startY: number;
+    startScroll: number;
+    dy: number;
+    translate: number;
+    lastY: number;
+    lastT: number;
+    velocity: number;
+  } | null>(null);
   // While Read story is open the page behind pauses its animations
   // (ticker, orbit, LIVE dot, cards) so nothing behind the dim
   // steals frames from the story scroll.
@@ -3723,6 +3737,59 @@ export function App() {
       return;
     }
     if (sheet) sheet.style.transform = "";
+  }
+
+  // Comments grab handle: the grey bar Muiz circled must work.
+  // Dragging it moves the comment content directly with the finger
+  // (drag up goes to the next comments, drag down goes back). When
+  // the scroll cannot consume the drag — pulling down at the top or
+  // pushing up at the bottom — the panel itself follows the finger;
+  // a long pull down (or a flick) closes instantly, a short pull
+  // settles straight back. No animation, snap, fade, dim, or zoom.
+  function onCommentGrabPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    const sheet = commentSheetRef.current;
+    if (!sheet) return;
+    commentGrabDragRef.current = {
+      startY: event.clientY,
+      startScroll: sheet.scrollTop,
+      dy: 0,
+      translate: 0,
+      lastY: event.clientY,
+      lastT: event.timeStamp,
+      velocity: 0,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function onCommentGrabPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = commentGrabDragRef.current;
+    const sheet = commentSheetRef.current;
+    if (!drag || !sheet) return;
+    const dt = Math.max(1, event.timeStamp - drag.lastT);
+    drag.velocity = (event.clientY - drag.lastY) / dt;
+    drag.lastY = event.clientY;
+    drag.lastT = event.timeStamp;
+    drag.dy = event.clientY - drag.startY;
+    const maxScroll = Math.max(0, sheet.scrollHeight - sheet.clientHeight);
+    const target = Math.min(maxScroll, Math.max(0, drag.startScroll - drag.dy));
+    sheet.scrollTop = target;
+    const consumed = drag.startScroll - target;
+    const rest = drag.dy - consumed;
+    drag.translate = Math.min(180, Math.max(-60, rest));
+    sheet.style.transform = drag.translate ? `translateY(${drag.translate}px)` : "";
+  }
+  function onCommentGrabPointerEnd(
+    cancelled: boolean,
+    event: ReactPointerEvent<HTMLDivElement>,
+  ) {
+    const drag = commentGrabDragRef.current;
+    commentGrabDragRef.current = null;
+    const sheet = commentSheetRef.current;
+    if (sheet) sheet.style.transform = "";
+    if (!drag || cancelled) return;
+    const velocity = event.timeStamp - drag.lastT > 80 ? 0 : drag.velocity;
+    if (drag.translate > 110 || (drag.translate > 40 && velocity > 0.6)) {
+      setCommentStory(null);
+    }
   }
 
   function showPage(next: Page) {
@@ -7689,8 +7756,15 @@ export function App() {
         label={t.cmtTitle}
       >
         {commentStory && (
-          <div className="sheet comment-sheet">
-            <div className="grab" aria-hidden="true" />
+          <div className="sheet comment-sheet" ref={commentSheetRef}>
+            <div
+              className="grab comment-grab"
+              aria-hidden="true"
+              onPointerDown={onCommentGrabPointerDown}
+              onPointerMove={onCommentGrabPointerMove}
+              onPointerUp={(event) => onCommentGrabPointerEnd(false, event)}
+              onPointerCancel={(event) => onCommentGrabPointerEnd(true, event)}
+            />
             <h3>{t.cmtTitle}</h3>
             <ul className="comment-list">
               {storyComments.map((comment) => {

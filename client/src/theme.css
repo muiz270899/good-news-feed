@@ -652,20 +652,32 @@
      grab handle stays and scrolls with the sheet instead of locking
      the gesture. */
   #comment-dialog .comment-sheet{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;overflow-x:hidden}
-  #comment-dialog .comment-sheet .grab{touch-action:pan-y}
+  /* Muiz circled this grey grab handle: it must work, not decorate.
+     Dragging it scrolls the comment sheet directly with the finger
+     (and moves the panel itself when the scroll cannot consume the
+     drag, e.g. pulling down at the top). The visible bar, layout,
+     size, colour, and phone view are unchanged; only a transparent
+     larger touch area around the same bar is added. */
+  #comment-dialog .comment-sheet .grab{position:relative;flex:none;touch-action:none;cursor:grab}
+  #comment-dialog .comment-sheet .grab::after{content:"";position:absolute;inset:-16px -44px}
+  #comment-dialog .comment-sheet .grab:active{cursor:grabbing}
   /* Muiz, 26 Dec 2026: in desktop view on his phone the permanent
      Comments panel sat small in the top-left corner (measured at
      980px: x=0, y=0, width=560px, because the shared dialog cap is
      560px and no rule centred this dialog). His placement order:
      centred sideways, but not too centred vertically — start a
-     little above the middle and grow large downward. Wide screens
+     little above the middle and grow large downward. He then chose
+     example B from three pictured options: wider, medium height,
+     large downward only enough that the write form and buttons stay
+     visible when comments are empty (the first 92dvh version was
+     far too tall, with a huge empty white space). Wide screens
      only; the 360px phone sheet above is untouched. The sheet
      itself stays the one direct scroll layer (pan-y, no animation,
      no snap, no fade/dim/zoom), and the write form rests at the
      bottom of the tall panel when there are few comments. */
   @media (min-width:700px){
-    #comment-dialog{inset:0;margin:0 auto;width:min(760px,calc(100vw - 56px));max-width:none;height:100dvh;max-height:none}
-    #comment-dialog .comment-sheet{display:flex;flex-direction:column;width:100%;height:92dvh;max-height:none;margin-top:6dvh;border-radius:28px;box-shadow:0 24px 70px rgba(0,0,0,.28);padding:18px 32px calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    #comment-dialog{inset:0;margin:0 auto;width:min(820px,calc(100vw - 56px));max-width:none;height:100dvh;max-height:none}
+    #comment-dialog .comment-sheet{display:flex;flex-direction:column;width:100%;height:min(64dvh,780px);max-height:none;margin-top:9dvh;border-radius:28px;box-shadow:0 24px 70px rgba(0,0,0,.28);padding:18px 32px calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
     #comment-dialog .comment-sheet h3{font-size:32px;margin-bottom:16px}
     #comment-dialog .comment-empty{font-size:16.5px}
     #comment-dialog .comment-list .bubble{font-size:16px;line-height:1.5}
