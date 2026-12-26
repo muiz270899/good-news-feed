@@ -116,6 +116,13 @@ for (const name of [
   await cp(join(root, "public", name), join(clientOut, name));
 }
 
+// Self-hosted Archivo and Caveat fonts (SIL Open Font License 1.1,
+// licence texts copied beside them) at stable /fonts/ paths, so
+// reading the page makes no request to Google Fonts.
+await cp(join(root, "public", "fonts"), join(clientOut, "fonts"), {
+  recursive: true,
+});
+
 // Curated story photos at their stable paths.
 for (let id = 1; id <= 22; id += 1) {
   await cp(

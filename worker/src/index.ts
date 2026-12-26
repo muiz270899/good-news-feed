@@ -29,16 +29,23 @@ import { loadConfig, type Env } from "./env";
 const SECURITY_HEADERS: Record<string, string> = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
+  // Host-only HSTS (no includeSubDomains, no preload): this
+  // workers.dev host is always HTTPS, and the rule must not lock
+  // any other subdomain of the owner's.
+  "strict-transport-security": "max-age=31536000",
   "content-security-policy": [
     "default-src 'self'",
     "script-src 'self'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
+    // Fonts are self-hosted under /fonts/ (27 Dec 2026), so no
+    // Google Fonts origin is allowed or needed any more.
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
     "img-src 'self' data: blob:",
     "connect-src 'self'",
     "base-uri 'self'",
     "form-action 'self'",
     "object-src 'none'",
+    "frame-ancestors 'none'",
   ].join("; "),
 };
 
@@ -326,6 +333,7 @@ interface PageMeta {
   twitterTitle?: string;
   locale: "en_US" | "id_ID";
   type: "website" | "article";
+  jsonLd?: Record<string, unknown>;
 }
 
 function metaHead(origin: string, meta: PageMeta): string {
@@ -396,7 +404,75 @@ function metaHead(origin: string, meta: PageMeta): string {
     <meta name="twitter:title" content="${twitterTitle}" />
     <meta name="twitter:description" content="${twitterDescription}" />
     <meta name="twitter:image" content="${image}" />
-    <meta name="twitter:image:alt" content="${imageAlt}" />`;
+    <meta name="twitter:image:alt" content="${imageAlt}" />${
+      meta.jsonLd
+        ? `\n    <script type="application/ld+json">${JSON.stringify(meta.jsonLd).replace(/</g, "\\u003c")}</script>`
+        : ""
+    }`;
+}
+
+// NewsArticle structured data for one permanent story page. Only
+// facts already shown on the card are named: headline, summary,
+// photo, posted date, category, place, and the original source as
+// citation/isBasedOn. No author is invented.
+function storyJsonLd(input: {
+  origin: string;
+  canonicalPath: string;
+  headline: string;
+  description: string;
+  imagePath: string;
+  postedDate: string;
+  newsDate?: string | null;
+  category?: string | null;
+  place?: string | null;
+  sourceUrl?: string | null;
+  sourcePublisher?: string | null;
+  language: string;
+}): Record<string, unknown> {
+  const image = input.imagePath.startsWith("http")
+    ? input.imagePath
+    : `${input.origin}${input.imagePath}`;
+  const jsonLd: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    headline: cleanMetaText(input.headline, 200),
+    description: cleanMetaText(input.description, 300),
+    image: [image],
+    datePublished: input.postedDate,
+    dateModified: input.postedDate,
+    inLanguage: input.language,
+    mainEntityOfPage: `${input.origin}${input.canonicalPath}`,
+    publisher: {
+      "@type": "Organization",
+      name: SITE_NAME,
+      url: `${input.origin}/`,
+      logo: {
+        "@type": "ImageObject",
+        url: `${input.origin}/icon-512.png`,
+      },
+    },
+  };
+  if (input.category) jsonLd.articleSection = input.category;
+  if (input.place) {
+    jsonLd.contentLocation = { "@type": "Place", name: input.place };
+  }
+  if (input.sourceUrl) {
+    jsonLd.citation = input.sourceUrl;
+    jsonLd.isBasedOn = {
+      "@type": "CreativeWork",
+      url: input.sourceUrl,
+      ...(input.sourcePublisher
+        ? {
+            publisher: {
+              "@type": "Organization",
+              name: input.sourcePublisher,
+            },
+          }
+        : {}),
+      ...(input.newsDate ? { datePublished: input.newsDate } : {}),
+    };
+  }
+  return jsonLd;
 }
 
 // Minimal shell used only when Static Assets is unavailable (local
@@ -475,7 +551,9 @@ const ASSET_CONTENT_TYPES: Record<string, string> = {
   ".js": "text/javascript; charset=utf-8",
   ".png": "image/png",
   ".svg": "image/svg+xml",
+  ".txt": "text/plain; charset=utf-8",
   ".webmanifest": "application/manifest+json",
+  ".woff2": "font/woff2",
 };
 
 async function serveAsset(request: Request, env: Env): Promise<Response> {
@@ -616,6 +694,20 @@ async function storyPage(
       twitterTitle: indonesian ? story.twitterTitleId : story.twitterTitleEn,
       locale: indonesian ? "id_ID" : "en_US",
       type: "article",
+      jsonLd: storyJsonLd({
+        origin: url.origin,
+        canonicalPath,
+        headline: title,
+        description: indonesian ? story.summaryId : story.summaryEn,
+        imagePath: story.previewPath ?? story.photoPath,
+        postedDate: story.postedDate,
+        newsDate: story.newsDate,
+        category: story.category,
+        place: indonesian ? story.countryEn : story.countryEn,
+        sourceUrl: story.sourceUrl,
+        sourcePublisher: story.publisher,
+        language: indonesian ? "id" : "en",
+      }),
     });
   }
   const db = d1Db(env.DB);
@@ -627,8 +719,21 @@ async function storyPage(
     body_en: string | null;
     body_id: string | null;
     photo_id: string | null;
+    source_url: string | null;
+    publisher: string | null;
+    story_date: number | null;
+    created_at: number;
+    bot_category: string | null;
+    place: string;
+    place_en: string | null;
+    place_id: string | null;
+    country_en: string;
+    country_id: string;
   }>(
-    "SELECT title, body, title_en, title_id, body_en, body_id, photo_id FROM posts WHERE id = ?",
+    `SELECT title, body, title_en, title_id, body_en, body_id, photo_id,
+            source_url, publisher, story_date, created_at, bot_category,
+            place, place_en, place_id, country_en, country_id
+       FROM posts WHERE id = ?`,
     [id],
   );
   // A deleted or never-existing post answers with the plain 404 page:
@@ -648,6 +753,27 @@ async function storyPage(
     imageAlt: cleanMetaText(postTitle, 180),
     locale: indonesian ? "id_ID" : "en_US",
     type: "article",
+    jsonLd: storyJsonLd({
+      origin: url.origin,
+      canonicalPath,
+      headline: postTitle,
+      description: postBody,
+      imagePath: post.photo_id
+        ? `/post-photo/${post.photo_id}`
+        : "/assets/preview-home.jpg",
+      postedDate: new Date(post.created_at).toISOString(),
+      newsDate: post.story_date
+        ? new Date(post.story_date).toISOString().slice(0, 10)
+        : null,
+      category: post.bot_category,
+      place:
+        (indonesian ? post.place_id : post.place_en) ??
+        post.place ??
+        (indonesian ? post.country_id : post.country_en),
+      sourceUrl: post.source_url,
+      sourcePublisher: post.publisher,
+      language: indonesian ? "id" : "en",
+    }),
   });
 }
 
@@ -704,6 +830,111 @@ async function sitemapXml(
   const headers = {
     ...SECURITY_HEADERS,
     "content-type": "application/xml; charset=utf-8",
+    "cache-control": "no-store",
+  };
+  if (request.method === "HEAD") return new Response(null, { headers });
+  return new Response(body, { headers });
+}
+
+
+// RSS 2.0 feed of the latest permanent stories (27 Dec 2026 safe
+// fix). It reads the live database plus the curated stories, newest
+// posted first, so it never names a deleted post and never includes
+// 24-hour visitor stories. Each item links to its story page here
+// and names the original source it is based on.
+async function feedXml(
+  request: Request,
+  env: Env,
+  origin: string,
+): Promise<Response> {
+  const db = d1Db(env.DB);
+  const posts = await db.query<{
+    id: number;
+    title: string;
+    body: string;
+    title_en: string | null;
+    body_en: string | null;
+    source_url: string | null;
+    publisher: string | null;
+    bot_category: string | null;
+    country_en: string;
+    created_at: number;
+  }>(
+    `SELECT id, title, body, title_en, body_en, source_url, publisher,
+            bot_category, country_en, created_at
+       FROM posts ORDER BY created_at DESC, id DESC LIMIT 100`,
+  );
+  interface FeedItem {
+    title: string;
+    link: string;
+    description: string;
+    category: string | null;
+    sourceUrl: string | null;
+    sourceName: string | null;
+    postedMs: number;
+  }
+  const items: FeedItem[] = [
+    ...posts.map((post) => ({
+      title: cleanMetaText(post.title_en ?? post.title, 200),
+      link: `${origin}/story/post-${post.id}`,
+      description: cleanMetaText(post.body_en ?? post.body, 500),
+      category: post.bot_category,
+      sourceUrl: post.source_url,
+      sourceName: post.publisher,
+      postedMs: post.created_at,
+    })),
+    ...CURATED_META.map((story) => ({
+      title: story.titleEn,
+      link: `${origin}/story/curated-${story.id}`,
+      description: story.summaryEn,
+      category: story.category,
+      sourceUrl: story.sourceUrl,
+      sourceName: story.publisher,
+      // Curated Posted dates are Asia/Jakarta calendar dates; midday
+      // Jakarta keeps the RSS date on that same calendar day.
+      postedMs: Date.parse(`${story.postedDate}T05:00:00Z`),
+    })),
+  ]
+    .sort((a, b) => b.postedMs - a.postedMs)
+    .slice(0, 50);
+  const itemXml = items
+    .map((item) =>
+      [
+        "    <item>",
+        `      <title>${escapeHtml(item.title)}</title>`,
+        `      <link>${escapeHtml(item.link)}</link>`,
+        `      <guid isPermaLink="true">${escapeHtml(item.link)}</guid>`,
+        `      <pubDate>${new Date(item.postedMs).toUTCString()}</pubDate>`,
+        `      <description>${escapeHtml(item.description)}</description>`,
+        item.category
+          ? `      <category>${escapeHtml(item.category)}</category>`
+          : "",
+        item.sourceUrl
+          ? `      <source url="${escapeHtml(item.sourceUrl)}">${escapeHtml(item.sourceName ?? "Original source")}</source>`
+          : "",
+        "    </item>",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    )
+    .join("\n");
+  const body = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Good News Feed</title>
+    <link>${escapeHtml(`${origin}/`)}</link>
+    <atom:link href="${escapeHtml(`${origin}/feed.xml`)}" rel="self" type="application/rss+xml" />
+    <description>Only the good stuff happening in the world. Every permanent story links to its named original source.</description>
+    <language>en</language>
+    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
+${itemXml}
+  </channel>
+</rss>
+`;
+  const headers = {
+    ...SECURITY_HEADERS,
+    "content-type": "application/rss+xml; charset=utf-8",
+    // Live data: a deleted post must leave the feed at once.
     "cache-control": "no-store",
   };
   if (request.method === "HEAD") return new Response(null, { headers });
@@ -841,6 +1072,9 @@ export function createWorker(overrides: WorkerOverrides = {}) {
         if (readOnly && pathname === "/sitemap.xml") {
           return await sitemapXml(request, env, url.origin);
         }
+        if (readOnly && pathname === "/feed.xml") {
+          return await feedXml(request, env, url.origin);
+        }
 
         const storyMatch = STORY_PATH.exec(pathname);
         if (readOnly && storyMatch) {
@@ -911,7 +1145,11 @@ export function createWorker(overrides: WorkerOverrides = {}) {
         // Built assets and identity files are served by Static Assets
         // exactly as built, with the generated _headers rules and the
         // explicit content types in serveAsset above.
-        if (pathname.startsWith("/assets/") || IDENTITY_FILES.has(pathname)) {
+        if (
+          pathname.startsWith("/assets/") ||
+          pathname.startsWith("/fonts/") ||
+          IDENTITY_FILES.has(pathname)
+        ) {
           if (env.ASSETS) return await serveAsset(request, env);
           return jsonResponse(404, { error: "Tidak ditemukan." });
         }
