@@ -696,7 +696,13 @@
   .counts{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:16px 0 6px}
   .counts div{background:var(--bg);border:1.5px solid #000;border-radius:16px;padding:11px 6px 13px;text-align:center;min-width:0}
   .info-sheet .counts .count-live{display:inline-flex;align-items:center;justify-content:center;gap:5px;margin:0 auto 7px;padding:3px 7px;border:1px solid rgba(29,122,53,.50);border-radius:999px;background:rgba(53,181,88,.12);color:#1d7a35;font-size:9.5px;line-height:1;letter-spacing:.08em;font-weight:900}
-  .info-sheet .counts .count-live-dot{width:7px;height:7px;flex:none;border-radius:50%;background:#35b558;box-shadow:0 0 0 0 rgba(53,181,88,.38);animation:hero-live-pulse 2s ease-in-out infinite}
+  /* The About LIVE dots keep pulsing, but with transform+opacity
+     only: the shared hero-live-pulse also animates box-shadow,
+     which repainted the whole About scroll layer every frame
+     (measured 27 Dec 2026, see the About scroll note below). The
+     soft ring is static; the dot itself still pulses. */
+  .info-sheet .counts .count-live-dot{width:7px;height:7px;flex:none;border-radius:50%;background:#35b558;box-shadow:0 0 0 3px rgba(53,181,88,.18);animation:info-live-pulse 2s ease-in-out infinite}
+  @keyframes info-live-pulse{0%,100%{transform:scale(.92);opacity:.72}50%{transform:scale(1.12);opacity:1}}
   .counts b{display:block;font-size:23px;letter-spacing:-.03em}
   .counts span{font-size:11px;color:var(--muted);font-weight:700}
   .counts .count-note{display:block;margin-top:7px;font-size:11px;line-height:1.45;color:var(--muted);font-weight:600;overflow-wrap:break-word}
@@ -941,6 +947,42 @@
     body.info-sheet-active .page:not([hidden]),body.info-sheet-active .nav-shell{transform:none;transition:none}
     body.info-sheet-active .bottom-nav{transform:translateX(-50%);transition:none}
     body.info-sheet-active .ticker-track,body.info-sheet-active .orbit-rotor,body.info-sheet-active .orbit .sat,body.info-sheet-active .hero-live-dot{animation-play-state:paused!important}
+  }
+  /* Muiz, 27 Dec 2026 video: scrolling the phone About panel past
+     the new discovery-methodology text jumped and ghosted again
+     ("loncat loncat, nggak smoot"). Traced locally at 360px with
+     6x CPU throttling on the live build, three swipes (little,
+     slow, fast): Paint cost about 890-970ms and RasterTask about
+     61-72ms during the scroll. Disabling only the five LIVE-dot
+     animations in a diagnostic dropped Paint to about 20ms and
+     RasterTask to about 3ms: the shared hero-live-pulse animates
+     box-shadow, so the dots repainted the whole 8,916px About
+     scroll layer on every frame. The dots now pulse with
+     transform+opacity only (info-live-pulse above; Paint about
+     21-23ms, frames over 32ms roughly halved), still pulsing
+     continuously. Four background animations also still ran
+     behind the dim (only ticker/orbit/hero dot were paused,
+     unlike Create and Read story, which pause them all), and the
+     sheet height followed 88dvh, resizing mid-scroll when
+     Chrome's address bar hides and shifting text under the
+     finger. About only: every animation behind the open panel
+     pauses on touch, the scroll layer reserves its scrollbar
+     gutter and never scroll-anchors, and the sheet height uses
+     svh so it cannot resize while scrolling (identical size
+     while the address bar is shown). Section paint containment
+     was tried and reverted: it tripled DrawFrame cost locally.
+     Content, wording, layout, phone view, and the instant x
+     close are unchanged; no scroll listener, no snap, no fade:
+     the text follows the finger 1:1. */
+  .info-scroll{scrollbar-gutter:stable;overflow-anchor:none}
+  @media (pointer:coarse){
+    body.info-sheet-active .page *,body.info-sheet-active .nav-shell *,body.info-sheet-active .bottom-nav *{animation-play-state:paused!important}
+  }
+  @media (pointer:coarse) and (min-width:700px){
+    #info-dialog .info-sheet{max-height:60svh}
+  }
+  @media (max-width:699px){
+    #info-dialog .info-sheet{max-height:88svh}
   }
   /* the circled drag handle on the share sheet: drag up to open it
      fully, drag down to close it, like the About sheet. The bar keeps
