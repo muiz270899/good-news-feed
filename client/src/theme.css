@@ -653,6 +653,27 @@
      the gesture. */
   #comment-dialog .comment-sheet{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;overflow-x:hidden}
   #comment-dialog .comment-sheet .grab{touch-action:pan-y}
+  /* Muiz, 26 Dec 2026: in desktop view on his phone the permanent
+     Comments panel sat small in the top-left corner (measured at
+     980px: x=0, y=0, width=560px, because the shared dialog cap is
+     560px and no rule centred this dialog). His placement order:
+     centred sideways, but not too centred vertically — start a
+     little above the middle and grow large downward. Wide screens
+     only; the 360px phone sheet above is untouched. The sheet
+     itself stays the one direct scroll layer (pan-y, no animation,
+     no snap, no fade/dim/zoom), and the write form rests at the
+     bottom of the tall panel when there are few comments. */
+  @media (min-width:700px){
+    #comment-dialog{inset:0;margin:0 auto;width:min(760px,calc(100vw - 56px));max-width:none;height:100dvh;max-height:none}
+    #comment-dialog .comment-sheet{display:flex;flex-direction:column;width:100%;height:92dvh;max-height:none;margin-top:6dvh;border-radius:28px;box-shadow:0 24px 70px rgba(0,0,0,.28);padding:18px 32px calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    #comment-dialog .comment-sheet h3{font-size:32px;margin-bottom:16px}
+    #comment-dialog .comment-empty{font-size:16.5px}
+    #comment-dialog .comment-list .bubble{font-size:16px;line-height:1.5}
+    #comment-dialog .comment-sheet form{margin-top:auto;padding-top:18px}
+    #comment-dialog .comment-sheet .field label{font-size:14px}
+    #comment-dialog .comment-sheet .field textarea{min-height:118px;font-size:17px;padding:15px 17px}
+    #comment-dialog .comment-sheet .sheet-actions .btn{font-size:16px;padding:13px 24px}
+  }
   .comment-list{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-direction:column;gap:12px}
   .comment-list li{display:flex;gap:10px;align-items:flex-start}
   .comment-list .avatar{width:34px;height:34px;font-size:14px;background:var(--lime)}
