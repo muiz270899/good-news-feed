@@ -8956,7 +8956,12 @@ export function App() {
           const metaParts = reelMetaParts({
             place: reelViewer.place,
             country: reelCountryLabel(reelViewer),
-            categoryLabel: t.cats[categoryKey] ?? t.cats.yours ?? t.visitorStoryTitle,
+            // Muiz, 26 Dec 2026: "From you yang di bawah ini" —
+            // delete that label from the story viewer's lower
+            // caption only, leaving just the country. A real
+            // category (Environment, Community, …) still shows.
+            categoryLabel:
+              categoryKey === "yours" ? "" : (t.cats[categoryKey] ?? ""),
             regionLabel: t.regions[reelViewer.region] ?? "",
           });
           return (

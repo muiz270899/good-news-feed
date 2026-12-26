@@ -1086,8 +1086,8 @@ assert(
         categoryLabel: "From you",
         regionLabel: "Indonesia",
       }),
-    ) === JSON.stringify(["Indonesia", "From you"]),
-    "story metadata is Indonesia once plus From you, never Indonesia From you Indonesia",
+    ) === JSON.stringify(["Indonesia"]),
+    "story lower caption is Indonesia alone: Muiz deleted From you from below the story (26 Dec 2026), with no hanging separator",
   );
   assert(
     JSON.stringify(
@@ -1097,8 +1097,23 @@ assert(
         categoryLabel: "Dari kamu",
         regionLabel: "Indonesia",
       }),
-    ) === JSON.stringify(["Bogor", "Dari kamu"]),
-    "story metadata keeps the finer place and drops the repeated country and region",
+    ) === JSON.stringify(["Bogor"]),
+    "story lower caption keeps the finer place and drops Dari kamu, the repeated country, and the region",
+  );
+  assert(
+    JSON.stringify(
+      reelMetaParts({
+        place: "Indonesia",
+        country: "Indonesia",
+        categoryLabel: "Environment",
+        regionLabel: "Indonesia",
+      }),
+    ) === JSON.stringify(["Indonesia", "Environment"]),
+    "a real story category still shows in the lower caption after From you was deleted",
+  );
+  assert(
+    appSource.includes('categoryKey === "yours" ? ""'),
+    "the story viewer passes no category label for visitor stories, so Dari kamu and From you cannot return below the story",
   );
   assert(
     JSON.stringify(

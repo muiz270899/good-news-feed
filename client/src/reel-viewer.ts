@@ -108,9 +108,13 @@ export function reelMetaParts(input: {
     parts.push(clean);
   };
   add(placePart || country);
-  add(input.categoryLabel);
-  // The region adds nothing when it is the country itself
-  // (Indonesia · From you · Indonesia was Muiz's screenshot).
+  // Muiz, 26 Dec 2026: the visitor category label "From you /
+  // Dari kamu" is deleted from this lower caption, leaving just
+  // the place or country. Real categories still show. The guard
+  // lives here too so the label cannot return through this path.
+  const category = input.categoryLabel.trim();
+  if (!/^(from you|dari kamu)$/i.test(category)) add(category);
+  // The region adds nothing when it is the country itself.
   if (input.regionLabel.trim().toLowerCase() !== country.toLowerCase()) {
     add(input.regionLabel);
   }
