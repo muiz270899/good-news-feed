@@ -6832,6 +6832,13 @@ export function App() {
                       )}
                     </section>
 
+                    {/* Filter counts wait for the server feed: before
+                        it arrives the index holds only the 36 curated
+                        stories, so the numbers show … instead of a
+                        curated-only count, and each number node is
+                        notranslate so Chrome translation on Muiz's
+                        phone cannot hold the first-paint value while
+                        the label still translates as before. */}
                     <div className="feed-filter" role="group" aria-label={t.filterGroup}>
                       <div className="feed-filter-row feed-filter-row-main">
                         <button
@@ -6841,7 +6848,7 @@ export function App() {
                           onClick={() => chooseAll(false)}
                         >
                           {t.allLabel}
-                          <span className="n">{totalStories}</span>
+                          <span className="n notranslate" translate="no">{data ? totalStories : "…"}</span>
                         </button>
                         {/* Exactly one interest button (Muiz, 26 Dec
                             2026): no category chips filling the page,
@@ -6864,8 +6871,10 @@ export function App() {
                               ? t.interestForMe
                               : t.interestBtn}
                           </span>
-                          {interestChoiceHas && interestCount > 0 && (
-                            <span className="n">{interestCount}</span>
+                          {interestChoiceHas && (!data || interestCount > 0) && (
+                            <span className="n notranslate" translate="no">
+                              {data ? interestCount : "…"}
+                            </span>
                           )}
                           {interestNew && !interestActive && (
                             <span className="interest-new">{t.interestNew}</span>
@@ -6878,7 +6887,7 @@ export function App() {
                           onClick={() => chooseCountry("indonesia")}
                         >
                           {t.indonesiaLabel}
-                          <span className="n">{indonesiaCount}</span>
+                          <span className="n notranslate" translate="no">{data ? indonesiaCount : "…"}</span>
                         </button>
                       </div>
                       <div className="feed-filter-row feed-filter-row-wide">
@@ -6926,7 +6935,7 @@ export function App() {
                               onClick={() => chooseCountry(null)}
                             >
                               {t.allCountries}
-                              <span className="n">{countryBaseEntries.length}</span>
+                              <span className="n notranslate" translate="no">{data ? countryBaseEntries.length : "…"}</span>
                             </button>
                             {countryChips.map((chip) => (
                               <button
@@ -6937,7 +6946,7 @@ export function App() {
                                 onClick={() => chooseCountry(chip.key)}
                               >
                                 {lang === "id" ? chip.id : chip.en}
-                                <span className="n">{chip.n}</span>
+                                <span className="n notranslate" translate="no">{data ? chip.n : "…"}</span>
                               </button>
                             ))}
                           </div>
@@ -6951,7 +6960,7 @@ export function App() {
                           onClick={() => chooseDateFilter("today")}
                         >
                           {t.todayLabel}
-                          <span className="n"> {dateCounts.today}</span>
+                          <span className="n notranslate" translate="no"> {data ? dateCounts.today : "…"}</span>
                         </button>
                         <button
                           type="button"
@@ -6960,7 +6969,7 @@ export function App() {
                           onClick={() => chooseDateFilter("7")}
                         >
                           {t.days7Label}
-                          <span className="n"> {dateCounts.days7}</span>
+                          <span className="n notranslate" translate="no"> {data ? dateCounts.days7 : "…"}</span>
                         </button>
                         <button
                           type="button"
@@ -6969,7 +6978,7 @@ export function App() {
                           onClick={() => chooseDateFilter("30")}
                         >
                           {t.days30Label}
-                          <span className="n"> {dateCounts.days30}</span>
+                          <span className="n notranslate" translate="no"> {data ? dateCounts.days30 : "…"}</span>
                         </button>
                       </div>
                       <div className="feed-filter-row feed-filter-row-wide">
@@ -6989,9 +6998,16 @@ export function App() {
                             <path d="M3.5 10h17M8 3v4M16 3v4" />
                           </svg>
                           <span>
-                            {dateFilter?.kind === "date"
-                              ? `${formatDateKey(dateFilter.date, lang)} · ${visibleEntries.length}`
-                              : t.pickDateLabel}
+                            {dateFilter?.kind === "date" ? (
+                              <>
+                                {formatDateKey(dateFilter.date, lang)} ·{" "}
+                                <span className="notranslate" translate="no">
+                                  {data ? visibleEntries.length : "…"}
+                                </span>
+                              </>
+                            ) : (
+                              t.pickDateLabel
+                            )}
                           </span>
                           <input
                             className="date-picker-input"
@@ -7047,9 +7063,21 @@ export function App() {
                         <>
                           <span className="active-filter interest-active-filter">
                             ♥ {t.interestForMe}
-                            {interestCount > 0
-                              ? ` · ${t.storiesCount(interestCount)}`
-                              : ""}
+                            {!data || interestCount > 0 ? (
+                              <>
+                                {" · "}
+                                <span className="notranslate" translate="no">
+                                  {data ? interestCount : "…"}
+                                </span>{" "}
+                                {lang === "id"
+                                  ? "cerita"
+                                  : interestCount === 1
+                                    ? "story"
+                                    : "stories"}
+                              </>
+                            ) : (
+                              ""
+                            )}
                             <button
                               type="button"
                               aria-label={t.interestSeeAll}
@@ -7065,12 +7093,19 @@ export function App() {
                       )}
                       {selectedCountryChip && (
                         <span className="active-filter country-active-filter">
-                          {t.countryActive(
-                            lang === "id"
-                              ? selectedCountryChip.id
-                              : selectedCountryChip.en,
-                            visibleEntries.length,
-                          )}
+                          {lang === "id" ? "Negara: " : "Country: "}
+                          {lang === "id"
+                            ? selectedCountryChip.id
+                            : selectedCountryChip.en}
+                          {" · "}
+                          <span className="notranslate" translate="no">
+                            {data ? visibleEntries.length : "…"}
+                          </span>{" "}
+                          {lang === "id"
+                            ? "cerita"
+                            : visibleEntries.length === 1
+                              ? "story"
+                              : "stories"}
                           <button
                             type="button"
                             aria-label={t.clearCountry}
@@ -7082,7 +7117,17 @@ export function App() {
                       )}
                       {dateFilter && (
                         <span className="active-filter date-active-filter">
-                          {t.dateActive(dateFilterLabel, visibleEntries.length)}
+                          {lang === "id" ? "Tanggal: " : "Date: "}
+                          {dateFilterLabel}
+                          {" · "}
+                          <span className="notranslate" translate="no">
+                            {data ? visibleEntries.length : "…"}
+                          </span>{" "}
+                          {lang === "id"
+                            ? "cerita"
+                            : visibleEntries.length === 1
+                              ? "story"
+                              : "stories"}
                           <button
                             type="button"
                             aria-label={t.clearDate}
@@ -7372,7 +7417,11 @@ export function App() {
                     >
                       {t.cats[cat] ?? cat}
                       {chosen ? " ✓" : ""}
-                      {n > 0 && <span className="n">{n}</span>}
+                      {(!data || n > 0) && (
+                        <span className="n notranslate" translate="no">
+                          {data ? n : "…"}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -7472,7 +7521,11 @@ export function App() {
                         )}
                         {chosen ? " ✓" : ""}
                       </span>
-                      {n > 0 && <span className="n">{n}</span>}
+                      {(!data || n > 0) && (
+                        <span className="n notranslate" translate="no">
+                          {data ? n : "…"}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -7480,7 +7533,7 @@ export function App() {
                   <p className="interest-none">{t.interestCountryNone}</p>
                 )}
               </div>
-              {interestChoiceHas && interestCount === 0 && (
+              {data && interestChoiceHas && interestCount === 0 && (
                 <p className="interest-none-match">{t.interestNoneMatch}</p>
               )}
               {interestChoiceHas && (
@@ -7498,7 +7551,21 @@ export function App() {
                 disabled={!interestChoiceHas}
                 onClick={seeInterestStories}
               >
-                {t.interestSee(interestCount)}
+                {data && interestCount > 0 ? (
+                  <>
+                    {lang === "id" ? "Lihat " : "See "}
+                    <span className="notranslate" translate="no">
+                      {interestCount}
+                    </span>{" "}
+                    {lang === "id"
+                      ? "cerita untuk saya"
+                      : interestCount === 1
+                        ? "story for me"
+                        : "stories for me"}
+                  </>
+                ) : (
+                  t.interestSee(0)
+                )}
               </button>
               <button
                 type="button"

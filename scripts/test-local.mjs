@@ -655,7 +655,11 @@ try {
       appSource.includes("shiftedDateKey(todayKey, -29)") &&
       appSource.includes("jakartaDateKey(postedMoment)") &&
       appSource.includes("previous?.kind === kind ? null : { kind }") &&
-      appSource.includes("t.dateActive(dateFilterLabel, visibleEntries.length)") &&
+      appSource.includes('lang === "id" ? "Tanggal: " : "Date: "') &&
+      appSource.includes("date-active-filter") &&
+      appSource.includes('className="n notranslate" translate="no">{data ? totalStories : "…"}') &&
+      appSource.includes('data ? dateCounts.today : "…"') &&
+      appSource.includes('data ? visibleEntries.length : "…"') &&
       appSource.includes("onClick={clearDateFilter}") &&
       themeSource.includes(".feed-filter-row-date{grid-template-columns:repeat(3,minmax(0,1fr))}") &&
       themeSource.includes(".all-button{background:#dff3b8}") &&
@@ -813,8 +817,9 @@ assert(
   "exactly one interest button sits between All and Indonesia in the filter row",
 );
 assert(
-  appSource.includes("interestChoiceHas && interestCount > 0") &&
-    appSource.includes("t.interestSee(interestCount)") &&
+  appSource.includes("interestChoiceHas && (!data || interestCount > 0)") &&
+    appSource.includes("data && interestCount > 0") &&
+    appSource.includes("t.interestSee(0)") &&
     appSource.includes("n > 0 ? `Lihat ${n} cerita untuk saya`"),
   "the interest button and panel preview never write zero",
 );
