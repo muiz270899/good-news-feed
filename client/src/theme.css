@@ -511,6 +511,9 @@
   .faq-item:nth-child(4) .faq-card{background:var(--sage)}
   .faq-item:nth-child(5) .faq-card{background:var(--blue2)}
   .faq-item:nth-child(6) .faq-card{background:var(--coral)}
+  .faq-item:nth-child(7) .faq-card{background:#ffc7dd}
+  .faq-item:nth-child(8) .faq-card{background:#ffe27a}
+  .faq-item:nth-child(9) .faq-card{background:#d9c7f5}
   .faq-card p{margin:0;color:var(--ink2);font-size:15.5px;line-height:1.6}
   .faq-bounty-link{color:inherit;font-weight:650;text-decoration-line:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-skip-ink:none}
   .faq-bounty-link:hover{color:#14532d}
