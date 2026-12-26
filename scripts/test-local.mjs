@@ -1052,23 +1052,35 @@ assert(
     ) && !themeSource.includes(".hero-live-dot{animation:none}"),
     "hero LIVE dot keeps pulsing continuously by Muiz order, like the five About LIVE dots",
   );
-  // Two-line menu + separate About page (Muiz, 26 Dec 2026): the
-  // dark circle with two white lines sits after EN/ID and opens
-  // Home, About, Liked, Saved, Frequently asked questions. Home is
-  // the feed alone; the opening-to-closing sections live on the
-  // About page at #about, FAQ lands at #faq, and the old About
-  // panel is merged into that page, never duplicated.
+  // No two-line menu (Muiz, 26 Dec 2026): he rejected it because
+  // Home, About, Liked, and Saved were duplicated in that menu and
+  // the bottom navigation. The header is only the Good News Feed
+  // brand and EN / ID. The separate About page stays, opened by the
+  // single About button in the bottom navigation; FAQ stays inside
+  // About and #faq still lands there.
+  const headerBlock = appSource.slice(
+    appSource.indexOf('<div className="nav-shell"'),
+    appSource.indexOf('{page === "home" && ('),
+  );
+  const bottomNavBlock = appSource.slice(
+    appSource.indexOf('<nav className="bottom-nav"'),
+  );
   assert(
-    appSource.includes('className="menu-button"') &&
-      appSource.includes('aria-haspopup="menu"') &&
-      appSource.includes('className="main-menu" role="menu"') &&
-      appSource.includes('menuFaq: "Frequently asked questions"') &&
-      appSource.includes('menuFaq: "Pertanyaan umum"') &&
-      themeSource.includes(".menu-button{flex:none;width:44px;height:44px") &&
-      themeSource.includes("background:#2b2b2b") &&
-      appSource.indexOf('className="lang"') <
-        appSource.indexOf('className="menu-button"'),
-    "two-line dark menu button after the language choice opens the page menu",
+    !appSource.includes('className="menu-button"') &&
+      !appSource.includes('className="main-menu"') &&
+      !appSource.includes("menuOpen") &&
+      !appSource.includes("menuFaq") &&
+      !themeSource.includes(".menu-button") &&
+      !themeSource.includes(".main-menu") &&
+      headerBlock.includes('className="brand"') &&
+      headerBlock.includes('className="lang"') &&
+      !headerBlock.includes('className="nav-links"') &&
+      !headerBlock.includes("pageText.navCta") &&
+      bottomNavBlock.includes("{t.home}") &&
+      bottomNavBlock.includes("{t.likedTab}") &&
+      bottomNavBlock.includes("{t.savedTab}") &&
+      bottomNavBlock.includes("{t.info}"),
+    "no two-line menu or duplicate page menu; header is brand and EN / ID only, bottom navigation keeps one Home, Liked, Saved, and About",
   );
   const homeBlock = appSource.slice(
     appSource.indexOf('{page === "home" && ('),
@@ -1095,7 +1107,6 @@ assert(
   assert(
     appSource.includes('hash === "#about" || hash === "#faq"') &&
       appSource.includes('window.addEventListener("hashchange", onHashChange)') &&
-      appSource.includes('function openFaqPage()') &&
       appSource.includes('showPage("about")'),
     "direct #about and #faq addresses and browser back stay in step with the page",
   );

@@ -410,7 +410,7 @@ function ctaText(lang: Lang, total: number): string {
 // Page copy: the old version's EN body text and ID_TEXT, verbatim.
 const PAGE = {
   en: {
-    skip: "Skip to the feed", navCta: "Open the feed",
+    skip: "Skip to the feed",
     heroNote: "no doomscrolling here, promise", heroRotSr: "good",
     heroH1a: "Only the", heroH1b: "stuff happening in the world.",
     heroP: "A social feed with one rule: every permanent feed story is a real, verifiable good thing — from Indonesia and across the world — linked straight to its named source. Use the plus button to create a permanent home-feed post. Use Create story in the 24-hour visitor stories panel for a separate visitor story everyone can see for 24 hours before it is deleted. No account. No outrage. Just proof the world is still working.",
@@ -454,7 +454,7 @@ const PAGE = {
     footNote2: "Snapshot: 22 Dec 2026",
   },
   id: {
-    skip: "Lewati ke umpan", navCta: "Buka umpan",
+    skip: "Lewati ke umpan",
     heroNote: "tidak ada doomscrolling di sini, janji", heroRotSr: "baik",
     heroH1a: "Hanya hal", heroH1b: "yang terjadi di dunia.",
     heroP: "Umpan sosial dengan satu aturan: setiap cerita umpan permanen adalah hal baik yang nyata dan dapat diverifikasi — dari Indonesia dan seluruh dunia — tertaut langsung ke sumbernya yang bernama. Gunakan tombol tambah untuk membuat postingan umpan beranda permanen. Gunakan tombol Buat cerita pada panel Cerita pengunjung 24 jam untuk cerita pengunjung terpisah yang terlihat semua orang selama 24 jam sebelum terhapus. Tanpa akun. Tanpa kemarahan. Hanya bukti dunia masih bekerja.",
@@ -659,10 +659,6 @@ const STR = {
     prevReel: "Previous story", nextReel: "Next story",
     justNow: "Just now",
     infoCloseLabel: "Close About panel",
-    menuLabel: "Open menu", menuCloseLabel: "Close menu",
-    menuHomeDesc: "The good-news feed", menuAboutDesc: "What is this? to made with hope",
-    menuLikedDesc: "Stories you liked", menuSavedDesc: "Stories you saved",
-    menuFaq: "Frequently asked questions", menuFaqDesc: "Straight answers about this feed",
     shareHandle: "Drag up to open the share panel fully, drag down to close it",
     infoTitle: "Only the good stuff",
     autoLabel: "Automatically discovered", newsLabel: "News", postedLabel: "Posted",
@@ -851,10 +847,6 @@ const STR = {
     prevReel: "Cerita sebelumnya", nextReel: "Cerita berikutnya",
     justNow: "Baru saja",
     infoCloseLabel: "Tutup panel Tentang",
-    menuLabel: "Buka menu", menuCloseLabel: "Tutup menu",
-    menuHomeDesc: "Umpan cerita kabar baik", menuAboutDesc: "Apa ini? sampai dibuat dengan harapan",
-    menuLikedDesc: "Cerita yang kamu sukai", menuSavedDesc: "Cerita yang kamu simpan",
-    menuFaq: "Pertanyaan umum", menuFaqDesc: "Jawaban langsung tentang umpan ini",
     shareHandle: "Seret ke atas untuk membuka panel bagikan sepenuhnya, seret ke bawah untuk menutupnya",
     infoTitle: "Hanya kabar baik",
     autoLabel: "Ditemukan otomatis", newsLabel: "Berita", postedLabel: "Diposting",
@@ -1900,7 +1892,6 @@ export function App() {
     if (hash === "#saved") return "saved";
     return "home";
   });
-  const [menuOpen, setMenuOpen] = useState(false);
   // Muiz's final filter layout: row one All | Indonesia, row two
   // All countries across the full filter width, then the simple
   // Today | 7 days | 30 days row, Pick a date across the full width,
@@ -3676,7 +3667,6 @@ export function App() {
     return next === "home" ? "#feed" : `#${next}`;
   }
   function showPage(next: Page, hash = pageHash(next)) {
-    setMenuOpen(false);
     setPage(next);
     if (window.location.hash !== hash) {
       window.history.pushState(null, "", hash);
@@ -3690,21 +3680,12 @@ export function App() {
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 80);
   }
-  function openFaqPage() {
-    setMenuOpen(false);
-    setPage("about");
-    if (window.location.hash !== "#faq") {
-      window.history.pushState(null, "", "#faq");
-    }
-    scrollToFaq();
-  }
   // Direct addresses and the browser back button: #feed is the home
   // feed, #about is the separate About page, #faq lands on the FAQ
   // inside About, #liked and #saved are the collections.
   useEffect(() => {
     function onHashChange() {
       const hash = window.location.hash;
-      setMenuOpen(false);
       if (hash === "#about") {
         setPage("about");
         window.scrollTo(0, 0);
@@ -3729,16 +3710,6 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHashChange);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Escape closes the two-line menu.
-  useEffect(() => {
-    if (!menuOpen) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenuOpen(false);
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [menuOpen]);
-
   function goHome() {
     chooseAll(false, true);
     showPage("home");
@@ -6498,7 +6469,7 @@ export function App() {
         <i ref={progressRef} />
       </div>
 
-      <div className={menuOpen ? "nav-shell menu-open" : "nav-shell"} ref={navShellRef}>
+      <div className="nav-shell" ref={navShellRef}>
         <nav className="nav" aria-label="Main">
           <a
             className="brand"
@@ -6511,16 +6482,6 @@ export function App() {
             <span className="sun" aria-hidden="true" />
             Good&nbsp;News&nbsp;Feed
           </a>
-          <div className="nav-links">
-            <button
-              type="button"
-              className={page === "home" && allActive ? "on" : ""}
-              aria-pressed={page === "home" && allActive}
-              onClick={() => chooseAll(true)}
-            >
-              {t.allLabel}
-            </button>
-          </div>
           <div className="lang" role="group" aria-label="Language">
             <button
               type="button"
@@ -6539,94 +6500,7 @@ export function App() {
               ID
             </button>
           </div>
-          <button
-            type="button"
-            className="menu-button"
-            aria-label={menuOpen ? t.menuCloseLabel : t.menuLabel}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <span aria-hidden="true" />
-            <span aria-hidden="true" />
-          </button>
-          <a className="btn" href="#feed" onClick={feedAnchor}>
-            <span>{pageText.navCta}</span>
-            <span aria-hidden="true">↗</span>
-          </a>
         </nav>
-        {menuOpen && (
-          <>
-            <button
-              type="button"
-              className="menu-backdrop"
-              aria-label={t.menuCloseLabel}
-              onClick={() => setMenuOpen(false)}
-            />
-            <div className="main-menu" role="menu" aria-label={t.menuLabel}>
-              <button
-                type="button"
-                role="menuitem"
-                className={page === "home" ? "main-menu-item on" : "main-menu-item"}
-                onClick={() => showPage("home")}
-              >
-                <span>
-                  {t.home}
-                  <small>{t.menuHomeDesc}</small>
-                </span>
-                <span aria-hidden="true">›</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className={page === "about" ? "main-menu-item about on" : "main-menu-item about"}
-                onClick={() => showPage("about")}
-              >
-                <span>
-                  {t.info}
-                  <small>{t.menuAboutDesc}</small>
-                </span>
-                <span aria-hidden="true">›</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className={page === "liked" ? "main-menu-item on" : "main-menu-item"}
-                onClick={() => showPage("liked")}
-              >
-                <span>
-                  {t.likedTab}
-                  <small>{t.menuLikedDesc}</small>
-                </span>
-                <span aria-hidden="true">›</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className={page === "saved" ? "main-menu-item on" : "main-menu-item"}
-                onClick={() => showPage("saved")}
-              >
-                <span>
-                  {t.savedTab}
-                  <small>{t.menuSavedDesc}</small>
-                </span>
-                <span aria-hidden="true">›</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="main-menu-item"
-                onClick={openFaqPage}
-              >
-                <span>
-                  {t.menuFaq}
-                  <small>{t.menuFaqDesc}</small>
-                </span>
-                <span aria-hidden="true">›</span>
-              </button>
-            </div>
-          </>
-        )}
       </div>
 
       {page === "home" && (
